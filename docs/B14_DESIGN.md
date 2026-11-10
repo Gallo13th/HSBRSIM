@@ -257,7 +257,9 @@ T−C 的 Δ：平均分 **−0.04**、keep≥3 −0.8pp、受益达标 −0.4pp
 
 **训练配置**：起点 B13 `model.pt + trainer.pt`，`runs/az_stage300m_b14`，seed 28614，
 `COMP_PLAN_W=2.0 soft`、`COMP_BUY_BIAS=1 partner=0`、强制升本 ≤5、ceiling 4 维
-（route2 已修）、300M decisions；GPU：actors 4,5,6,7 / learner cuda:1 / eval cuda:7。
+（route2 已修）、300M decisions。GPU 分配（19:59 第二次起训，避开邻居占用的 0/1/2/3）：
+**actors 4,5,6 / learner cuda:7 / eval cuda:3**；实测 collect≈6.3s、ppo≈5.7s、~7.5k dec/s，
+ETA≈12h（第一次用 learner cuda:1 时 ppo≈13s，已被替换）。
 
 **三路监控**：
 1. `scripts/stage_monitor.py`（常驻）：按本 run 累计 decisions 每 10M 打一个 canonical 点
