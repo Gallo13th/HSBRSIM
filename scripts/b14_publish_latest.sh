@@ -27,9 +27,9 @@ copy_if "$RUN/latest.json"
 STATUS=$(ls -1t "$RUN"/reports/status_*.md 2>/dev/null | head -1 || true)
 [ -n "${STATUS:-}" ] && cp -f "$STATUS" "$OUT/status_latest.md"
 
-# 最新 10M point_report（lineups + 三图）
-POINT_DIR=$(find "runs/point_reports/$BASE" -mindepth 1 -maxdepth 1 -type d \
-  -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2- || true)
+# 最新 10M point_report（只挑**已经有 lineups.json** 的点，避免 90M 目录已建但阵容未生成时倒退）
+POINT_DIR=$(find "runs/point_reports/$BASE" -mindepth 2 -maxdepth 2 \
+  -name lineups.json -printf '%T@ %h\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2- || true)
 if [ -n "${POINT_DIR:-}" ] && [ -f "$POINT_DIR/lineups.json" ]; then
   TAG=$(basename "$POINT_DIR")
   for f in lineups.json lineups.png lineups.html training.png strength.png summary.json; do
