@@ -94,6 +94,7 @@ from .power_trace import compact_diagnostics, compute_credit
 from .process_value import process_value_loss
 from .forced_upgrade import ForcedUpgradeGuard
 from .comp_buy import CompBuyBias
+from .comp_plan_bias import CompPlanBias
 from .process_value import consume_count as _consume_count
 from .process_value import process_target as _process_target
 from .curriculum import apply_turn_gold as _apply_turn_gold
@@ -465,6 +466,29 @@ class CollectConfig:
     #: 开局阶段把放大器升级为"必须买"的门槛（血量 > X 且 回合 <= Y）
     comp_buy_mult_force_health: float = 15.0
     comp_buy_mult_force_turn: int = 12
+    #: ── 31 套攻略规格驱动的条件偏置（B14；默认 0=关闭、逐位等价）──
+    #: ``comp_plan_w`` 是加性 logit 权重（soft）或重写阈值（must）；0 = 不构造对象。
+    comp_plan_w: float = 0.0
+    #: soft=加性 logit（不屏蔽动作）；must=mask 只留目标买卡（附 keep 保护）。
+    comp_plan_mode: str = "soft"
+    #: 规格文件（默认 data/comp_bias.json，由 tools/gen_comp_bias.py 生成）。
+    comp_plan_spec: str = ""
+    #: 闸门：血量下限 / 后期回合 / 等级下限 / 同卡张数 / 承诺门槛 / 每回合上限。
+    comp_plan_health_floor: float = 12.0
+    comp_plan_late_turn: int = 17
+    comp_plan_tier_min: int = 3
+    comp_plan_max_copies: int = 2
+    comp_plan_commit_min: int = 1
+    comp_plan_max_per_turn: int = 4
+    #: 分项权重（乘 comp_plan_w）：loop 买卡 / 放大器机制协同 / 受益者补位 / 放大器 / 循环件。
+    comp_plan_loop_w: float = 1.0
+    comp_plan_syn_w: float = 0.6
+    comp_plan_ben_w: float = 0.5
+    comp_plan_amp_w: float = 0.5
+    comp_plan_cycle_w: float = 0.8
+    #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
+    comp_plan_amp_health: float = 15.0
+    comp_plan_amp_turn: int = 12
     #: 强制升本的**上限本数**：当前 tier >= 该值后不再强制（默认 5；<=0 = 不限）
     forced_upgrade_max_tier: int = 5
     tier_spread: bool = False
@@ -3830,6 +3854,19 @@ class PPOSelfPlayPolicy(Policy):
         # 强制升本守卫（默认关闭 -> 恒等，逐位不变）
         self._fguard = ForcedUpgradeGuard(self.config)
         self._cguard = CompBuyBias(self.config)
+        # 31 套攻略规格偏置（默认 w=0 -> 不构造对象、零开销；见 comp_plan_bias.py）
+        self._cplan = None
+        _cp_w = float(getattr(self.config, "comp_plan_w", 0.0) or 0.0)
+        if _cp_w <= 0.0:
+            try:
+                _cp_w = float((os.environ.get("HSBRSIM_COMP_PLAN_W", "") or "0").strip() or 0)
+            except ValueError:
+                _cp_w = 0.0
+        if _cp_w > 0.0:
+            try:
+                self._cplan = CompPlanBias(self.config)
+            except Exception:  # noqa: BLE001 - 规格异常不阻断训练，退回旧路径
+                self._cplan = None
         self._guard = (MoveGuard(cap=int(getattr(self.config, "move_cap",
                                                  DEFAULT_MOVE_CAP)),
                                  repeat_limit=int(getattr(
@@ -3893,6 +3930,12 @@ class PPOSelfPlayPolicy(Policy):
         if bool(getattr(self._abias, "cache_enabled", False)):
             out.update(self._abias.cache_meta())
         return out
+
+    def comp_plan_meta(self) -> Dict[str, Any]:
+        """31 套攻略规格偏置统计（默认关闭 -> ``{}``，不新增 meta 键）。"""
+        if self._cplan is None:
+            return {}
+        return self._cplan.stats()
 
     def reseed(self, seed: int) -> None:
         """每局固定 RNG：并行/串行都按 seed+game_id 重建，保证可复现。"""
@@ -3964,6 +4007,9 @@ class PPOSelfPlayPolicy(Policy):
             mask, _forced = self._fguard.rewrite(f, mask)
         if self._cguard is not None and self._cguard.enabled:
             mask, _biased = self._cguard.rewrite(f, c, mask)
+        if self._cplan is not None and self._cplan.enabled and self._cplan.mode == "must":
+            mask, _cp_bi = self._cplan.rewrite(f, c, mask,
+                                               game_id=self.game_id, seat=seat)
         return f, c, mask
 
     def _turn_is_forced(self, game: Any, seat: int, mask: Any) -> bool:
@@ -4075,6 +4121,11 @@ class PPOSelfPlayPolicy(Policy):
             _rb = self._rep_bias.bias(f, c, mask, game_id=self.game_id, seat=seat)
             if _rb is not None:
                 abias = _rb if abias is None else (np.asarray(abias, np.float32) + _rb)
+        # 31 套攻略规格偏置（默认关闭 -> self._cplan 为 None -> 完全没这一支）
+        if self._cplan is not None and self._cplan.enabled and self._cplan.mode == "soft":
+            _cp = self._cplan.bias(f, c, mask, game_id=self.game_id, seat=seat)
+            if _cp is not None:
+                abias = _cp if abias is None else (np.asarray(abias, np.float32) + _cp)
         if self._can_fast_act():
             # worker 侧采样：省掉 prior 回传 + 调用方 numpy softmax/采样
             seed = int(self._rng.integers(0, 2 ** 63 - 1))
@@ -4198,6 +4249,10 @@ class PPOSelfPlayPolicy(Policy):
                 _rb = self._rep_bias.bias(f, c, mask, game_id=self.game_id, seat=s)
                 if _rb is not None:
                     abias = _rb if abias is None else (np.asarray(abias, np.float32) + _rb)
+            if self._cplan is not None and self._cplan.enabled and self._cplan.mode == "soft":
+                _cp = self._cplan.bias(f, c, mask, game_id=self.game_id, seat=s)
+                if _cp is not None:
+                    abias = _cp if abias is None else (np.asarray(abias, np.float32) + _cp)
             prepared.append((g, s, gid, f, c, mask, guard_forced, abias))
         F = np.stack([p[3] for p in prepared]).astype(np.float32, copy=False)
         C = np.stack([p[4] for p in prepared]).astype(np.int64, copy=False)
@@ -4780,6 +4835,8 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
     collect_meta.update(policy.move_guard_meta())
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）。
     collect_meta.update(policy.archetype_bias_meta())
+    # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
+    collect_meta.update(policy.comp_plan_meta())
     if not records:
         raise RuntimeError(
             f"采集失败：{truncated}/{len(games_meta)} 局在 max_steps={int(cfg.max_steps)} "

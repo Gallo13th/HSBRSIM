@@ -53,6 +53,7 @@ from .reward_shaping import aggregate_shaping
 from .tier_target import aggregate_tier_target
 from .move_guard import aggregate_move_guard
 from .archetype_bias import aggregate_archetype_bias
+from .comp_plan_bias import aggregate_comp_plan
 from .ppo import (CollectConfig, PPOBatch, PPOSelfPlayPolicy, build_batch_from_arrays,
                   build_batch_from_records, pack_records_arrays)
 
@@ -1441,6 +1442,8 @@ class ProcessActorPool:
         # 换位去抖守卫：逐 shard 汇总（默认关闭 -> 空 dict，不新增键）。
         meta.update(aggregate_move_guard(metas))
         meta.update(aggregate_archetype_bias(metas))
+        # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
+        meta.update(aggregate_comp_plan(metas))
         # 搜索行为混合（默认关闭 -> 空 dict，不新增键）：worker meta 逐 shard 汇总。
         _bm_agg = aggregate_behavior_mix(metas)
         if _bm_agg:

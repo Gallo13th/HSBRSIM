@@ -231,6 +231,8 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     meta.update(tracker.stats())
     meta.update(policy.move_guard_meta())
     meta.update(policy.archetype_bias_meta())
+    # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
+    meta.update(policy.comp_plan_meta())
     return records, meta
 
 
@@ -1055,6 +1057,8 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     meta.update(policy.move_guard_meta())
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.archetype_bias_meta())
+    # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
+    meta.update(policy.comp_plan_meta())
     # 搜索行为混合统计（默认关闭 -> 空 dict，不新增键；见 docs/BEHAVIOR_MIX_PPO.md）。
     _bm = policy.behavior_mix_meta()
     if _bm:

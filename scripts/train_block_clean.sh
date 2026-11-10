@@ -88,6 +88,21 @@ COMP_BUY_MULT_FORCE_HEALTH="${COMP_BUY_MULT_FORCE_HEALTH:-15}"
 COMP_BUY_MULT_FORCE_TURN="${COMP_BUY_MULT_FORCE_TURN:-12}"
 COMP_BUY_PROTECT="${COMP_BUY_PROTECT:-MULT}"
 COMP_BUY_PARTNER="${COMP_BUY_PARTNER:-0}"
+# ── B14：31 套攻略规格驱动的条件偏置（默认 0=关闭，逐位等价旧路径）──
+COMP_PLAN_W="${COMP_PLAN_W:-0}"
+COMP_PLAN_MODE="${COMP_PLAN_MODE:-soft}"
+COMP_PLAN_SPEC="${COMP_PLAN_SPEC:-data/comp_bias.json}"
+COMP_PLAN_HEALTH_FLOOR="${COMP_PLAN_HEALTH_FLOOR:-12}"
+COMP_PLAN_LATE_TURN="${COMP_PLAN_LATE_TURN:-17}"
+COMP_PLAN_TIER_MIN="${COMP_PLAN_TIER_MIN:-3}"
+COMP_PLAN_MAX_COPIES="${COMP_PLAN_MAX_COPIES:-2}"
+COMP_PLAN_COMMIT_MIN="${COMP_PLAN_COMMIT_MIN:-1}"
+COMP_PLAN_MAX_PER_TURN="${COMP_PLAN_MAX_PER_TURN:-4}"
+COMP_PLAN_LOOP_W="${COMP_PLAN_LOOP_W:-1.0}"
+COMP_PLAN_SYN_W="${COMP_PLAN_SYN_W:-0.6}"
+COMP_PLAN_BEN_W="${COMP_PLAN_BEN_W:-0.5}"
+COMP_PLAN_AMP_W="${COMP_PLAN_AMP_W:-0.5}"
+COMP_PLAN_CYCLE_W="${COMP_PLAN_CYCLE_W:-0.8}"
 FORCED_UPGRADE_MAX_TIER="${FORCED_UPGRADE_MAX_TIER:-5}"
 FORCED_UPGRADE_MARGIN="${FORCED_UPGRADE_MARGIN:-0}"
 TARGET_KL="${TARGET_KL:-0.02}"
@@ -207,6 +222,13 @@ CMD=("$PY" scripts/train_entity_sync.py
   --comp-buy-bias "$COMP_BUY_BIAS" --comp-cards "$COMP_CARDS" \
   --comp-buy-include "$COMP_BUY_INCLUDE" --comp-buy-max-copies "$COMP_BUY_MAX_COPIES" \
   --comp-buy-mult-force-health "$COMP_BUY_MULT_FORCE_HEALTH" --comp-buy-mult-force-turn "$COMP_BUY_MULT_FORCE_TURN" --comp-buy-protect "$COMP_BUY_PROTECT" --comp-buy-partner "$COMP_BUY_PARTNER"
+  --comp-plan-w "$COMP_PLAN_W" --comp-plan-mode "$COMP_PLAN_MODE" --comp-plan-spec "$COMP_PLAN_SPEC" \
+  --comp-plan-health-floor "$COMP_PLAN_HEALTH_FLOOR" --comp-plan-late-turn "$COMP_PLAN_LATE_TURN" \
+  --comp-plan-tier-min "$COMP_PLAN_TIER_MIN" --comp-plan-max-copies "$COMP_PLAN_MAX_COPIES" \
+  --comp-plan-commit-min "$COMP_PLAN_COMMIT_MIN" --comp-plan-max-per-turn "$COMP_PLAN_MAX_PER_TURN" \
+  --comp-plan-loop-w "$COMP_PLAN_LOOP_W" --comp-plan-syn-w "$COMP_PLAN_SYN_W" \
+  --comp-plan-ben-w "$COMP_PLAN_BEN_W" --comp-plan-amp-w "$COMP_PLAN_AMP_W" \
+  --comp-plan-cycle-w "$COMP_PLAN_CYCLE_W"
   --tier-target-coef "$TIER_COEF" --tier-penalty "$TIER_PENALTY" --tier-bonus "$TIER_BONUS"
   --tier-target-table "$TIER_TABLE" --tier-spread "$TIER_SPREAD"
   --library-p 0.0 --lockstep 1 --fast-act 1 --amp bf16

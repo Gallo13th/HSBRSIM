@@ -1995,6 +1995,35 @@ def main() -> int:
                     help="回合 > 该值后恢复正常（成长核心回不了本）")
     ap.add_argument("--comp-cards", default="data/comp_cards.json",
                     help="复利核心卡规格（tools/gen_comp_cards.py 生成）")
+    # ── B14：31 套攻略规格驱动的条件偏置（默认 0=关闭，逐位等价旧路径）──
+    ap.add_argument("--comp-plan-w", type=float, default=0.0,
+                    help="comp_plan 偏置权重：soft=加性 logit 强度，must=强制阈值（0=关闭）")
+    ap.add_argument("--comp-plan-mode", default="soft", choices=["soft", "must"],
+                    help="soft=加性 logit；must=mask 只留目标买卡")
+    ap.add_argument("--comp-plan-spec", default="data/comp_bias.json",
+                    help="31 套攻略规格（tools/gen_comp_bias.py 生成）")
+    ap.add_argument("--comp-plan-health-floor", type=float, default=12.0,
+                    help="血量 <= 该值后停止偏置（先保命）")
+    ap.add_argument("--comp-plan-late-turn", type=int, default=17,
+                    help="回合 > 该值后停止偏置")
+    ap.add_argument("--comp-plan-tier-min", type=int, default=3,
+                    help="tier < 该值时不偏置 loop 买卡（早期先滚经济/升本）")
+    ap.add_argument("--comp-plan-max-copies", type=int, default=2,
+                    help="同一张卡最多持有时偏置的张数")
+    ap.add_argument("--comp-plan-commit-min", type=int, default=1,
+                    help="承诺判定：非经济 keep 卡至少几张")
+    ap.add_argument("--comp-plan-max-per-turn", type=int, default=4,
+                    help="同一回合最多偏置的决策数")
+    ap.add_argument("--comp-plan-loop-w", type=float, default=1.0,
+                    help="活动 loop.buy 的分项权重（乘 comp-plan-w）")
+    ap.add_argument("--comp-plan-syn-w", type=float, default=0.6,
+                    help="放大器机制协同的分项权重")
+    ap.add_argument("--comp-plan-ben-w", type=float, default=0.5,
+                    help="受益者补位的分项权重")
+    ap.add_argument("--comp-plan-amp-w", type=float, default=0.5,
+                    help="开局放大器软偏好的分项权重")
+    ap.add_argument("--comp-plan-cycle-w", type=float, default=0.8,
+                    help="循环件打出的分项权重")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
     ap.add_argument("--tier-spread", type=int, default=0, choices=[0, 1],
@@ -3793,6 +3822,22 @@ def main() -> int:
                 getattr(args, "comp_buy_partner_max_per_turn", 2) or 2),
             comp_buy_partner_mode=str(getattr(args, "comp_buy_partner_mode", "must") or "must"),
             comp_cards=str(getattr(args, "comp_cards", "") or ""),
+            comp_plan_w=float(getattr(args, "comp_plan_w", 0.0) or 0.0),
+            comp_plan_mode=str(getattr(args, "comp_plan_mode", "soft") or "soft"),
+            comp_plan_spec=str(getattr(args, "comp_plan_spec", "") or ""),
+            comp_plan_health_floor=float(
+                getattr(args, "comp_plan_health_floor", 12.0) or 12.0),
+            comp_plan_late_turn=int(getattr(args, "comp_plan_late_turn", 17) or 17),
+            comp_plan_tier_min=int(getattr(args, "comp_plan_tier_min", 3) or 0),
+            comp_plan_max_copies=int(getattr(args, "comp_plan_max_copies", 2) or 2),
+            comp_plan_commit_min=int(getattr(args, "comp_plan_commit_min", 1) or 1),
+            comp_plan_max_per_turn=int(
+                getattr(args, "comp_plan_max_per_turn", 4) or 4),
+            comp_plan_loop_w=float(getattr(args, "comp_plan_loop_w", 1.0) or 1.0),
+            comp_plan_syn_w=float(getattr(args, "comp_plan_syn_w", 0.6) or 0.0),
+            comp_plan_ben_w=float(getattr(args, "comp_plan_ben_w", 0.5) or 0.0),
+            comp_plan_amp_w=float(getattr(args, "comp_plan_amp_w", 0.5) or 0.0),
+            comp_plan_cycle_w=float(getattr(args, "comp_plan_cycle_w", 0.8) or 0.0),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),

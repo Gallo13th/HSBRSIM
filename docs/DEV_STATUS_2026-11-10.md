@@ -117,3 +117,33 @@ PYTHONPATH=rust/python:. python scripts/comp_run2.py --all --turns 10 --out runs
 # B13 终评复核
 python -c "import json;d=json.load(open('runs/eval_panel/b13_300M_bot768.json'));print(d['mean_rank'],d['win'])"
 ```
+
+## 7. 接手开发：B14 落地（2026-11-10 17:00）
+
+> 本节是 §3–§6 的更新；旧结论仍保留，冲突时以本节为准。
+
+### 7.1 交付
+
+| 文件 | 内容 | 状态 |
+|---|---|---|
+| `scripts/comp_run2.py` | 沙盒执行器 v3：动作编码修正（`A_PLAY+hand*8+pos`）、商店注入+真实购买、施法/指向/ChooseOne/Discover、按 `state_json.turn` 推回合、phase 限流、三态判定 | ✓ 31/31 机制 OK，15 单测 |
+| `runs/comp_sim_report.md` / `.json` | 31 套逐回合强度 + 机制证据 + 规格问题 | ✓ |
+| `tools/gen_comp_bias.py` + `data/comp_bias.json` | comp_exec → 训练期索引（31 套/61 loop/138 卡，cid+1） | ✓ `--check` 幂等，16 单测 |
+| `hsbg/az/train/comp_plan_bias.py` | 条件式偏置：放大器→同机制协同 / 活动 loop 买卡 / 受益者补位 / 循环件打出 / keep 保护；soft 加性 logit 与 must mask 两种模式；六道闸门 | ✓ 43 单测 + 真实引擎探针 |
+| `ppo.py` + `parallel_collect.py` + `process_pool.py` | 接线与 `collect.comp_plan_*` 统计汇总 | ✓ smoke 中 stats 进 history |
+| `--comp-plan-*`（15 个） | `train_entity_sync.py` / `train_block_clean.sh` / `run_stage300m.sh` | ✓ |
+| `scripts/run_stage300m_b14.sh` | 从 B13 终态精确续训；comp_plan 默认 w=2.0 soft；显式 `COMP_BUY_PARTNER=0`；STOP 整数校验 | ✓ dry-run 核对 `--stop-at-decisions` |
+
+### 7.2 §5 未完成项的现状
+
+1. ~~修回合推进/循环限流~~ → comp_run2 v3 已修（另修了两个更致命的 bug：`A_PLAY` 编码、`player_json.card` 的 +1 off-by-one）。
+2. ~~重跑 31 套三态判定~~ → 31/31 OK（机制链路），报告含逐套原因与"绝对值不可当真实强度"的警告。
+3. **新增**：B13 的路线 1 实际是 `--comp-buy-partner 0`（脚本没 export `COMP_BUY_PARTNER`，默认 0）——所以"0 次触发"不是规则问题。
+4. **新增**：B14 comp_plan 在 2 分钟 smoke 里 `calls=2949 / loop=113 / syn=19 / ben=126 / amp=17`，真实触发。
+5. 仍待办：A/B pilot（10M×2）、`scripts/hsbg/` 过时快照删除、STOP/收尾守卫、路线 2 权重与 `has_amp` AUC 验证。
+
+### 7.3 下一步
+
+1. 跑 `docs/B14_DESIGN.md` §5 的 10M×2 A/B（control vs treatment，同 seed），先看机制门再看 512 局面板。
+2. 单独提交删除 `scripts/hsbg/`（它会 shadow `import hsbg`；本提交已在 comp_run2 内做路径防御）。
+3. A/B 通过后再起 300M：`bash scripts/run_stage300m_b14.sh`；起训后核对 `runs/<OUT>/BLOCK_INFO.txt` 的 `--stop-at-decisions` 与 `/proc/<pid>/cmdline`。

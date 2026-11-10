@@ -488,6 +488,31 @@
 
 ---
 
+## D-20261110-01 · B14：31 套攻略规格驱动的 cond 偏置（comp_plan_bias）
+
+- **日期**：2026-11-10
+- **状态**：实现完成、pilot 未跑（代码默认关闭）
+- **动机**：B13 规则层成功（放大器卡位 7.14% ≈ 人类 7.02%），但协同层未涌现（长强局
+  win 9.7%）。复盘发现 B13 的路线 1 实际 `--comp-buy-partner 0`（脚本未 export
+  `COMP_BUY_PARTNER`，默认 0），且沙盒执行器有 `A_PLAY + hand` 动作编码 bug。
+- **改动**：
+  - 新增 `data/comp_bias.json`（comp_exec 31 套 → cid+1 索引）+ `tools/gen_comp_bias.py`；
+  - 新增 `hsbg/az/train/comp_plan_bias.py`：soft 加性 logit（放大器→同机制协同 /
+    活动 loop 买卡 / 受益者补位 / 循环件打出）与 must mask 两种模式，六道闸门；
+  - `ppo.py`/`parallel_collect.py`/`process_pool.py` 接线与 `collect.comp_plan_*` 汇总；
+  - 15 个 `--comp-plan-*` flags；`scripts/run_stage300m_b14.sh`（B13 终态精确续训）；
+  - `scripts/comp_run2.py` 重写为规格驱动沙盒 v3（动作编码/真实购买/施法/回合/限流）。
+- **A/B**：待跑 2 臂 × 10M（`COMP_PLAN_W=0` vs `2.0`），起点 B13 model+trainer，
+  seed 28614，唯一变量 comp_plan；512 局 frozen panel + 机制门。
+- **数字**：单测 59 passed（comp 相关）+ 42 passed（torch 路径）；训练 smoke 2 分钟：
+  `comp_plan_calls=2949 / loop=113 / syn=19 / ben=126 / amp=17 / release=634`；
+  沙盒 31/31 机制 OK。
+- **结论**：规则已接线且真实触发（B13 的 0 次是未启用）；是否"有用"要等 A/B，暂不宣布。
+- **是否回退**：`COMP_PLAN_W=0`（默认即关，逐位等价旧路径）。
+- **链接**：[B14_DESIGN.md](B14_DESIGN.md)、[DEV_STATUS_2026-11-10.md](DEV_STATUS_2026-11-10.md) §7
+
+---
+
 ## 模板（复制这一段新增）
 
 ```markdown
