@@ -257,8 +257,11 @@ def play_turn(g, plan: dict, p=0, max_buys=60, max_steps=400):
         order = sorted(range(len(hand)), key=lambda i: -_score(hand[i]))
         played = False
         for i in order:
-            if hand[i] and (46 + i) in a:
-                g.step(p, 46 + i)
+            # 动作编码：A_PLAY(46) + hand*8 + pos；法术 pos 固定 0。旧版 `46 + i` 只在
+            # hand=0 时等价，之后打的是 hand[0] 的其它位置（见 actions.rs）。
+            play_a = 46 + i * 8
+            if hand[i] and play_a in a:
+                g.step(p, play_a)
                 played = True
                 break
         if played:

@@ -131,13 +131,16 @@ def play_turn(g, b, p=0, max_steps=600):
         board = [int(m.get("card") or 0) + 1 for m in (st.get("board") or [])]
         shop = [cid_of_item(m) for m in (st.get("shop") or [])]
         # 1) 手牌：keep 先上场；cycle 上场后立刻卖掉（触发即走）
+        #    动作编码：A_PLAY + hand*8 + pos（法术 pos 固定 0）。旧版 `A_PLAY + hand`
+        #    只在 hand=0 时等价，之后全是错的动作 —— 这里按引擎 actions.rs 修正。
         order = sorted(range(len(hand)), key=lambda i: -score(b, hand[i]))
         acted = False
         for i in order:
-            if not hand[i] or (A_PLAY + i) not in a:
+            play_a = A_PLAY + i * 8
+            if not hand[i] or play_a not in a:
                 continue
             cid = hand[i]
-            g.step(p, A_PLAY + i)
+            g.step(p, play_a)
             acted = True
             if cid in b["cycle"] and cid not in b["keep"]:
                 # 打出后卖掉：找它现在在场上的位置
