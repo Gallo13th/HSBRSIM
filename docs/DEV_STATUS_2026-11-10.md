@@ -147,3 +147,42 @@ python -c "import json;d=json.load(open('runs/eval_panel/b13_300M_bot768.json'))
 1. 跑 `docs/B14_DESIGN.md` §5 的 10M×2 A/B（control vs treatment，同 seed），先看机制门再看 512 局面板。
 2. 单独提交删除 `scripts/hsbg/`（它会 shadow `import hsbg`；本提交已在 comp_run2 内做路径防御）。
 3. A/B 通过后再起 300M：`bash scripts/run_stage300m_b14.sh`；起训后核对 `runs/<OUT>/BLOCK_INFO.txt` 的 `--stop-at-decisions` 与 `/proc/<pid>/cmdline`。
+
+### 7.4 A/B pilot 的第一个硬结果：route2 仍然没生效（已修）
+
+- **证据**：B13 终态 `ceiling_head.weight` 行范数 `[1.2898, 0, 0, 0]`；
+  B14 control/treatment 各再训 10M 后仍是 `[1.299, 0, 0, 0]` / `[1.2985, 0, 0, 0]`。
+  即 B13 的"4 维终局头"在 300M + 20M 里**从未训练过第 1/2/3 行**。
+- **根因**（B13 的 `f82cb02` 只修了 `build_batch_*` 与 process_pool 白名单，漏了两处）：
+  1. `pack_records_arrays` 只打包 `final_strength`，`final_tier/final_has_amp/final_growth`
+     在 worker→父进程时丢失；
+  2. `collect_ppo_lockstep` 局末只挂 `final_strength/final_tier`，且没有 `s_at_t15`
+     追踪（`final_growth = log1p(终局强度) - log1p(t15 强度)`）。
+- **修复**：`5c12d90`（pack 增 3 个条件字段；lockstep 增 `s_at_t15` + has_amp/growth 挂载），
+  回归测试 `tests/test_ceiling_targets_plumbing.py` 3 项；1.2M smoke 后行范数
+  `[1.2898, 0.0035, 0.0035, 0]`（row1/2 开始学；row3 需要更多局到 t15 才非零）。
+- **对 A/B 的影响**：两臂都在 route2 未生效的同一配方下训练，因此 comp_plan 的单变量
+  对比仍成立；route2 的真实效果要下一块（修好后）再看。
+
+### 7.5 A/B pilot（10M×2）初读（96 局自动面板）
+
+| 指标 | control (W=0) | treatment (W=2.0) |
+|---|---:|---:|
+| decisions | 10.04M | 10.03M |
+| illegal / truncated | 0 / 0 | 0 / 0 |
+| entropy / approx_kl | 0.3757 / 0.00113 | 0.3718 / 0.00162 |
+| `comp_plan_loop`（每千决策） | 0 | 15.81 |
+| `comp_plan_ben`（每千决策） | 0 | 21.17 |
+| `comp_plan_syn`（每千决策） | 0 | 1.02 |
+| human 96 rank | **5.656** | 6.042 |
+| human 96 top4 | **23.96%** | 18.75% |
+| human 96 death_strength_p50 | **519** | 416.5 |
+| human 96 tier≥5@t15 | **78.3%** | 60.3% |
+| human 96 survive12 | **29.2%** | 17.7% |
+
+**初读**：机制门通过（真实触发、无非法/截断、熵未塌），但 96 局 human 面板上
+treatment 描述性变差（rank +0.386 > 0.3 噪声线）。512 局冻结面板正在用**修正协议**
+（带 forced upgrade / ban trinkets / comp_buy env；treatment 另带 comp_plan env）重跑，
+并同时 dump 每局盘面供 `comp_match` 看阵容一致性。**在 512 结果出来前不宣布结论**；
+若 512 确认变差，下一轮优先扫 `COMP_PLAN_W=0.5/1.0` 与 `COMP_PLAN_BEN_W=0`（受益者
+补位触发最多，最可能是"买低质量同种族卡"的来源）。

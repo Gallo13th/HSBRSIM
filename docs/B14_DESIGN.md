@@ -172,3 +172,51 @@ COMP_PLAN_W=2.0 OUT=runs/az_stage300m_b14_trt SEED=28614 \
 | `scripts/train_block_clean.sh` / `run_stage300m.sh` / `run_stage300m_b14.sh` | 环境变量透传与 B14 起训脚本 |
 | `scripts/comp_run2.py` | 沙盒执行器 v3（规格驱动、真实购买/施法、三态判定） |
 | `tests/test_comp_plan_bias.py` / `test_comp_sandbox.py` / `test_comp_bias_gen.py` | 单测 |
+
+## 9. A/B pilot（10M×2）与 route2 复盘（2026-11-10）
+
+### 9.1 机制层
+
+两臂均 207 iter / ~10.0M decisions，`illegal=0 / truncated=0`。
+treatment 的 `collect.comp_plan_*` 每千决策：calls 487.9 / loop 15.8 / ben 21.2 /
+syn 1.0 / amp 2.8 / cycle 0.6 / release 127.8；
+触发最多的阵容：25(1.08M) / 07(381k) / 04(268k) / 17(228k) / 23(185k)。
+entropy 0.372（control 0.376）、KL 0.0016（control 0.0011）——机制门通过。
+
+### 9.2 96 局 human 面板初读（2×2：权重 × 推理期偏置）
+
+96 局自动面板（train_block_clean 收尾，env 与训练同源）给出 2×2 的一角；
+为区分「训练学到的权重」与「推理期偏置本身」，补跑了 treatment 权重关偏置、
+control 权重开偏置两个 96 局点（cuda:6，同 env/seed 520000）：
+
+| 权重 | 推理期 comp_plan | rank | top4 | strength | tier≥5@t15 | survive12 |
+|---|---|---:|---:|---:|---:|---:|
+| control (W=0) | 关 | **5.656** | **23.96%** | **519** | **78.3%** | **29.2%** |
+| control (W=0) | 开 (W=2.0) | 5.719 | 25.0% | 505.5 | — | 31.2% |
+| treatment (W=2.0) | 关 | 5.844 | 18.75% | 482.5 | — | 28.1% |
+| treatment (W=2.0) | 开 (W=2.0) | 6.042 | 18.75% | 416.5 | 60.3% | 17.7% |
+
+初读（96 局 SE≈0.15，**均不显著**）：
+- 训练期偏置让权重略差（T-off 5.844 vs C-off 5.656，Δ+0.188）；
+- 推理期偏置在 treatment 权重上再差一档（T-on 6.042）；
+- 但在 control 权重上开偏置几乎不掉（C-on 5.719）——说明不是"偏置一开就崩"，
+  更像"训练时被偏置塑形过的权重 + 继续偏置"叠加。
+- 需要 512 局确认；512 协议额外 `--dump-boards 1`，用 `comp_match` 看阵容一致性。
+
+### 9.3 route2 在 B13/B14 都未生效（本次发现并修复）
+
+- 证据：B13 终态与 B14 两臂终态的 `ceiling_head.weight` 行范数都是
+  `[~1.29, 0, 0, 0]` —— 第 1/2/3 行**从未**受训。
+- 根因：`pack_records_arrays` 只打包 `final_strength`；`collect_ppo_lockstep` 局末
+  只挂 `final_strength/final_tier` 且无 `s_at_t15`。B13 的 `f82cb02` 漏了这两处。
+- 修复：`5c12d90` + `tests/test_ceiling_targets_plumbing.py`；1.2M smoke 后行范数
+  `[1.2898, 0.0035, 0.0035, 0]`（row1/2 已开始学，row3 需更多局到 t15）。
+- A/B 两臂都在 route2 未生效的同一配方下，comp_plan 单变量对比仍成立；
+  route2 的效果要下一块（修复后）单独验证。
+
+### 9.4 下一步（512 结果出来后填）
+
+1. 若 512 确认 treatment 变差：优先扫 `COMP_PLAN_W=0.5/1.0` 与 `COMP_PLAN_BEN_W=0`
+   （ben 触发最多，最可能来自"买低质量同种族卡"），每次 5–10M。
+2. 若 512 方向反转或持平：保持 w=2.0，进入 B14 300M（同时带 route2 修复）。
+3. 不论哪种：B14 主线起训前先用 route2 smoke 确认第 1/2/3 行非零。
