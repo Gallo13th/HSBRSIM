@@ -4358,6 +4358,11 @@ def pack_records_arrays(records: Sequence[Dict[str, Any]],
         "forced": np.empty(n, dtype=bool),
         "has_pi": np.zeros(n, dtype=bool),
     }
+    # B14：4 维 ceiling 头的第 2/3/4 个目标也必须随 worker 打包；否则父进程
+    # build_batch_from_arrays 拿不到 target，对应行权重恒 0（B13/B14 都踩过）。
+    for _ckey in ("final_tier", "final_has_amp", "final_growth"):
+        if any(_ckey in r for r in records):
+            out[_ckey] = np.zeros(n, dtype=np.float32)
     if has_pi:
         out["target_pi"] = np.zeros((n, np.asarray(records[0]["mask"]).size), dtype=np.float32)
     for i, r in enumerate(records):
@@ -4373,6 +4378,9 @@ def pack_records_arrays(records: Sequence[Dict[str, Any]],
         out["turns"][i] = int(r.get("turn", -1))
         out["game_bot_strength"][i] = float(r.get("game_bot_strength", 0.0) or 0.0)
         out["final_strength"][i] = float(r.get("final_strength", 0.0) or 0.0)
+        for _ckey in ("final_tier", "final_has_amp", "final_growth"):
+            if _ckey in out:
+                out[_ckey][i] = float(r.get(_ckey, 0.0) or 0.0)
         out["forced"][i] = bool(r.get("forced", False))
         pi = r.get("target_pi")
         if pi is not None and has_pi and not out["forced"][i]:

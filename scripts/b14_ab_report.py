@@ -21,6 +21,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import statistics as st
 from typing import Any, Dict, List
 
@@ -59,7 +60,8 @@ def read_history(run_dir: str) -> Dict[str, Any]:
             if c.get(k) is not None:
                 cp[k] += float(c[k])
         for k, v in c.items():
-            if str(k).startswith("comp_plan_c") and str(k) != "comp_plan_calls":
+            # 只收 ``comp_plan_c<id>``（注意别把 comp_plan_calls/commit/cycle 也切进来）
+            if re.fullmatch(r"comp_plan_c\d+", str(k)):
                 by_comp[str(k)[len("comp_plan_c"):]] = (
                     by_comp.get(str(k)[len("comp_plan_c"):], 0.0) + float(v or 0.0))
     per1k = {k: round(1000.0 * cp[k] / max(1, decisions), 3) for k in _CP_SUM}

@@ -492,6 +492,8 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "rng": np.random.default_rng(int(seed) + gi),
             "steps": 0, "decisions": 0, "illegal": 0, "done": False, "truncated": 0,
             "rec_start": 0,
+            # B13/B14：首次 turn>=15 的盘面强度（final_growth 的基线）
+            "s_at_t15": None,
             # 回合末快照镜像：当前 turn 记作「已处理」→ 只在**新**回合注入
             "mirror_turn": int(g0.turn),
             "mirror_rng": __import__("random").Random(int(cfg.seed) + int(seed) + gi * 31),
@@ -913,6 +915,16 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                 st["illegal"] += 1
                 a = int(np.flatnonzero(mask)[0]) if mask.any() else 0
             g.step(seat, a)
+            # B14：记录首次 turn>=15 的盘面强度（final_growth 用；每局一次）
+            if st.get("s_at_t15") is None:
+                try:
+                    _pj15 = json.loads(g.player_json(seat))
+                    if int(_pj15.get("turn") or 0) >= 15:
+                        st["s_at_t15"] = float(np.log1p(sum(
+                            int(m.get("atk") or 0) + int(m.get("hp") or 0)
+                            for m in (_pj15.get("board") or []))))
+                except BaseException:  # noqa: BLE001
+                    pass
             st["steps"] += 1
             st["decisions"] += 1
             if _curr_mult != 1.0:
@@ -952,6 +964,9 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
         # B10：终局盘面强度 log1p(Σatk+hp)，与 rank 同点挂到本局所有记录上
         _fs = None
         _ft = None
+        _fa = None
+        _fg = None
+        _pj = None
         try:
             _pj = json.loads(g.player_json(seat))
             _fs = float(np.log1p(sum(int(m.get("atk") or 0) + int(m.get("hp") or 0)
@@ -960,6 +975,22 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
         except BaseException:  # noqa: BLE001 - 目标不可得就不挂（消费端有默认 0）
             _fs = None
             _ft = None
+        # B14：ceiling 头第 3/4 维目标（是否持有放大器 / 成长斜率）
+        try:
+            _am = 0
+            for _m in ((_pj or {}).get("board") or []):
+                try:
+                    if E.card_info(int(_m.get("card") or 0) + 1)[2] in (
+                            "布莱恩·铜须", "达卡莱附魔师", "提图斯·瑞文戴尔"):
+                        _am = 1
+                except BaseException:  # noqa: BLE001
+                    pass
+            _fa = float(_am)
+            if _fs is not None and st.get("s_at_t15") is not None:
+                _fg = float(_fs) - float(st["s_at_t15"])
+        except BaseException:  # noqa: BLE001
+            _fa = None
+            _fg = None
         if recs and rank:
             _attach_rank(recs, rank)
         if recs and _fs is not None:
@@ -967,6 +998,10 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                 _r["final_strength"] = float(_fs)
                 if _ft is not None:
                     _r["final_tier"] = float(_ft)
+                if _fa is not None:
+                    _r["final_has_amp"] = float(_fa)
+                if _fg is not None:
+                    _r["final_growth"] = float(_fg)
         # 长强局加权：每局记录长度与对手最强盘面（仅 mode != none）
         if recs and str(getattr(cfg, "game_weight_mode", "none") or "none") != "none":
             _gt = max((int(r.get("turn", 0) or 0) for r in recs), default=0)
