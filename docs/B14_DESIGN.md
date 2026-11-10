@@ -278,6 +278,12 @@ ETA≈12h（第一次用 learner cuda:1 时 ppo≈13s，已被替换）。
 会话投递只读报告；异常阈值：trainer 消失 / >25min 无新 10M 点 / illegal>0 /
 entropy<0.30 / approx_kl 连续>0.02 / dec/s 明显下降 / GPU OOM。
 
+**本地可读（重要）**：`runs/` 在 DSH 同步时属于 ignored 目录，`remote_sync` 不会拉；
+每次汇报前先跑 `RUN=runs/az_stage300m_b14 bash scripts/b14_publish_latest.sh`，把
+`curves.png / dashboard.md / points.jsonl / status_latest.md / <点>_lineups.png|json /
+<点>_summary.json / MANIFEST.txt` 汇总到 `runs/az_stage300m_b14/latest/`，再用
+`remote_download` 逐个拉到本地同路径；汇报里的链接必须是这些**本地相对路径**。
+
 **为什么同时看 human 与 bot**：human 面板是主终点（rank/strength/tier5/survive12），
 bot 面板（8 席全 bot）对策略细节更敏感、饱和更慢；两者分开报告，不混算。
 
