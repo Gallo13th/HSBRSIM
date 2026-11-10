@@ -252,3 +252,32 @@ T−C 的 Δ：平均分 **−0.04**、keep≥3 −0.8pp、受益达标 −0.4pp
   `[1.2898, 0.0035, 0.0035, 0]`（row1/2 已开始学；row3 需要更多局到 t15）。
 - 本 A/B 两臂都在 route2 未生效的同一配方下训练，所以 comp_plan 单变量对比仍成立；
   route2 的真实效果要下一块（修复后）单独验证。
+
+## 10. B14 正式训练与监控设计（2026-11-10 19:45 起）
+
+**训练配置**：起点 B13 `model.pt + trainer.pt`，`runs/az_stage300m_b14`，seed 28614，
+`COMP_PLAN_W=2.0 soft`、`COMP_BUY_BIAS=1 partner=0`、强制升本 ≤5、ceiling 4 维
+（route2 已修）、300M decisions；GPU：actors 4,5,6,7 / learner cuda:1 / eval cuda:7。
+
+**三路监控**：
+1. `scripts/stage_monitor.py`（常驻）：按本 run 累计 decisions 每 10M 打一个 canonical 点
+   （human 96 局 seed 520000 + bot 96 局 seed 620000），每 60s 采系统指标，每 5min 重绘
+   `curves.png` / `dashboard.md`，异常写 `alerts.log`。
+2. `scripts/b14_points_watch.sh`（常驻）：每个新 10M 点自动跑
+   `point_report.py`（48 局前二阵容 + 96 局强度曲线），产物
+   `runs/point_reports/az_stage300m_b14/<tag>/lineups.json|png`、`training.png`、
+   `strength.png`、`summary.json`。
+3. `scripts/b14_status_report.py`（每 30 分钟）：只读汇总
+   训练曲线（loss/entropy/KL/clip/ceiling_aux/dec/s/ETA + ceiling 4 维行范数）、
+   comp_plan 每千决策触发、测试曲线（human + bot 点表 + Δrank）、
+   最新前二阵容（卡名/攻血/金色/★放大器/最像阵容）、资源与 alerts。
+
+**30 分钟定时汇报**：`schedule-6b067919-2c53-49c7-846d-2a3052de9449`，每 30 分钟向本
+会话投递只读报告；异常阈值：trainer 消失 / >25min 无新 10M 点 / illegal>0 /
+entropy<0.30 / approx_kl 连续>0.02 / dec/s 明显下降 / GPU OOM。
+
+**为什么同时看 human 与 bot**：human 面板是主终点（rank/strength/tier5/survive12），
+bot 面板（8 席全 bot）对策略细节更敏感、饱和更慢；两者分开报告，不混算。
+
+**为什么每 10M 看前二阵容**：B14 的目标是"协同层"，终局阵容是比 rank 更直接的形态证据；
+`comp_match` 再给每个盘面一个"最像 31 套中的哪套"的分数，但分数只作描述、不单独下结论。
