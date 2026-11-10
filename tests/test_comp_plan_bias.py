@@ -308,3 +308,22 @@ def test_stats_keys(tmp_path):
     assert st["comp_plan_mode"] == "soft"
     assert st["comp_plan_calls"] >= 1
     assert st["comp_plan_loop"] >= 1
+
+
+def test_aggregate_comp_plan():
+    """worker → 父进程的 comp_plan_* 汇总：计数求和、mode/w 取首行、空输入不新增键。"""
+    from hsbg.az.train.comp_plan_bias import aggregate_comp_plan
+    assert aggregate_comp_plan([]) == {}
+    assert aggregate_comp_plan([{"other": 1}]) == {}
+    metas = [
+        {"comp_plan_mode": "soft", "comp_plan_w": 2.0, "comp_plan_calls": 2,
+         "comp_plan_loop": 1, "comp_plan_syn": 0, "comp_plan_c04": 2},
+        {"comp_plan_mode": "soft", "comp_plan_w": 2.0, "comp_plan_calls": 3,
+         "comp_plan_loop": 4, "comp_plan_syn": 5, "comp_plan_c04": 1},
+    ]
+    out = aggregate_comp_plan(metas)
+    assert out["comp_plan_calls"] == 5.0
+    assert out["comp_plan_loop"] == 5.0
+    assert out["comp_plan_syn"] == 5.0
+    assert out["comp_plan_c04"] == 3.0
+    assert out["comp_plan_mode"] == "soft" and out["comp_plan_w"] == 2.0
