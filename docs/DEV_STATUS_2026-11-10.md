@@ -164,25 +164,29 @@ python -c "import json;d=json.load(open('runs/eval_panel/b13_300M_bot768.json'))
 - **对 A/B 的影响**：两臂都在 route2 未生效的同一配方下训练，因此 comp_plan 的单变量
   对比仍成立；route2 的真实效果要下一块（修好后）再看。
 
-### 7.5 A/B pilot（10M×2）初读（96 局自动面板）
+### 7.5 A/B pilot（10M×2）结果
 
-| 指标 | control (W=0) | treatment (W=2.0) |
-|---|---:|---:|
-| decisions | 10.04M | 10.03M |
-| illegal / truncated | 0 / 0 | 0 / 0 |
-| entropy / approx_kl | 0.3757 / 0.00113 | 0.3718 / 0.00162 |
-| `comp_plan_loop`（每千决策） | 0 | 15.81 |
-| `comp_plan_ben`（每千决策） | 0 | 21.17 |
-| `comp_plan_syn`（每千决策） | 0 | 1.02 |
-| human 96 rank | **5.656** | 6.042 |
-| human 96 top4 | **23.96%** | 18.75% |
-| human 96 death_strength_p50 | **519** | 416.5 |
-| human 96 tier≥5@t15 | **78.3%** | 60.3% |
-| human 96 survive12 | **29.2%** | 17.7% |
+机制层：两臂 207 iter / ~10.03–10.04M decisions，`illegal=0 / truncated=0`；
+treatment `comp_plan_*` 每千决策：calls 487.9 / loop 15.8 / ben 21.2 / syn 1.0 /
+amp 2.8 / cycle 0.6 / release 127.8；entropy 0.372（control 0.376）、KL 0.0016。
 
-**初读**：机制门通过（真实触发、无非法/截断、熵未塌），但 96 局 human 面板上
-treatment 描述性变差（rank +0.386 > 0.3 噪声线）。512 局冻结面板正在用**修正协议**
-（带 forced upgrade / ban trinkets / comp_buy env；treatment 另带 comp_plan env）重跑，
-并同时 dump 每局盘面供 `comp_match` 看阵容一致性。**在 512 结果出来前不宣布结论**；
-若 512 确认变差，下一轮优先扫 `COMP_PLAN_W=0.5/1.0` 与 `COMP_PLAN_BEN_W=0`（受益者
-补位触发最多，最可能是"买低质量同种族卡"的来源）。
+**512 局冻结面板（修正协议：带 forced upgrade / ban trinkets / comp_buy env；
+treatment 另带 comp_plan env；旧 noenv 结果作废留档）**：
+
+| 512 局 / seed 520000 | rank | top4 | strength | tier≥5@t15 | survive12 |
+|---|---:|---:|---:|---:|---:|
+| control 权重，偏置关 | **5.838** | **20.31%** | **454** | **68.7%** | **25.2%** |
+| treatment 权重，偏置开 | 5.877 | 19.34% | 442 | 62.8% | 24.6% |
+| treatment 权重，偏置关 | 5.889 | 18.95% | 441 | 65.4% | 22.3% |
+
+- T−C 的 rank 差 **+0.039 / +0.051**（远小于 0.3 噪声线），其余指标也在噪声内：
+  **W=2.0 在 10M 下没有可测收益，也没有可判定伤害。** 96 局的"变差"是噪声。
+- 盘面一致性（256 局 `comp_match`，全盘面）：平均最高分 1.44 / 1.40 / 1.39，
+  keep≥3 占比 0.8% / 0% / 0%，受益达标 15.2% / 14.8% / 17.2%，放大器在场
+  3.1% / 5.1% / 4.3%（T−C 均噪声内）。
+- **结论**：偏置真实触发，但 10M 不足以改变终局形态/名次；下一步用修好 route2 的
+  配方跑 B14 300M，或先做 `W=1.0` / `BEN_W=0` / `must` 的 10M ablation。
+- 评测协议教训：`eval_panel.sh` 由 orchestrator 启动时必须显式带
+  `HSBRSIM_FORCE_UPGRADE=1` 等训练 env，否则 tier≥5@t15 会掉到 0（第一次 512 即如此，
+  已留档 `b14_ctl_512_noenv.json`）；`--dump-boards` 的 boards 必须进 `_show`
+  才能随 stdout 落盘（已修）。

@@ -1178,6 +1178,9 @@ def main() -> int:
         _show["weight_stats"] = weighted_out["weight_stats"]
     if longstrong_out is not None:
         _show["longstrong"] = longstrong_out
+    # eval_panel.sh 用 stdout 落盘（不传 --out）：boards 必须进 _show，否则丢失。
+    if "boards" in out:
+        _show["boards"] = out["boards"]
     print(json.dumps(_show, ensure_ascii=False))
     return 0
 
