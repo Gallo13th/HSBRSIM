@@ -206,6 +206,43 @@ def latest_lineups(run: str) -> Dict[str, Any]:
             "rows": rows, "best": best}
 
 
+def comp_structure(run: str) -> Dict[str, Any]:
+    """最新前二阵容的 comp_match 结构指标（keep 命中 / 受益达标 / 放大器在场）。"""
+    lu = latest_lineups(run)
+    path = lu.get("path") or ""
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        cm = _load_comp_match()
+        idx = cm._spec_index(cm.load_spec())
+        d = json.load(open(path, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    amps = ("布莱恩·铜须", "达卡莱附魔师", "提图斯·瑞文戴尔")
+    n = k3 = bok = amp = 0
+    keeps = []
+    comps = {}
+    for g in d.get("all") or []:
+        m = g.get("model") or {}
+        b = m.get("board") or []
+        if not g.get("ok") or not (0 < int(m.get("placement") or 0) <= 2) or not b:
+            continue
+        n += 1
+        sc = cm.score_board(idx, [int(x.get("card") or 0) for x in b])
+        k3 += int(sc.get("keep_hits", 0) >= 3)
+        bok += int(bool(sc.get("benefit_ok")))
+        amp += int(any(x.get("name") in amps for x in b))
+        keeps.append(float(sc.get("keep_hits", 0)))
+        comps[str(sc.get("name") or "")] = comps.get(str(sc.get("name") or ""), 0) + 1
+    if not n:
+        return {}
+    return {
+        "tag": lu.get("tag"), "n": n, "keep_ge3": k3, "benefit_ok": bok,
+        "amp_present": amp, "mean_keep": round(st.mean(keeps), 2),
+        "top_comps": sorted(comps.items(), key=lambda kv: -kv[1])[:6],
+    }
+
+
 def system_summary(run: str) -> Dict[str, Any]:
     sysj = _load_jsonl(os.path.join(run, "system.jsonl"))
     if not sysj:
@@ -301,6 +338,13 @@ def render(run: str) -> str:
                   f"/受益={bst.get('benefit')}）",
                   f"- {_fmt_board(r['board'])}"]
         L.append("")
+    cs = comp_structure(run)
+    if cs:
+        L += ["## 3.5 前二阵容结构（comp_match；沙盒理想 = 31/31 keep≥3、受益达标）", "",
+              f"- {cs['tag']} 前二盘面 n={cs['n']}：keep≥3 **{cs['keep_ge3']}** / "
+              f"受益者达标 **{cs['benefit_ok']}** / 真放大器在场 **{cs['amp_present']}** / "
+              f"平均 keep 命中 **{cs['mean_keep']}**",
+              f"- 最像阵容：{cs['top_comps']}", ""]
     L += ["## 4. 资源", ""]
     if sy:
         tramp = ", ".join(str(x) for x in (sy.get("train_gpus") or []))
