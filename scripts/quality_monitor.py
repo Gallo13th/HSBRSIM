@@ -684,6 +684,9 @@ def main() -> int:
     ap.add_argument("--move-repeat-limit", type=int, default=2,
                     help="同一 (from,to) 本回合出现 >=N 次后屏蔽（默认 2）")
     ap.add_argument("--out", default="runs/quality/quality.json")
+    ap.add_argument("--dump-boards", type=int, default=0, choices=[0, 1],
+                    help="1=在输出 JSON 里附加每局最后盘面（boards），供 comp_match / "
+                         "阵容一致性分析；默认 0=输出 schema 与旧版完全一致。")
     ap.add_argument("--action-logit-bias", default="",
                     help="eval-only bounded logit bias, format `action:weight[,...]` "
                          "(e.g. `upgrade:0.25` or `3:0.5`); alias: upgrade=3, "
@@ -1134,6 +1137,21 @@ def main() -> int:
     out["buy_core_bias"] = float(getattr(args, "buy_core_bias", 0.0) or 0.0)
     out["carrier_target_bias"] = float(getattr(args, "carrier_target_bias", 0.0) or 0.0)
     out.update(_carrier_panel(rows, carrier_ids))
+    # 可选：每局最后盘面（默认关闭 -> 不新增键，旧输出逐字节兼容）
+    if int(getattr(args, "dump_boards", 0) or 0):
+        _boards = []
+        for r in rows:
+            _tr = [t for t in (r.get("turns") or []) if t.get("board_end")]
+            _last = _tr[-1] if _tr else {}
+            _boards.append({
+                "placement": int(r["placement"]),
+                "death_turn": r.get("death_turn"),
+                "turn": _last.get("turn"),
+                "tier": _last.get("tier"),
+                "strength": _last.get("strength"),
+                "board": list(_last.get("board_end") or []),
+            })
+        out["boards"] = _boards
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     json.dump(out, open(args.out, "w"), ensure_ascii=False, indent=2)
     _show = {k: out.get(k) for k in (

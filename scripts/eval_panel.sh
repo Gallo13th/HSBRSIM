@@ -8,13 +8,15 @@ P=${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}
 CK=${1:?checkpoint required}
 TAG=${2:?run tag required}
 GAMES=${3:-96}
+# 可选：1=输出里附加每局最后盘面（供 comp_match 分析）；默认 0=旧 schema 逐字节兼容
+DUMP_BOARDS=${DUMP_BOARDS:-0}
 OUT=runs/eval_panel/$TAG.json
 mkdir -p runs/eval_panel
 $P scripts/quality_monitor.py \
   --checkpoint "$CK" --device "${EVAL_DEVICE:-cuda:7}" --games "$GAMES" --seed-base "${EVAL_SEED:-520000}" \
   --human-boards data/real_library/library_real_quasi_full.jsonl \
   --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full \
-  --human-board-sample p75 --human-board-set-tier 1 \
+  --human-board-sample p75 --human-board-set-tier 1 --dump-boards "$DUMP_BOARDS" \
   > "$OUT" 2>"runs/eval_panel/$TAG.err"
 $P - "$OUT" <<'PY'
 import json,sys
