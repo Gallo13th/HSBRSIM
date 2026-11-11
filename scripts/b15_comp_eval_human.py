@@ -58,6 +58,9 @@ def main() -> int:
     env = dict(os.environ)
     env["HSBRSIM_COMP_PLAN_W"] = "0"
     env["HSBRSIM_COMP_PLAN_SPEC"] = "data/comp_bias_current.json"
+    # W-off 只关 comp 偏置；强制升本规则是训练/部署的一部分，默认保留。
+    env.setdefault("HSBRSIM_FORCE_UPGRADE", "1")
+    env.setdefault("HSBRSIM_FORCE_UPGRADE_MAX_TIER", "5")
     cmd = [sys.executable, "scripts/quality_monitor.py",
            "--checkpoint", args.ckpt, "--device", args.device,
            "--games", str(args.games), "--seed-base", "520000",

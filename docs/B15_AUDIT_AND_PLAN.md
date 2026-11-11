@@ -304,3 +304,8 @@ python scripts/point_report.py --help
   easy 同课程 96：rank **3.448** / top4 **84.4%** / death turn12 / tier_p50_t12/t15 **2** / t5=0；
   W-off 31 套合格仍 **0**。min12 让成长奖覆盖变密，但**没有把 tier 从 2 抬起来**；下一杠杆是
   让升本真正可支付（升级折扣/金币课程/更高本教师 BC），而不是继续加 growth 系数。
+- **强制升本 eval 修正（用户指出）**：此前 W-off/human eval 没有设 `HSBRSIM_FORCE_UPGRADE=1`，
+  所以 tier_p50 显示 2；实际训练/部署是开强制升本的。对 `b15_growth12_5m` 96 局同课程加
+  `HSBRSIM_FORCE_UPGRADE=1` 后：**tier_p50_t12/t15=5、t5@t15=100%、rank3.51/top4 78.1%**。
+  即“tier 上不去”是 eval 漏开规则，不是策略/课程问题。`b15_comp_eval*.py` 已默认补该 env。
+  因此下一阶段不再做 tier 课程；焦点变为 **t5 上为什么仍 0 套 keep/benefit**。
