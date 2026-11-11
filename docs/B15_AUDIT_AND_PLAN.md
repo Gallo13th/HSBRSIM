@@ -327,3 +327,7 @@ python scripts/point_report.py --help
   （05/07/15/20/26/28/08/14），其余 23 套 0 合格；离开“每套 N=20”还很远。
   下一步：对教师 plan 直接注入 current spec 的 keep/amp 卡（绕过 name 解析），目标每套 N=20；
   在此之前不做 BC/300M。
+- **direct ideal teacher 打通**：新增 `scripts/gen_ideal_comp_bc.py`，直接按 current spec 的
+  keep/amp code 注入手牌并打出，绕过 name 解析。smoke 4 局：1 局 comp01
+  keep3+benefit+payoff（keep_hits5）；comp02 keep7/benefit_n3 但 min_count 更高。
+  正在生成 31 套×20 局（`data/ideal_comp_bc`），目标每套 N=20 合格教师终局。
