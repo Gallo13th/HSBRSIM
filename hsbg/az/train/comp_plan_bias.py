@@ -217,6 +217,8 @@ class CompPlanBias:
         self.w_ben = _conf("comp_plan_ben_w", 0.5)
         self.w_amp = _conf("comp_plan_amp_w", 0.5)
         self.w_cycle = _conf("comp_plan_cycle_w", 0.8)
+        #: soft 模式 keep 保护权重（负 logit 加在卖出动作上；0=关闭，must 路径不受影响）
+        self.w_keep = _conf("comp_plan_keep_w", 0.0)
         self.amp_force_health = _conf("comp_plan_amp_health", 15.0)
         self.amp_force_turn = int(_conf("comp_plan_amp_turn", 12.0))
         self.spec: Optional[CompPlanSpec] = None
@@ -237,6 +239,7 @@ class CompPlanBias:
         self.n_cycle = 0
         self.n_must = 0
         self.n_protect = 0
+        self.n_soft_keep = 0
         self.n_release = 0
         self.n_by_comp: Dict[str, int] = {}
         self.last_comp = ""
@@ -415,7 +418,7 @@ class CompPlanBias:
 
         def add(a: int, w: float) -> None:
             nonlocal v
-            if 0 <= a < N_ACTIONS and w > 0.0:
+            if 0 <= a < N_ACTIONS and w != 0.0:
                 if v is None:
                     v = np.zeros(N_ACTIONS, dtype=np.float32)
                 v[a] += float(w)
@@ -457,6 +460,15 @@ class CompPlanBias:
             return v
         cid = self._pick_comp(committed)
         self.last_comp = cid
+        comp = self.spec.comps[cid]
+        # ③.5 soft keep 保护：对已承诺阵容的非 econ keep 与真放大器卖出加负 bias。
+        # 这里不是 mask（模型仍可在低血/后期/需要腾格时卖出），默认 keep_w=0 完全关闭。
+        if self.w_keep > 0.0:
+            protect = (set(comp["keep"]) - set(comp["econ"])) | set(comp["amplifiers"])
+            for slot, code in enumerate(board):
+                if int(code) in protect and m[A_SELL + slot]:
+                    add(A_SELL + slot, -self.w * self.w_keep)
+                    self.n_soft_keep += 1
         self.n_by_comp[cid] = self.n_by_comp.get(cid, 0) + 1
         if not self._cap_ok(game_id, seat, turn):
             self.n_release += 1
@@ -594,6 +606,7 @@ class CompPlanBias:
             "comp_plan_cycle": float(self.n_cycle),
             "comp_plan_must": float(self.n_must),
             "comp_plan_protect": float(self.n_protect),
+            "comp_plan_soft_keep": float(self.n_soft_keep),
             "comp_plan_release": float(self.n_release),
         }
         for cid, n in sorted(self.n_by_comp.items()):

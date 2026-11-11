@@ -486,6 +486,8 @@ class CollectConfig:
     comp_plan_ben_w: float = 0.5
     comp_plan_amp_w: float = 0.5
     comp_plan_cycle_w: float = 0.8
+    #: soft 模式 keep 保护（卖出负 bias，乘 comp_plan_w；0=关闭）
+    comp_plan_keep_w: float = 0.0
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12

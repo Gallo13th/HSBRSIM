@@ -73,6 +73,7 @@ def _cfg(w=2.0, mode="soft", **over):
                 comp_plan_commit_min=1, comp_plan_max_per_turn=4,
                 comp_plan_loop_w=1.0, comp_plan_syn_w=0.6, comp_plan_ben_w=0.5,
                 comp_plan_amp_w=0.5, comp_plan_cycle_w=0.8,
+                comp_plan_keep_w=0.0,
                 comp_plan_amp_health=15.0, comp_plan_amp_turn=12)
     base.update(over)
     return type("C", (), base)()
@@ -209,6 +210,23 @@ def test_cycle_play_bias(tmp_path):
     m[A_PLAY + 0 * 8 + 0] = True          # hand 0, pos 0
     v = g.bias(f, c, m, game_id=1, seat=0)
     assert v is not None and v[A_PLAY] > 0.0
+
+
+def test_soft_keep_protection_negative_sell_bias(tmp_path):
+    """soft keep_w>0：承诺核心/放大器卖出加负 bias；经济件不保护。"""
+    spec = _write_spec(tmp_path)
+    f, c, m = _obs(shop_ids=[], board_ids=[101, 103, 107], turn=8,
+                   buy_slots=0, sell_slots=3)
+    g = CompPlanBias(_cfg(w=2.0, comp_plan_keep_w=0.8), spec_path=spec)
+    v = g.bias(f, c, m, game_id=1, seat=0)
+    assert v is not None
+    assert v[int(A_SELL) + 0] < 0.0       # 101 非 econ keep
+    assert v[int(A_SELL) + 1] < 0.0       # 103 真放大器
+    assert v[int(A_SELL) + 2] == 0.0      # 107 econ 不保护
+    assert g.n_soft_keep >= 2
+    # 默认 keep_w=0 不产生任何卖出负 bias
+    g2 = CompPlanBias(_cfg(w=2.0), spec_path=spec)
+    assert g2.bias(f, c, m, game_id=1, seat=0) is None
 
 
 # ── must 模式 ──────────────────────────────────────────────────────
