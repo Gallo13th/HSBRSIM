@@ -135,6 +135,8 @@ def main() -> int:
         f"- comp_plan：soft_keep={last.get('comp_plan_soft_keep')} "
         f"final_bonus={last.get('comp_plan_final_bonus')} "
         f"loop={last.get('comp_plan_loop')} ben={last.get('comp_plan_ben')}",
+        f"- aux：comp_aux_loss={((rows[-1].get('ppo') or {}).get('comp_aux_loss') if rows else None)} "
+        f"ceiling_aux_loss={((rows[-1].get('ppo') or {}).get('ceiling_aux_loss') if rows else None)}",
         "",
     ]
     if panel:
