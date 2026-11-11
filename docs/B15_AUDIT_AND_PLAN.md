@@ -278,3 +278,8 @@ python scripts/point_report.py --help
   strength707；但 tier_p50_t12=2、t5@t15=0、W-off 31 套合格仍 0。
   说明降压力能存活，但不能自动升本；已从该 checkpoint 续训 **tier 3M**
   （`runs/b15_tier_3m`，TIER_COEF=0.8，3 human/p0.5/p50，current spec）。
+- **tier 3M 结果**：`runs/b15_tier_3m`（survival checkpoint 续训，TIER_COEF=0.8，3 human/p0.5/p50）
+  3.06M；canonical human 96 rank **5.771** / top4 **25.0%** / strength430 / t5@t15 67.2% /
+  survive12 29.2%。同课程 easy 96：rank **3.302** / top4 **86.5%**，但 tier_p50_t12/t15 仍 **2**、
+  t5@t15=0、W-off 31 套合格仍 **0**。TIER_COEF 未把本数抬起来；下一瓶颈仍是升本执行，需要
+  更强的强制升本/升本课程或从更高本 checkpoint 起步，而不是继续同配方加训练量。
