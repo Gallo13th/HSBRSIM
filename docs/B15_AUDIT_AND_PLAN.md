@@ -233,3 +233,7 @@ python scripts/point_report.py --help
 - **当前 spec 教师 smoke**：`scripts/gen_comp_bias_bc.py` 用 current spec 跑 comp_lab 教师，
   已出现 plan 30 keep=3；说明新 spec 的 keep/benefit 口径可达。下一步在以 current spec
   重训/重评前，不再用旧 spec 的 0 合格结论。
+- **current spec 教师首次合格**：2026-11-11 12:59，`gen_comp_bias_bc.py` 用
+  `data/comp_bias_current.json` 跑 comp_lab 教师（01/25/30，各 2 seeds，15 turns）：
+  25 亡灵-永恒骑士 2 局 **keep=3 + benefit_ok + payoff**；01 keep=1、30 keep=3 benefit=false。
+  这是旧 spec 下从未出现过的正结果，证明“旧卡池不可达”是主因；后续 W-off/BC 均用 current spec。
