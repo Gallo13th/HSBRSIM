@@ -336,3 +336,9 @@ python scripts/point_report.py --help
   02/04/11/16/21/23/29/30（beneficiary race min_count 4–5，7 张终局盘面常只有 3 个该种族）。
   尝试补 beneficiary 种族卡仍只得到 benefit_n=3；需要直接修 current spec 的 beneficiary
   口径或改成“beneficiary 卡集合”教师，而不是继续加种子。每套 N=20 仍未达到，BC/300M 暂缓。
+- **ideal teacher 合并**：`data/ideal_comp_bc_all` 800 局 / 5682 决策，**527 qualified**，
+  31/31 套都有合格局（每套 13–20，尚未全部 N=20）。
+- **全量 comp BC 失败**：`comp_bc_pretrain` 用 527 合格局训练 500 步，train acc=1.0；
+  easy W-off 96 局 rank **7.625** / top4 **0%** / death turn8 / strength42 —— 严重灾难性遗忘。
+  原因：无 holdout、纯 CE 过拟合、未锚定原策略；不能用于 gate/300M。
+  下一步 BC 必须加 holdout/early-stop/KL anchor，或回到 soft PPO；不能直接用当前 BC。

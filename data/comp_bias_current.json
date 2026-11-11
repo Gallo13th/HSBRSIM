@@ -2641,9 +2641,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 4,
-    "value": "QUILBOAR"
+    "kind": "card",
+    "min_count": 1,
+    "value": "邪能野猪人"
    },
    "econ": [
     1947,
@@ -2756,9 +2756,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 4,
-    "value": "ELEMENTAL"
+    "kind": "card",
+    "min_count": 1,
+    "value": "活化艾泽里特"
    },
    "econ": [
     1947,
@@ -3138,9 +3138,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 3,
-    "value": "ABERRATION"
+    "kind": "card",
+    "min_count": 1,
+    "value": "疑之影"
    },
    "econ": [
     1947,
@@ -3394,9 +3394,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 3,
-    "value": "MURLOC"
+    "kind": "card",
+    "min_count": 1,
+    "value": "小瞎眼"
    },
    "econ": [
     3427
@@ -3645,9 +3645,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 4,
-    "value": "PIRATE"
+    "kind": "card",
+    "min_count": 1,
+    "value": "上进的逃兵"
    },
    "econ": [
     1947,
@@ -3742,9 +3742,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 5,
-    "value": "ELEMENTAL"
+    "kind": "card",
+    "min_count": 1,
+    "value": "无羁雷暴"
    },
    "econ": [
     3427
@@ -4047,9 +4047,9 @@
     3427
    ],
    "beneficiary": {
-    "kind": "race",
-    "min_count": 4,
-    "value": "MURLOC"
+    "kind": "card",
+    "min_count": 1,
+    "value": "萨满招潮者"
    },
    "econ": [
     3427,
@@ -4097,7 +4097,7 @@
    ],
    "beneficiary": {
     "kind": "race",
-    "min_count": 4,
+    "min_count": 1,
     "value": "DRAGON"
    },
    "econ": [],
