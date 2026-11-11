@@ -3282,6 +3282,7 @@ def main() -> int:
         dpo_coef=float(args.dpo_coef),
         # B10：终局强度辅助头（默认 0 = 关闭）
         ceiling_aux_coef=float(getattr(args, "ceiling_aux_coef", 0.0) or 0.0),
+        comp_aux_coef=float(getattr(args, "comp_aux_coef", 0.0) or 0.0),
         dpo_beta=float(args.dpo_beta),
         dpo_batch=int(args.dpo_batch),
         dpo_every=int(args.dpo_every),

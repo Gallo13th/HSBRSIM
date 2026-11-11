@@ -1228,6 +1228,8 @@ class PPOConfig:
     #: 默认 0 = 关闭（前向/损失与旧版逐位一致）。每个 minibatch 只在前 256 行上算，
     #: 成本约为一次小前向。
     ceiling_aux_coef: float = 0.0
+    #: B15 阶段2：阵容完成度 aux head（keep3/benefit_ok/amp/growth）系数
+    comp_aux_coef: float = 0.0
 
     #: **强度辅助头**（entity 的 ``strength_head``）：从状态预测 t+3 **战团强度增量**
     #: ``log1p(after)-log1p(before)``（z-score 回归）+ tier+1 是否达成（二分类）。
@@ -4876,23 +4878,34 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                 # B15：延迟终局阵容完成度 reward（只在最后一帧给；GAE 反向传播）。
                 try:
                     _cf = float(getattr(cfg, "comp_final_coef", 0.0) or 0.0)
+                    _ca = float(getattr(cfg, "comp_aux_coef", 0.0) or 0.0)
                     _cp = getattr(policy, "_cplan", None)
-                    if _cf > 0.0 and policy.records and _cp is not None:
+                    if (_cf > 0.0 or _ca > 0.0) and policy.records and _cp is not None:
                         _codes = [int(m.get("card") or 0) + 1
                                   for m in (_pj.get("board") or [])
                                   if int(m.get("card") or 0) > 0]
                         _met = _cp.final_metrics(_codes)
                         if _met:
-                            _bonus = _cf * (
-                                0.4 * float(_met.get("keep_hits", 0) >= 3)
-                                + 0.4 * float(bool(_met.get("benefit_ok")))
-                                + 0.2 * float(bool(_met.get("amp"))))
-                            policy.records[-1]["reward"] = (
-                                float(policy.records[-1].get("reward", 0.0)) + _bonus)
+                            _keep3 = 1.0 if int(_met.get("keep_hits", 0)) >= 3 else 0.0
+                            _bok = 1.0 if bool(_met.get("benefit_ok")) else 0.0
+                            _amp = 1.0 if bool(_met.get("amp")) else 0.0
+                            for _rr in policy.records:
+                                _rr["final_keep3"] = _keep3
+                                _rr["final_benefit_ok"] = _bok
+                                if "final_has_amp" not in _rr:
+                                    _rr["final_has_amp"] = _amp
                             try:
-                                _cp.n_final_bonus += 1
+                                _cp.n_aux_targets += 1
                             except BaseException:  # noqa: BLE001
                                 pass
+                            _bonus = _cf * (0.4 * _keep3 + 0.4 * _bok + 0.2 * _amp)
+                            if _bonus > 0.0:
+                                policy.records[-1]["reward"] = (
+                                    float(policy.records[-1].get("reward", 0.0)) + _bonus)
+                                try:
+                                    _cp.n_final_bonus += 1
+                                except BaseException:  # noqa: BLE001
+                                    pass
                 except BaseException:  # noqa: BLE001 - 奖励不可得不挂
                     pass
                 records.extend(policy.records)

@@ -62,12 +62,16 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
         keep3 = 1.0 if int(met.get("keep_hits", 0)) >= 3 else 0.0
         bok = 1.0 if bool(met.get("benefit_ok")) else 0.0
         amp = 1.0 if bool(met.get("amp")) else 0.0
-        if ca > 0.0:
-            for r in recs:
-                r["final_keep3"] = keep3
-                r["final_benefit_ok"] = bok
-                if "final_has_amp" not in r:
-                    r["final_has_amp"] = amp
+        # 只要进入本函数（cf 或 ca>0），就写 aux 目标；aux/cf 任一开启都可消费。
+        for r in recs:
+            r["final_keep3"] = keep3
+            r["final_benefit_ok"] = bok
+            if "final_has_amp" not in r:
+                r["final_has_amp"] = amp
+        try:
+            cp.n_aux_targets += 1
+        except BaseException:  # noqa: BLE001
+            pass
         if cf > 0.0:
             bonus = cf * (0.4 * keep3 + 0.4 * bok + 0.2 * amp)
             if bonus > 0.0:
@@ -77,8 +81,6 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
                 except BaseException:  # noqa: BLE001
                     pass
     except BaseException:  # noqa: BLE001 - 目标/reward 不可得不挂
-        pass
-    except BaseException:  # noqa: BLE001 - reward 不可得不挂
         pass
 from .process_value import consume_count, process_target
 from hsbg.env import obs_std as _OBS

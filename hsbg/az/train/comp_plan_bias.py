@@ -241,6 +241,7 @@ class CompPlanBias:
         self.n_protect = 0
         self.n_soft_keep = 0
         self.n_final_bonus = 0
+        self.n_aux_targets = 0
         self.n_release = 0
         self.n_by_comp: Dict[str, int] = {}
         self.last_comp = ""
@@ -652,6 +653,7 @@ class CompPlanBias:
             "comp_plan_protect": float(self.n_protect),
             "comp_plan_soft_keep": float(self.n_soft_keep),
             "comp_plan_final_bonus": float(self.n_final_bonus),
+            "comp_plan_aux_targets": float(self.n_aux_targets),
             "comp_plan_release": float(self.n_release),
         }
         for cid, n in sorted(self.n_by_comp.items()):
