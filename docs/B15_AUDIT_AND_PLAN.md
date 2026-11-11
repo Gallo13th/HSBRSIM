@@ -252,3 +252,9 @@ python scripts/point_report.py --help
   soft 10M 仍不足以形成体系；已从该 checkpoint+trainer 切到 **current spec must bootstrap 3M**
   （`runs/b15_current_spec_must_3m`，W=2 must/keep=1/final=0.8/aux=0.1），这是旧 must 之后第一次
   在物理可达 spec 下做强制启动。
+- **current spec must 3M 结果**：`runs/b15_current_spec_must_3m`（10M checkpoint 续训）3.0M；
+  final human 96 rank **6.260** / top4 11.5% / strength 342.0；W-off 96 局 31 套合格仍 **0**。
+  current spec 可达，但 must mask 仍不能迁移到 W-off。
+- **小规模 comp BC**：`scripts/comp_bc_pretrain.py` 用教师 147 条合格决策做 masked CE，
+  200 步 train acc=1.0；W-off 96 局仍 0 合格（过拟合小样本、无泛化）。
+  需要更大/更均衡的教师数据（每套 N=20）和更强正则，当前 9/62 教师正样本不够。
