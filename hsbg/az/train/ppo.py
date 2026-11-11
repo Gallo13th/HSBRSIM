@@ -4676,6 +4676,14 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                       np.asarray(fg, dtype=np.float32).reshape(-1)
                       if np.asarray(fg).size == n else None)(
                           t.get("final_growth")),
+        final_keep3=(lambda k: None if k is None else
+                     np.asarray(k, dtype=np.float32).reshape(-1)
+                     if np.asarray(k).size == n else None)(
+                         t.get("final_keep3")),
+        final_benefit_ok=(lambda b: None if b is None else
+                          np.asarray(b, dtype=np.float32).reshape(-1)
+                          if np.asarray(b).size == n else None)(
+                              t.get("final_benefit_ok")),
         meta=merged_meta)
 
 

@@ -56,3 +56,14 @@ def test_build_batch_keeps_all_ceiling_targets():
     assert np.allclose(batch.final_tier, [0.8, 0.5])
     assert batch.final_has_amp is not None
     assert batch.final_growth is not None
+
+
+def test_pack_keeps_comp_aux_targets():
+    """B15：comp aux 的 keep3/benefit_ok 目标要穿过 worker 打包到 batch。"""
+    recs = [_rec(final_keep3=1.0, final_benefit_ok=1.0),
+            _rec(action=1, final_keep3=0.0, final_benefit_ok=0.0)]
+    out = pack_records_arrays(recs)
+    assert "final_keep3" in out and "final_benefit_ok" in out
+    batch = build_batch_from_arrays(out, gamma=1.0, lam=0.95)
+    assert np.allclose(batch.final_keep3, [1.0, 0.0])
+    assert np.allclose(batch.final_benefit_ok, [1.0, 0.0])
