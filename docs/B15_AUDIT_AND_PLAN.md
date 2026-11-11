@@ -357,3 +357,8 @@ python scripts/point_report.py --help
   soft W=2/keep=1/final=.8/**aux=0.3**，forced margin=-3 max5，3 human/p0.5/p50，3M。
   启动 46k 时 aux≈0.90、6.5k dec/s。目的：用已学会的 comp head 作强 aux/表征引导，
   先保住 rank，再看 W-off 是否出现 keep/benefit；仍不启动 300M。
+- **head-guided 3M 结果**：`runs/b15_head_guided_3m`（comp head BC val0.901，aux=0.3）
+  3.03M；canonical human 96 rank **5.896** / top4 18.75% / strength415；easy 96 rank
+  **3.469** / top4 **78.1%** / death turn13 / t5@t15 78.3%；W-off 31 套合格仍 **0**，
+  但 amp 出现明显增多（龙 8 局、机械4局等）。head aux 保住了 rank，但仍不产生 keep/benefit；
+  下一步只能做 action-level 引导或改 acceptance/教师动作，不能直接 300M。
