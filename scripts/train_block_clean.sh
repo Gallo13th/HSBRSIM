@@ -75,6 +75,7 @@ LAM="${LAM:-0.995}"
 TIER_COEF="${TIER_COEF:-0.0}"
 LATE_GROWTH_COEF="${LATE_GROWTH_COEF:-0.0}"
 LATE_GROWTH_MIN_TURN="${LATE_GROWTH_MIN_TURN:-15}"
+LATE_ALIVE_MIN_TURN="${LATE_ALIVE_MIN_TURN:-15}"
 LATE_ALIVE_BONUS="${LATE_ALIVE_BONUS:-0.0}"
 LATE_DEATH_PENALTY="${LATE_DEATH_PENALTY:-0.0}"
 TIER_PENALTY="${TIER_PENALTY:-0.02}"
@@ -280,7 +281,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --tier-timing-reward 0.0 --cheap-buy-penalty 0.0 --t5plus-buff-reward 0.0
   --tier-mix-reward 0.0 --lowtier-stat-penalty 0.0
   --tier-upgrade-discount-scope all --tier-upgrade-discount 0
-  --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
+  --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --late-alive-min-turn "$LATE_ALIVE_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
   --early-upgrade-reward 0.0 --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
   --chain-reward 0.0 --scaling-value-reward 0.0
   --scaling-value-model data/scaling_value/logit.npz

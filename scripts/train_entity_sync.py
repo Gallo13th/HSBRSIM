@@ -483,7 +483,8 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
                           t1s_coef: float = 0.0,
                           save_up_w: float = 0.0,
                           late_growth_coef: float = 0.0,
-                          late_growth_min_turn: int = 15,
+                          late_growth_min_turn: int = 12,
+                          late_alive_min_turn: int = 15,
                           late_shadow_coef: float = 0.0,
                           late_log_ratio_coef: float = 0.0,
                           late_alive_bonus: float = 0.0,
@@ -1344,12 +1345,19 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
             for _a, _b in zip(_s7.tolist(), _e7.tolist()):
                 _i0 = _a
                 _i1 = _b - 1
-                _s8 = float(_sig7[_i0])
+                # 找该局 turn>=8 的第一帧；没有就退回首帧。
+                _i8 = _i0
+                for _j in range(_i0, _i1 + 1):
+                    if float(_turns7[_j]) >= 8.0:
+                        _i8 = _j
+                        break
+                _s8 = float(_sig7[_i8])
                 _s15 = float(_sig7[_i1])
                 _last_turn = float(_turns7[_i1])
-                _alive15 = bool(_last_turn >= float(late_growth_min_turn))
+                _alive_growth = bool(_last_turn >= float(late_growth_min_turn))
+                _alive_bonus = bool(_last_turn >= float(late_alive_min_turn))
                 _r = 0.0
-                if _alive15:
+                if _alive_growth:
                     _r += float(late_growth_coef) * (
                         float(np.log1p(_s15)) - float(np.log1p(_s8)))
                     _r += float(late_shadow_coef) * (_s15 - 283.0)
@@ -1357,11 +1365,10 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
                         _shadow = float(late_shadow_ratio) * _s8
                         _r += float(late_log_ratio_coef) * (
                             float(np.log1p(_s15)) - float(np.log1p(_shadow)))
-                if float(late_alive_bonus) > 0.0 or float(late_death_penalty) > 0.0:
-                    if _alive15:
-                        _r += float(late_alive_bonus)
-                    else:
-                        _r -= float(late_death_penalty)
+                if float(late_alive_bonus) > 0.0 and _alive_bonus:
+                    _r += float(late_alive_bonus)
+                if float(late_death_penalty) > 0.0 and not _alive_growth:
+                    _r -= float(late_death_penalty)
                 delta[_i1] += _r
                 _lg["s8"].append(_s8)
                 _lg["s15"].append(_s15)
@@ -2323,6 +2330,8 @@ def main() -> int:
                     help="后段课程：log1p(Σ15)−log1p(Σ8) × coef（默认 0=关）")
     ap.add_argument("--late-growth-min-turn", type=int, default=15,
                     help="后段课程：只有最后一帧 turn>=该值才给 growth 奖励；否则只给存活/死亡项")
+    ap.add_argument("--late-alive-min-turn", type=int, default=15,
+                    help="后段课程：只有最后一帧 turn>=该值才给 alive bonus；growth 可用更低门")
     ap.add_argument("--churn-reward", type=float, default=0.0,
                     help="s35 周转：每卖一张 +w、每次刷新 +0.667w（默认 0=关）")
     ap.add_argument("--hightier-buy-reward", type=float, default=0.0,
@@ -4120,6 +4129,7 @@ def main() -> int:
                     save_up_w=float(getattr(args, "save_up_reward", 0.0) or 0.0),
                     late_growth_coef=float(getattr(args, "late_growth_coef", 0.0) or 0.0),
                     late_growth_min_turn=int(getattr(args, "late_growth_min_turn", 15) or 15),
+                    late_alive_min_turn=int(getattr(args, "late_alive_min_turn", 15) or 15),
                     late_shadow_coef=float(getattr(args, "late_shadow_coef", 0.0) or 0.0),
                     late_log_ratio_coef=float(getattr(args, "late_log_ratio_coef", 0.0) or 0.0),
                     late_alive_bonus=float(getattr(args, "late_alive_bonus", 0.0) or 0.0),

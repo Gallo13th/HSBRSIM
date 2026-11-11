@@ -292,3 +292,10 @@ python scripts/point_report.py --help
   并启用 `LATE_ALIVE_BONUS=0.2`、`LATE_DEATH_PENALTY=0.3`。这样“活到 t15”是拿成长奖的前提，
   早死不但没有成长奖还扣分。旧无门 run `runs/b15_tier_growth_5m` 已停止；新 run
   `runs/b15_tier_growth_gated_5m` 从 tier_3m 续训 5M（forced margin=-3 + growth gate）。
+- **人类轨迹对 growth gate 的校准**：`data/real_library/library_real_quasi_full.jsonl` 188 局，
+  最大 turn 分布：>=12 **62.8%**、>=13 **43.6%**、>=14 21.8%、**>=15 仅 9.6%**；
+  t8→t12 有 110 局（中位增长 15.2×），t8→t15 只有 17 局（99.2×）。因此 **min_turn=15 太稀疏**：
+  90% 局拿不到 growth 梯度。改为：
+  `LATE_GROWTH_MIN_TURN=12`（growth 主门，覆盖 63% 人类局），`LATE_ALIVE_MIN_TURN=15`
+  （额外 alive bonus 只给活到 t15 的 10%），`death_penalty` 只罚 <12；并修正 s8 为
+  **首个 turn>=8 的帧**，不再用首帧。新 run `runs/b15_growth12_5m`（从 tier_3m 续训 5M）。
