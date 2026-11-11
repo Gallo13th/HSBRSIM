@@ -240,11 +240,55 @@ class CompPlanBias:
         self.n_must = 0
         self.n_protect = 0
         self.n_soft_keep = 0
+        self.n_final_bonus = 0
         self.n_release = 0
         self.n_by_comp: Dict[str, int] = {}
         self.last_comp = ""
         self._turn_key: Optional[Tuple[Any, Any, int]] = None
         self._turn_decisions = 0
+
+    def final_metrics(self, board_codes: Any) -> Dict[str, Any]:
+        """终局阵容完成度（供 B15 延迟 reward 使用，不改动作）。
+
+        ``board_codes`` 使用 comp spec 编码（cid+1）。返回本局最匹配的一套：
+        keep_hits(非 econ) / benefit / benefit_min / benefit_ok / amp / comp。
+        """
+        if not self.enabled or self.spec is None:
+            return {}
+        board = {int(c) for c in (board_codes or []) if int(c) > 0}
+        if not board:
+            return {}
+        best: Optional[Tuple[int, int, str, bool, bool]] = None
+        for cid, comp in self.spec.comps.items():
+            keep_hits = sum(1 for c in board
+                            if c in comp["keep"] and c not in comp["econ"])
+            ben = comp["beneficiary"]
+            kind = str(ben.get("kind") or "")
+            val = str(ben.get("value") or "")
+            if kind == "race":
+                cnt = sum(1 for c in board if val in self.spec.races_of(c))
+            elif kind == "mechanic":
+                cnt = sum(1 for c in board if val in self.spec.mech_of(c))
+            elif kind == "card":
+                codes = set(self.spec.name_codes.get(val, []))
+                cnt = sum(1 for c in board if c in codes)
+            else:
+                cnt = 0
+            mn = int(comp["beneficiary"].get("min_count") or 0)
+            amp = any(c in self.spec.amp_codes for c in board)
+            cand = (keep_hits, cnt, cid, cnt >= max(1, mn), amp)
+            if best is None or (cand[0], cand[1]) > (best[0], best[1]):
+                best = cand
+        if best is None:
+            return {}
+        keep_hits, cnt, cid, ben_ok, amp = best
+        comp = self.spec.comps[cid]
+        return {
+            "comp": cid, "name": comp["name"],
+            "keep_hits": int(keep_hits), "benefit": int(cnt),
+            "benefit_min": int(comp["beneficiary"].get("min_count") or 0),
+            "benefit_ok": bool(ben_ok), "amp": bool(amp),
+        }
 
     # ── 观测解析 ────────────────────────────────────────────────────
     @staticmethod
@@ -607,6 +651,7 @@ class CompPlanBias:
             "comp_plan_must": float(self.n_must),
             "comp_plan_protect": float(self.n_protect),
             "comp_plan_soft_keep": float(self.n_soft_keep),
+            "comp_plan_final_bonus": float(self.n_final_bonus),
             "comp_plan_release": float(self.n_release),
         }
         for cid, n in sorted(self.n_by_comp.items()):

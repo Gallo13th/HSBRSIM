@@ -229,6 +229,17 @@ def test_soft_keep_protection_negative_sell_bias(tmp_path):
     assert g2.bias(f, c, m, game_id=1, seat=0) is None
 
 
+def test_final_metrics_for_delayed_reward(tmp_path):
+    """B15：终局面板按 comp spec 计算 keep/benefit/amp；econ 不计 keep。"""
+    spec = _write_spec(tmp_path)
+    g = CompPlanBias(_cfg(w=2.0), spec_path=spec)
+    met = g.final_metrics([101, 105, 103, 107])
+    assert met["comp"] == "01"
+    assert met["keep_hits"] == 2          # 101/105；107 是 econ 不算
+    assert met["benefit"] == 2 and met["benefit_ok"] is True
+    assert met["amp"] is True
+
+
 # ── must 模式 ──────────────────────────────────────────────────────
 def test_must_rewrite_only_targets(tmp_path):
     spec = _write_spec(tmp_path)

@@ -43,6 +43,33 @@ from .reward_shaping import RewardShaper, aggregate_shaping
 from .tier_target import TierTargetTracker, aggregate_tier_target
 from .curriculum import apply_turn_gold
 from .scaling_teacher import ScalingTeacher, in_scaling_window
+
+
+def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
+                             recs: List[Dict[str, Any]]) -> None:
+    """B15：把终局阵容完成度 bonus 加到本局最后一条 record（GAE 反向传播）。"""
+    try:
+        cf = float(getattr(cfg, "comp_final_coef", 0.0) or 0.0)
+        cp = getattr(policy, "_cplan", None)
+        if cf <= 0.0 or not recs or cp is None:
+            return
+        board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
+                 if int(m.get("card") or 0) > 0]
+        met = cp.final_metrics(board)
+        if not met:
+            return
+        bonus = cf * (0.4 * float(met.get("keep_hits", 0) >= 3)
+                      + 0.4 * float(bool(met.get("benefit_ok")))
+                      + 0.2 * float(bool(met.get("amp"))))
+        if bonus <= 0.0:
+            return
+        recs[-1]["reward"] = float(recs[-1].get("reward", 0.0)) + bonus
+        try:
+            cp.n_final_bonus += 1
+        except BaseException:  # noqa: BLE001
+            pass
+    except BaseException:  # noqa: BLE001 - reward 不可得不挂
+        pass
 from .process_value import consume_count, process_target
 from hsbg.env import obs_std as _OBS
 
@@ -199,6 +226,7 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                 for _r in policy.records:
                     _r["game_turns"] = int(_gt)
                     _r["game_bot_strength"] = float(_gs)
+            _attach_comp_final_bonus(policy, cfg, _pj or {}, policy.records)
             records.extend(policy.records)
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
                     "steps": int(steps), "decisions": int(decisions),
@@ -1009,6 +1037,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             for _r in recs:
                 _r["game_turns"] = int(_gt)
                 _r["game_bot_strength"] = float(_gs)
+        _attach_comp_final_bonus(policy, cfg, _pj or {}, recs)
         records.extend(recs)
         illegal += int(st["illegal"])
         truncated += int(st["truncated"])

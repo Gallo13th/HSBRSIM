@@ -488,6 +488,8 @@ class CollectConfig:
     comp_plan_cycle_w: float = 0.8
     #: soft 模式 keep 保护（卖出负 bias，乘 comp_plan_w；0=关闭）
     comp_plan_keep_w: float = 0.0
+    #: B15 延迟终局 reward：coef*(0.4*keep3 + 0.4*benefit_ok + 0.2*amp)
+    comp_final_coef: float = 0.0
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12
@@ -4792,6 +4794,28 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                     for _r in policy.records:
                         _r["final_strength"] = float(_fs)
                 except BaseException:  # noqa: BLE001 - 目标不可得不挂
+                    pass
+                # B15：延迟终局阵容完成度 reward（只在最后一帧给；GAE 反向传播）。
+                try:
+                    _cf = float(getattr(cfg, "comp_final_coef", 0.0) or 0.0)
+                    _cp = getattr(policy, "_cplan", None)
+                    if _cf > 0.0 and policy.records and _cp is not None:
+                        _codes = [int(m.get("card") or 0) + 1
+                                  for m in (_pj.get("board") or [])
+                                  if int(m.get("card") or 0) > 0]
+                        _met = _cp.final_metrics(_codes)
+                        if _met:
+                            _bonus = _cf * (
+                                0.4 * float(_met.get("keep_hits", 0) >= 3)
+                                + 0.4 * float(bool(_met.get("benefit_ok")))
+                                + 0.2 * float(bool(_met.get("amp"))))
+                            policy.records[-1]["reward"] = (
+                                float(policy.records[-1].get("reward", 0.0)) + _bonus)
+                            try:
+                                _cp.n_final_bonus += 1
+                            except BaseException:  # noqa: BLE001
+                                pass
+                except BaseException:  # noqa: BLE001 - 奖励不可得不挂
                     pass
                 records.extend(policy.records)
             else:

@@ -2027,6 +2027,9 @@ def main() -> int:
     ap.add_argument("--comp-plan-keep-w", type=float, default=0.0,
                     help="soft 模式 keep 保护：对已承诺非 econ keep/真放大器的卖出加"
                          " -w*keep_w 的负 bias（0=关闭；建议 0.8）")
+    ap.add_argument("--comp-final-coef", type=float, default=0.0,
+                    help="B15 延迟终局 reward 系数；0=关闭。"
+                         "bonus=coef*(0.4*keep3+0.4*benefit_ok+0.2*amp)")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
     ap.add_argument("--tier-spread", type=int, default=0, choices=[0, 1],
@@ -3842,6 +3845,7 @@ def main() -> int:
             comp_plan_amp_w=float(getattr(args, "comp_plan_amp_w", 0.5) or 0.0),
             comp_plan_cycle_w=float(getattr(args, "comp_plan_cycle_w", 0.8) or 0.0),
             comp_plan_keep_w=float(getattr(args, "comp_plan_keep_w", 0.0) or 0.0),
+            comp_final_coef=float(getattr(args, "comp_final_coef", 0.0) or 0.0),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),
