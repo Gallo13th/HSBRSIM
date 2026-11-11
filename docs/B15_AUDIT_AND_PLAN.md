@@ -322,3 +322,8 @@ python scripts/point_report.py --help
   的 board card 又 +1，导致 teacher keep_hits 恒 0/1；改为直接使用 board card（已含 code）。
   comp02 复测 keep_hits 0→**5**。正在重新生成 31 套×5 seeds 的 teacher 数据
   （`data/comp_bias_bc20`），再扩到每套 N=20。
+- **教师数据 v2（off-by-one 修复后）**：`data/comp_bias_bc20` 31 套×5 seeds×15 turns，
+  155 局 / 3689 决策；**32 局 qualified（keep3+benefit+payoff）**，但只覆盖 8 套
+  （05/07/15/20/26/28/08/14），其余 23 套 0 合格；离开“每套 N=20”还很远。
+  下一步：对教师 plan 直接注入 current spec 的 keep/amp 卡（绕过 name 解析），目标每套 N=20；
+  在此之前不做 BC/300M。
