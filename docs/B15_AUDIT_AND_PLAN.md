@@ -362,3 +362,8 @@ python scripts/point_report.py --help
   **3.469** / top4 **78.1%** / death turn13 / t5@t15 78.3%；W-off 31 套合格仍 **0**，
   但 amp 出现明显增多（龙 8 局、机械4局等）。head aux 保住了 rank，但仍不产生 keep/benefit；
   下一步只能做 action-level 引导或改 acceptance/教师动作，不能直接 300M。
+- **action-level 强 comp 引导**：`runs/b15_head_comp_strong_3m` 从 head-guided checkpoint 续训，
+  current spec，`COMP_PLAN_W=4/keep=2/final=1.5/aux=0.3`，forced margin=-3 max5，
+  3 human/p0.5/p50，3M；启动 0.186M 时 soft_keep≈18.8k、aux≈0.95。
+  目的：在前一臂 rank 保住的基础上把 keep/benefit 动作真正压出来；若仍 0，则说明
+  action bias 不足以形成阵容，需要改 acceptance/教师动作或回到 BC head 引导。
