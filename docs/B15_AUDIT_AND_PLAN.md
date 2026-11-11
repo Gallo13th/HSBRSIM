@@ -237,3 +237,8 @@ python scripts/point_report.py --help
   `data/comp_bias_current.json` 跑 comp_lab 教师（01/25/30，各 2 seeds，15 turns）：
   25 亡灵-永恒骑士 2 局 **keep=3 + benefit_ok + payoff**；01 keep=1、30 keep=3 benefit=false。
   这是旧 spec 下从未出现过的正结果，证明“旧卡池不可达”是主因；后续 W-off/BC 均用 current spec。
+- **current spec 首个 5M 结果**：`runs/b15_current_spec_5m`（B14 best 起步，current spec，
+  W=2/keep=1/final=0.8/aux=0.1）5M 完成。human 96：rank **5.958** / top4 17.7% /
+  strength 413.0 / tier5 59.2% / survive12 29.2%。W-off 96 局 31 套合格数仍 **0**，
+  但教师用同一 current spec 已出现 keep3+benefit+payoff；说明 5M learner 仍不足。
+  已从该 checkpoint+trainer 续训到累计 10M：`runs/b15_current_spec_10m`。
