@@ -4899,7 +4899,9 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                                 _cp.n_aux_targets += 1
                             except BaseException:  # noqa: BLE001
                                 pass
-                            _bonus = _cf * (0.4 * _keep3 + 0.4 * _bok + 0.2 * _amp)
+                            _payoff = 1.0 if (_keep3 > 0 and _bok > 0 and _amp > 0) else 0.0
+                            _bonus = _cf * (0.35 * _keep3 + 0.35 * _bok
+                                            + 0.15 * _amp + 0.15 * _payoff)
                             if _bonus > 0.0:
                                 policy.records[-1]["reward"] = (
                                     float(policy.records[-1].get("reward", 0.0)) + _bonus)

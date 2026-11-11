@@ -73,7 +73,10 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
         except BaseException:  # noqa: BLE001
             pass
         if cf > 0.0:
-            bonus = cf * (0.4 * keep3 + 0.4 * bok + 0.2 * amp)
+            # B15：显式 payoff 代理（keep3 & benefit_ok & amp）也占一部分，
+            # 避免只学“三个分项各自出现”却没有组合兑现。
+            payoff = 1.0 if (keep3 > 0 and bok > 0 and amp > 0) else 0.0
+            bonus = cf * (0.35 * keep3 + 0.35 * bok + 0.15 * amp + 0.15 * payoff)
             if bonus > 0.0:
                 recs[-1]["reward"] = float(recs[-1].get("reward", 0.0)) + bonus
                 try:
