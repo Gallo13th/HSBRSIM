@@ -214,3 +214,7 @@ python scripts/point_report.py --help
   31 套合格数仍 **0**。A 路线小规模 self-play 也未能产生可验收阵容，说明当前动作/奖励/
   观测组合不足以自发形成 31 套体系。下一步必须转向 BC/沙盒轨迹或直接动作标签课程，
   否则继续加训练量/系数没有依据。
+- **self-play v2 1M 结果**：`runs/b15_selfplay_aux_1m_v2` 完成 1.016M；comp_plan 统计已确认
+  （soft_keep≈13k），但 `comp_plan_aux_targets=0`、`comp_aux_loss=None`，W-off 96 局 31 套
+  合格数仍 **0**。A 路线 1M self-play 也未能产生可验收阵容；下一步转 BC/沙盒教师轨迹，
+  不再重复无依据的 RL 扩量。
