@@ -331,3 +331,8 @@ python scripts/point_report.py --help
   keep/amp code 注入手牌并打出，绕过 name 解析。smoke 4 局：1 局 comp01
   keep3+benefit+payoff（keep_hits5）；comp02 keep7/benefit_n3 但 min_count 更高。
   正在生成 31 套×20 局（`data/ideal_comp_bc`），目标每套 N=20 合格教师终局。
+- **direct ideal teacher 完整 31×20 结果**：`data/ideal_comp_bc` 620 局 / 4458 决策；
+  **395 局 qualified（keep3+benefit+payoff）**，覆盖 23/31 套；8 套为 0：
+  02/04/11/16/21/23/29/30（beneficiary race min_count 4–5，7 张终局盘面常只有 3 个该种族）。
+  尝试补 beneficiary 种族卡仍只得到 benefit_n=3；需要直接修 current spec 的 beneficiary
+  口径或改成“beneficiary 卡集合”教师，而不是继续加种子。每套 N=20 仍未达到，BC/300M 暂缓。

@@ -89,7 +89,28 @@ def run_one(comp_id: int, comp: Dict[str, Any], seed: int, turns: int) -> Dict[s
     g = Traced(g0, recs, comp_id, str(comp.get("name") or comp_id))
     CL.setup(g, 0)
     own = list(dict.fromkeys([int(x) for x in (comp.get("keep") or [])]
-                             + [int(x) for x in (comp.get("amplifiers") or [])]))
+                             + [int(x) for x in (comp.get("amplifiers") or [])]))[:7]
+    # 保证 beneficiary race 达到 min_count（否则 teacher 终局 benefit 永远 false）。
+    ben = comp.get("beneficiary") or {}
+    if str(ben.get("kind")) == "race":
+        rv = str(ben.get("value") or "")
+        need = int(ben.get("min_count") or 0)
+        have = [c for c in own if rv in (CL.CAT.get(int(c), {}).get("races") or [])]
+        if len(have) < need:
+            cands = [c for c, meta in CL.CAT.items()
+                     if meta.get("in_pool") and rv in (meta.get("races") or [])
+                     and c not in own]
+            for c in cands:
+                if len(own) >= 7:
+                    # 替换一个非 beneficiary 的卡位
+                    for i in range(len(own) - 1, -1, -1):
+                        if rv not in (CL.CAT.get(int(own[i]), {}).get("races") or []):
+                            own[i] = c
+                            break
+                else:
+                    own.append(c)
+                if sum(1 for x in own if rv in (CL.CAT.get(int(x), {}).get("races") or [])) >= need:
+                    break
     own = own[:7]
     for _turn in range(int(turns)):
         CL.dbg(g, cmd="set_player", p=0, gold=999, health=999, free_refreshes=99)
