@@ -3489,6 +3489,7 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
     # 提升 epoch 指标，供训练入口/history 使用；缺标签的 epoch 不以 0 稀释。
     for _key in ("policy_loss", "discover_bc_loss", "triple_bc_loss", "upgrade_bc_loss",
                  "ceiling_aux_loss", "ceiling_aux_coef", "ceiling_rows",
+                 "comp_aux_loss", "comp_aux_coef", "comp_aux_rows",
                  "bc_scale", "r",
                  "discover_bc_scale", "triple_bc_scale", "upgrade_bc_scale",
                  "discover_bc_r", "triple_bc_r", "upgrade_bc_r",
