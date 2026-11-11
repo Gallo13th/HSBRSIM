@@ -342,3 +342,8 @@ python scripts/point_report.py --help
   easy W-off 96 局 rank **7.625** / top4 **0%** / death turn8 / strength42 —— 严重灾难性遗忘。
   原因：无 holdout、纯 CE 过拟合、未锚定原策略；不能用于 gate/300M。
   下一步 BC 必须加 holdout/early-stop/KL anchor，或回到 soft PPO；不能直接用当前 BC。
+- **holdout+KL BC 结果**：`comp_bc_pretrain` 新实现（10% episode holdout、KL anchor、early stop）
+  用 527 合格 teacher 局训练 300 步；val CE 3.67→0.90，但 W-off 96 局 rank **7.833** /
+  top4 **0%** / death turn6 / survive12 **0%** —— 仍灾难性遗忘。synthetic teacher 动作分布
+  与真实对局差异太大，不能直接做全模型 BC；下一步只能做小 head/aux 或极低 lr + 更强 KL，
+  否则放弃 action BC，回到 soft PPO/课程。
