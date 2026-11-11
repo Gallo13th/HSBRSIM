@@ -367,3 +367,7 @@ python scripts/point_report.py --help
   3 human/p0.5/p50，3M；启动 0.186M 时 soft_keep≈18.8k、aux≈0.95。
   目的：在前一臂 rank 保住的基础上把 keep/benefit 动作真正压出来；若仍 0，则说明
   action bias 不足以形成阵容，需要改 acceptance/教师动作或回到 BC head 引导。
+- **strong comp action 3M 结果**：`runs/b15_head_comp_strong_3m`（W4/keep2/final1.5/aux0.3）
+  canonical rank5.875/top4 18.75%；easy rank3.646/top4 77.1%/t5@t15 87.9%；W-off 31 套合格仍
+  **0**，但 amp 明显增加（机械7局、龙5局、抉择3局等）。强 action bias 仍只增加放大器，
+  没有形成 keep≥3+benefit 的完整阵容；下一步需 action 级 candidate rerank 或改 acceptance。
