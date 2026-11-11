@@ -371,3 +371,8 @@ python scripts/point_report.py --help
   canonical rank5.875/top4 18.75%；easy rank3.646/top4 77.1%/t5@t15 87.9%；W-off 31 套合格仍
   **0**，但 amp 明显增加（机械7局、龙5局、抉择3局等）。强 action bias 仍只增加放大器，
   没有形成 keep≥3+benefit 的完整阵容；下一步需 action 级 candidate rerank 或改 acceptance。
+- **roll-for-keep 引导**：`comp_plan_bias` 新增环境 `HSBRSIM_COMP_PLAN_ROLL_W`（默认 0，旧行为
+  逐位不变；测试全绿）。当已承诺且目标 keep<3 时，对 A_REFRESH 加 `w*roll_w`，让策略刷新找
+  核心/载体，而不是只等商店。新 run `runs/b15_comp_roll_3m`：从 strong comp 3M checkpoint
+  + trainer，current spec，W=4/keep=2/final=1.5/aux=.3，**roll_w=2.0**，forced margin=-3，
+  3 human/p0.5/p50，3M。目的：验证“买不到目标牌”是否是 W-off 0 的最后瓶颈。

@@ -52,7 +52,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 
 from hsbg.env.action_space_std import (
-    A_BUY, A_END, A_PLAY, A_SELL, A_MAGNETIZE, N_ACTIONS, N_BOARD, N_HAND, N_POS, N_SHOP,
+    A_BUY, A_END, A_PLAY, A_REFRESH, A_SELL, A_MAGNETIZE, N_ACTIONS, N_BOARD, N_HAND, N_POS, N_SHOP,
 )
 from hsbg.env.obs_std import (
     GLOBAL_FIELD_INDEX, GLOBAL_FIELD_SCALE, SLICE_CARD_BOARD, SLICE_CARD_HAND,
@@ -518,6 +518,13 @@ class CompPlanBias:
         if not self._cap_ok(game_id, seat, turn):
             self.n_release += 1
             return v
+        # ②a 目标 keep 不足 3 张时，鼓励刷新找核心/载体（不改 mask，只加 logit）。
+        _keep_codes = set(comp["keep"]) - set(comp["econ"])
+        _keep_now = sum(1 for code in list(board) + list(hand) if int(code) in _keep_codes)
+        _roll_w = _env_f("HSBRSIM_COMP_PLAN_ROLL_W", 0.0)
+        if _roll_w > 0.0 and _keep_now < 3 and m[A_REFRESH]:
+            add(A_REFRESH, self.w * _roll_w)
+            self.n_cycle += 1
         # ② 活动 loop.buy（tier 闸门只作用于 loop）
         loop_targets: Set[int] = set()
         if tier >= self.tier_min:
