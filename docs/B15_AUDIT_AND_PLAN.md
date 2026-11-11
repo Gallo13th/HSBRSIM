@@ -347,3 +347,8 @@ python scripts/point_report.py --help
   top4 **0%** / death turn6 / survive12 **0%** —— 仍灾难性遗忘。synthetic teacher 动作分布
   与真实对局差异太大，不能直接做全模型 BC；下一步只能做小 head/aux 或极低 lr + 更强 KL，
   否则放弃 action BC，回到 soft PPO/课程。
+- **comp head BC（冻结主干）成功**：`scripts/comp_head_bc.py` 用 527 合格 teacher 局只训练
+  4 维 comp_head，val BCE 1.03→**0.2475**、三分类 acc **0.901**；主干动作策略不变，
+  因此不会重演全模型 BC 的灾难性遗忘。产物 `runs/b15_comp_head_bc/model.pt`。
+  下一步：把该 head 作为 PPO aux/引导（而非替换动作），或用其预测做 comp-aware 采样，
+  再 soft PPO；仍不得直接 300M。
