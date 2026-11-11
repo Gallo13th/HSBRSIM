@@ -195,3 +195,8 @@ python scripts/point_report.py --help
   2.6M W-off 96 局仍 **0 套合格**（amp 极少），说明 0.05 aux/0.3 final 强度不足，已切换强 reward 臂：
   `runs/b15_stage2_aux_strong`（从 2.6M 续训，W=2/keep=1.0/final=0.8/aux=0.1，含 payoff 组合项）。
   最终验收需 `--games 1024+` 以满足每套 N=20。
+- **strong 软臂结果**：`runs/b15_stage2_aux_strong` 在 2.25M 停止；其 1.6M W-off 96 局仍 0 合格，
+  说明更强 soft reward 在短程仍不足以形成体系。已切换 **must bootstrap**：
+  `runs/b15_stage2_must_boot`（从 strong checkpoint 续训 3M，W=2 must，keep=1，final=0.8，aux=0.1），
+  实测 `comp_plan_must=219`、`protect=23531`、`illegal=0`、`comp_aux_loss≈1.0`；用来强制产生目标买卡/
+  keep 轨迹，之后再切回 soft 10M，而不是直接扩 300M。
