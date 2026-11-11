@@ -387,3 +387,6 @@ python scripts/point_report.py --help
   `MAX_UPDATES=10000`，`MINUTES=1500`，snapshot-every=500。启动 0.23M 时 aux≈0.93、
   illegal=0、约 3.9k dec/s；按此速 300M 约 20–22 小时。训练中每 30 分钟汇报；最终仍按
   31 套 N=20 W-off 如实验收，不把未达标说成完成。
+- **300M override 首个 10M eval**：`ckpt_010007469` human panel 96 局（degraded human boards）：
+  model_mean_rank **5.635**、top4 **25.0%**、illegal=0；与 B14 best（5.594/25.0%）接近。
+  训练继续；首个 10M 未出现大幅退化。完整 JSON 在 `runs/b15_300m_override/eval/human_010007469.json`。
