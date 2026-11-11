@@ -52,11 +52,16 @@ def main() -> int:
     ap.add_argument("--human-p", type=float, default=0.9)
     ap.add_argument("--human-seats", type=int, default=5)
     ap.add_argument("--min-per-comp", type=int, default=0)
+    ap.add_argument("--w", type=float, default=0.0)
+    ap.add_argument("--keep-w", type=float, default=0.0)
+    ap.add_argument("--mode", default="soft")
     args = ap.parse_args()
     qout = os.path.join("runs", "b15_human_eval", args.tag + ".json")
     os.makedirs(os.path.dirname(qout), exist_ok=True)
     env = dict(os.environ)
-    env["HSBRSIM_COMP_PLAN_W"] = "0"
+    env["HSBRSIM_COMP_PLAN_W"] = str(float(args.w))
+    env["HSBRSIM_COMP_PLAN_KEEP_W"] = str(float(args.keep_w))
+    env["HSBRSIM_COMP_PLAN_MODE"] = str(args.mode)
     env["HSBRSIM_COMP_PLAN_SPEC"] = "data/comp_bias_current.json"
     # W-off 只关 comp 偏置；强制升本规则是训练/部署的一部分，默认保留。
     env.setdefault("HSBRSIM_FORCE_UPGRADE", "1")

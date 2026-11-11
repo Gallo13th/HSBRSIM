@@ -313,3 +313,8 @@ python scripts/point_report.py --help
   current spec，`COMP_PLAN_MODE=must/W=2/keep=1/final=0.8/aux=0.1`，
   `FORCED_UPGRADE=1 margin=-3 max_tier=5`，`TIER_COEF=0`（到 5 本后策略接管），
   3 human/p0.5/p50，2M。启动 0.087M 时 must≈802/iter、protect≈39k、aux≈1.08。
+- **t5 must 2M 结果**：`runs/b15_t5_comp_must_2m` 完成；canonical human 96 rank **6.469** /
+  top4 **8.3%** / strength309；W-off+easy（强制升本）rank3.54/top4 79.2%、t5@t15 100%，
+  但 31 套合格仍 **0**；W-on must 48 也 0（amp 有出现，keep3+benefit 无）。
+  结论：t5 到达已不是问题；must 强制买卡既压 rank，又不能形成合格 keep/benefit。
+  下一臂不应再用 must，转 **t5 teacher BC/soft 精调**，并先补教师数据。
