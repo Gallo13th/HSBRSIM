@@ -268,3 +268,7 @@ python scripts/point_report.py --help
   rank **3.31** / top4 **79.2%** / 死亡回合 13 / strength 744；但 tier_p50_t12=3、tier_p50_t15=2、
   t5@t15=0，W-off 31 套合格仍 0。说明降人类压力成功解决“过早死亡”，下一瓶颈是**升本/t5 速度**，
   不是 keep 偏置本身。继续 5M 观察 tier 是否上升。
+- **修正（重要）**：`runs/b15_survival_5m/model.pt` 是启动时的 `snapshots/step_000001`（14:26），
+  训练中不会原地更新；此前对 0.31M/1.46M “survival 早期 rank3.31/tier3” 的评估实际上
+  评估的是 **step_000001**，不是当前权重，不能作为 5M 结论。训练中的最新权重在
+  `latest.json -> snapshots/step_*`；最终只以训练结束后的 `model.pt`/final eval 为准。
