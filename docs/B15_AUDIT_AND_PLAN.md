@@ -299,3 +299,8 @@ python scripts/point_report.py --help
   `LATE_GROWTH_MIN_TURN=12`（growth 主门，覆盖 63% 人类局），`LATE_ALIVE_MIN_TURN=15`
   （额外 alive bonus 只给活到 t15 的 10%），`death_penalty` 只罚 <12；并修正 s8 为
   **首个 turn>=8 的帧**，不再用首帧。新 run `runs/b15_growth12_5m`（从 tier_3m 续训 5M）。
+- **growth12 5M 结果**：`runs/b15_growth12_5m`（growth min12、alive min15、death<12、forced margin -3）
+  5M；canonical human 96 rank **5.833** / top4 21.9% / strength391.5 / t5@t15 61.9% / survive12 27.1%。
+  easy 同课程 96：rank **3.448** / top4 **84.4%** / death turn12 / tier_p50_t12/t15 **2** / t5=0；
+  W-off 31 套合格仍 **0**。min12 让成长奖覆盖变密，但**没有把 tier 从 2 抬起来**；下一杠杆是
+  让升本真正可支付（升级折扣/金币课程/更高本教师 BC），而不是继续加 growth 系数。
