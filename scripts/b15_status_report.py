@@ -132,6 +132,9 @@ def main() -> int:
         f"- 本 run collect decisions：**{total:,}**；iters：{len(rows)}",
         f"- 最近 iter：decisions={last.get('decisions')}，"
         f"dec/s={last.get('decisions_per_s')}，illegal={last.get('illegal_actions')}",
+        f"- comp_plan：soft_keep={last.get('comp_plan_soft_keep')} "
+        f"final_bonus={last.get('comp_plan_final_bonus')} "
+        f"loop={last.get('comp_plan_loop')} ben={last.get('comp_plan_ben')}",
         "",
     ]
     if panel:
