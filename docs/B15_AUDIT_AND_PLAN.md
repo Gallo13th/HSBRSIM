@@ -264,3 +264,7 @@ python scripts/point_report.py --help
 - **survival curriculum 5M**：`runs/b15_survival_5m`（B14 best 起步，current spec，W=2/keep=1/
   final=0.8/aux=0.1，但 `HB_SEATS=3 HB_P=0.5 HB_SAMPLE=p50`）已启动；先让 learner 活到 t5+，
   再检验阵容，而不是在 5 human p75 下继续硬训。
+- **survival 早期结果**：`runs/b15_survival_5m` 在 0.31M 时用同课程（3 human/p0.5/p50）W-off：
+  rank **3.31** / top4 **79.2%** / 死亡回合 13 / strength 744；但 tier_p50_t12=3、tier_p50_t15=2、
+  t5@t15=0，W-off 31 套合格仍 0。说明降人类压力成功解决“过早死亡”，下一瓶颈是**升本/t5 速度**，
+  不是 keep 偏置本身。继续 5M 观察 tier 是否上升。
