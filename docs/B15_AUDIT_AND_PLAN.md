@@ -200,3 +200,12 @@ python scripts/point_report.py --help
   `runs/b15_stage2_must_boot`（从 strong checkpoint 续训 3M，W=2 must，keep=1，final=0.8，aux=0.1），
   实测 `comp_plan_must=219`、`protect=23531`、`illegal=0`、`comp_aux_loss≈1.0`；用来强制产生目标买卡/
   keep 轨迹，之后再切回 soft 10M，而不是直接扩 300M。
+- **must v2 结果**：`runs/b15_stage2_must_boot_v2`（新增 must bootstrap：无承诺时强制买
+  放大器/loop/core）3M 完成；`must≈1,955/iter`，aux≈0.6，illegal=0，但 final human 96
+  rank **6.260** / top4 14.6% / strength 287.5；**W-off 96 局 31 套合格数仍 0**。
+  结论：must 约束能在对局内强制买卡，但移除 mask 后不能迁移到 W-off 策略；继续同方向
+  加约束/加 coef 无效。下一步应做 action-level trace 或 self-play/BC，而不是扩 300M。
+- **self-play 试探**：`runs/b15_selfplay_aux_1m` 从 B14 best 起步、8 座 self-play、16 processes；
+  125k 时 history 无 `comp_aux_loss`/`comp_plan_*`，说明 comp_plan/aux 没有作用到 self-play 各 seat
+  （只对单 learner 路径接通），已停止；继续跑无法验证假设。下一步先修 self-play 多 seat 注入，
+  或直接做 action-level trace/BC。
