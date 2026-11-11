@@ -187,3 +187,9 @@ python scripts/point_report.py --help
   证明 aux loss 真训练；`comp_aux_loss/coef/rows` 已提升到 history（commit `f7ca15e`）。
   当前 `runs/b15_stage2_aux_10m` 运行中（从 delayed-only 1.45M 续训 8.5M，aux=0.05、final=0.3、keep=0.8），
   已完成 ≥0.29M，illegal=0；10M gate 后再做 31 套 W-off 验收。
+- **aux 已验证生效**：重启后 `runs/b15_stage2_aux_10m_v2` 的 history 首次出现
+  `comp_aux_loss=1.92`、`comp_aux_coef=0.05`、`comp_aux_rows=256`，证明 aux 目标/头/loss
+  真正进入训练；此前缺失是旧 run 早于 target 传递修复。当前 v2 从 0.24M 继续，目标累计 10M。
+- **W-off 验收工具**：`scripts/b15_comp_eval.py` 可对 checkpoint 跑 W=0/W>0 的 N 局 learner
+  终局，按 31 套统计 keep≥3+benefit 合格数/payoff proxy/amp；48 局 smoke 已跑通（当前模型
+  31 套合格数 0，符合尚未学会的预期）。最终验收需 `--games 1024+` 以满足每套 N=20。
