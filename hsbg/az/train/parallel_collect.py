@@ -39,6 +39,7 @@ from .mirror_snapshots import (MirrorStats, inject_turn, mirror_seats,
                                mirror_seats_random)
 from .move_guard import aggregate_move_guard
 from .archetype_bias import aggregate_archetype_bias
+from .comp_plan_bias import aggregate_comp_plan
 from .reward_shaping import RewardShaper, aggregate_shaping
 from .tier_target import TierTargetTracker, aggregate_tier_target
 from .curriculum import apply_turn_gold
@@ -246,6 +247,12 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
                     "steps": int(steps), "decisions": int(decisions),
                     "truncated": 0, "records": len(policy.records), "rank": rank}
+            try:
+                _cpm = policy.comp_plan_meta()
+                if _cpm:
+                    meta["comp_plan"] = _cpm
+            except BaseException:  # noqa: BLE001
+                pass
         else:
             truncated = 1
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
@@ -361,6 +368,8 @@ def collect_ppo_records_parallel(
     meta_out.update(aggregate_move_guard(games_meta))
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）
     meta_out.update(aggregate_archetype_bias(games_meta))
+    # 31 套攻略规格偏置（self-play 逐局路径同样回传；默认关闭 -> 空 dict）
+    meta_out.update(aggregate_comp_plan(games_meta))
     return records, meta_out
 
 
