@@ -352,3 +352,8 @@ python scripts/point_report.py --help
   因此不会重演全模型 BC 的灾难性遗忘。产物 `runs/b15_comp_head_bc/model.pt`。
   下一步：把该 head 作为 PPO aux/引导（而非替换动作），或用其预测做 comp-aware 采样，
   再 soft PPO；仍不得直接 300M。
+- **head-guided PPO 3M 已启动**：`runs/b15_head_guided_3m` 从 comp-head-BC checkpoint
+  （`runs/b15_comp_head_bc/model.pt`，val acc0.901）+ growth12 trainer 续训；current spec，
+  soft W=2/keep=1/final=.8/**aux=0.3**，forced margin=-3 max5，3 human/p0.5/p50，3M。
+  启动 46k 时 aux≈0.90、6.5k dec/s。目的：用已学会的 comp head 作强 aux/表征引导，
+  先保住 rank，再看 W-off 是否出现 keep/benefit；仍不启动 300M。
