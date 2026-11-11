@@ -209,3 +209,8 @@ python scripts/point_report.py --help
   125k 时 history 无 `comp_aux_loss`/`comp_plan_*`，说明 comp_plan/aux 没有作用到 self-play 各 seat
   （只对单 learner 路径接通），已停止；继续跑无法验证假设。下一步先修 self-play 多 seat 注入，
   或直接做 action-level trace/BC。
+- **self-play v2 结果**：`runs/b15_selfplay_aux_1m_v2` 1M 完成；comp_plan 统计已回传
+  （`soft_keep≈13k`），但 `comp_plan_aux_targets=0`、`comp_aux_loss=None`；W-off 96 局
+  31 套合格数仍 **0**。A 路线小规模 self-play 也未能产生可验收阵容，说明当前动作/奖励/
+  观测组合不足以自发形成 31 套体系。下一步必须转向 BC/沙盒轨迹或直接动作标签课程，
+  否则继续加训练量/系数没有依据。
