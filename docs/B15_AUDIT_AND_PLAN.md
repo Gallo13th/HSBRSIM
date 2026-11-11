@@ -218,3 +218,8 @@ python scripts/point_report.py --help
   （soft_keep≈13k），但 `comp_plan_aux_targets=0`、`comp_aux_loss=None`，W-off 96 局 31 套
   合格数仍 **0**。A 路线 1M self-play 也未能产生可验收阵容；下一步转 BC/沙盒教师轨迹，
   不再重复无依据的 RL 扩量。
+- **BC 教师数据尝试**：新增 `scripts/gen_comp_bc.py`，用 `comp_scripts.CompPolicy` 作教师，
+  在完整 8 座对局中记录 obs/mask/action 与终局 keep/benefit/amp/payoff 标签。
+  smoke（A/B 各 1–2 局，hybrid=1/0）教师自身终局合格数仍为 **0**，说明 comp_scripts
+  教师也达不到 keep≥3+benefit；不能直接拿它做 BC。下一步改用 `comp_lab`/沙盒的
+  31/31 理想盘面 + 手工注入动作轨迹作为教师，或先修 comp_scripts 的终局目标。
