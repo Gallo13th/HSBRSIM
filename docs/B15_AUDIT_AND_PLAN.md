@@ -376,3 +376,8 @@ python scripts/point_report.py --help
   核心/载体，而不是只等商店。新 run `runs/b15_comp_roll_3m`：从 strong comp 3M checkpoint
   + trainer，current spec，W=4/keep=2/final=1.5/aux=.3，**roll_w=2.0**，forced margin=-3，
   3 human/p0.5/p50，3M。目的：验证“买不到目标牌”是否是 W-off 0 的最后瓶颈。
+- **roll-for-keep 3M 结果（失败）**：`runs/b15_comp_roll_3m` 3.015M；canonical human 96
+  rank **7.021** / top4 **6.25%** / strength152 / t5@t15 27.6% / survive12 8.3%。
+  强刷新（cycle≈6.9–7.9k、soft_keep 降到 9.8k）把经济和存活打崩；不可继续。
+  结论：W-off 0 不是“不会刷新”，而是目标牌经济/动作序列问题；继续加 roll/W 反向。
+  下一步必须改 action candidate rerank 或 acceptance，不再用更强 bias。
