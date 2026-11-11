@@ -30,9 +30,12 @@ GPUS="${GPUS:-4,5,6,7}"
 DEVICE="${DEVICE:-cuda:7}"
 MINUTES="${MINUTES:-90}"
 W="${COMP_PLAN_W:-0}"
+KEEP_W="${COMP_PLAN_KEEP_W:-0}"
+FINAL_COEF="${COMP_FINAL_COEF:-0}"
+AUX_COEF="${COMP_AUX_COEF:-0}"
 MODE="${COMP_PLAN_MODE:-soft}"
-CKPT="${CKPT:-runs/az_stage300m_b13/model.pt}"
-TRAINER="${TRAINER:-runs/az_stage300m_b13/trainer.pt}"
+CKPT="${CKPT:-runs/b14_best/model.pt}"
+TRAINER="${TRAINER:-}"
 
 mkdir -p "$OUT"
 echo "[b15-stage0-self] out=$OUT dec=$DEC processes=$PROCESSES games=$GAMES gpus=$GPUS learner=$DEVICE w=$W mode=$MODE"
@@ -60,6 +63,7 @@ exec "$PY" scripts/train_entity_sync.py \
   --forced-upgrade 1 --forced-upgrade-margin 0 --forced-upgrade-max-tier 5 \
   --comp-buy-bias 0 --comp-buy-partner 0 \
   --comp-plan-w "$W" --comp-plan-mode "$MODE" --comp-plan-spec data/comp_bias.json \
+  --comp-plan-keep-w "$KEEP_W" --comp-final-coef "$FINAL_COEF" --comp-aux-coef "$AUX_COEF" \
   --lockstep 0 --fast-act 1 --amp bf16 --compile-train 0 \
   --anchor-amp 0 --anchor-beta 0.1 --anchor-iterations 100000 \
   --pi-coef 0.0 --seq-coef 0.0 --ceiling-aux-coef 0.0 \
