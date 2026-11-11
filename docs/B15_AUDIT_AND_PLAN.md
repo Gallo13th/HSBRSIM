@@ -1,0 +1,160 @@
+# B15 训练审计与可执行计划：为什么 B14 学不会 31 套阵容
+
+**审计性质：只读；未停止、重启或修改 B14 run。** 远端审计时间：2026-11-11 07:50（Asia/Shanghai）。结论基于 B14 设计、开发状态、决策记录、运行日志、point reports、沙盒报告、规格索引和采集/训练实现。
+
+## 1. 结论先行
+
+### 1.1 根因排序
+
+|优先级|结论|状态与证据|含义|
+|---|---|---|---|
+|P0（新增）|**B14 是单 learner PPO，不是 8 座自对弈；缺失多 learner 样本与共适应。**|已证实。[B14 header](../runs/az_stage300m_b14/history.jsonl#L1) 为 `opponent=bot,human_board_seats=5,human_board_p=.9`；最终命令 [train_block_clean.sh:199–213](../scripts/train_block_clean.sh#L199-L213) 一致。[ppo.py:4717–4798](../hsbg/az/train/ppo.py#L4717-L4798) 仅 `cfg.learner_seat` 调用策略并回填 learner rank，其他座 `bot_play`；实际 lockstep 路径同样单座（见 §3.3）。|每局只有 1/8 座产生 learner 轨迹；人类盘面库是固定对手分布，不是会共同学习的智能体。engine bot 不是31套体系规划教师，不能指望通过 co-play 自动学齐31套。此限制**放大而非替代 keep/credit 缺口**；可能共同解释 human/bot 分化与体系结构不出现，因果强度待对照。|
+|1|**soft comp_plan 只改变采集时的买/打出 logits，不保护已承诺核心，也不改卖牌/终局动作。**|已证实。`hsbg/az/train/comp_plan_bias.py:402-509` 的 soft 路径只给 `A_BUY`、`A_PLAY` 加正 logit；keep 保护只在 `rewrite()` 的 must 路径（`:511-579`），B14 header 明确 `comp_plan_mode=soft`。|买到放大器或核心后，模型仍可卖掉核心、换成即时高数值卡；“有 amp”不会变成“keep+beneficiary+payoff”。|
+|2|**训练目标是 rank utility，而不是复利终局/体系完成度；延迟 payoff 没有专门 credit。**|已证实。B14 `history.jsonl` header：`rank_utility_coef=1.0`、`terminal_strength_coef=0`、`strength_reward_coef=0`、`comp_fit_coef=0`、`amp_board_reward=0`、`engine_board_reward=0`；`gamma=1.0, GAE, credit_timebase=decision`。PPO 价值模式为 rank。|即时买卡、升本、单卡成长能提高中间战斗/存活，长期受益者与 payoff 只有在终局才显现，优势被 rank 噪声稀释。|
+|3|**comp_plan 触发统计不是动作完成统计。**|已证实。history 迭代记录约 `comp_plan_calls=23k/49k decisions`、`loop≈700`、`ben≈1.1k`，但真实 240M 前二盘面 keep 0–3/48、平均 keep 0.8–1.24；代码 stats 只累加命中 logits（`:477-508`），没有记录买成、保留、受益者达标或 payoff。|“偏置命中过”不能推出“网络学会”。高频 `comp_plan_c25` 等只说明承诺检测/购物窗口偏斜，不能说明终局结构。|
+|4|**31 套沙盒是机制 oracle，不是可学习性/真实经济 oracle。**|已证实。`runs/comp_sim_report.md:3-9`：6 本、999 金、999 血、卡直接注入、每回合大量操作；31/31 OK 只证明引擎链路。真实对比 `runs/comp_eval_vs_sandbox.md:8-18,52-58`：keep≥3 几乎为 0，benefit 2–7/41–46。|沙盒排除了卡池竞争、金币、血量、对手压力和探索失败，因此不能以其强度或成功率直接要求 PPO 复现。可比的是结构目标，不是绝对 strength。|
+|5|**B14 的 `comp_buy_partner=0` 不是静默 bug，而是明确关闭；既有 comp_buy 只保护 MULT。**|已核验。`scripts/run_stage300m_b14.sh:65-77` 显式 `COMP_BUY_PARTNER=0`、`COMP_BUY_PROTECT=MULT`；B14 header 同值。设计文档 `B14_DESIGN.md:13-19` 也说明 B13 route1 实际未开。|协同购买没有硬配对；必须由 comp_plan 或新辅助目标承担，当前 soft 方案不够。|
+|6|**人类/ bot 面板分化是训练分布与评估分布共同造成的，不是 comp_plan 已学会的证据。**|已证实/高置信。B14 header：训练 `opponent=bot`，但每局 5/7 席以 p=.9 注入人类盘面；point 240M human rank 5.927、bot rank 1.469；230M human 6.031、bot 1.458。`DECISIONS.md` D-20261028-01 明确对手分布改变且未做单变量因果。|bot 面板被强模型/引擎策略和 rank 饱和，human 面板是真实压力；二者不能混合成单一指标，也不能用 bot 的高 rank 证明体系成型。|
+|7|**route2 曾是硬 plumbing bug，但 B14 已修；仍须把它当独立信号而非 comp 完成保证。**|已证实历史 bug：`B14_DESIGN.md:245-254`/`DEV_STATUS:151-165` 指出 `pack_records_arrays` 丢 `final_tier/final_has_amp/final_growth`，lockstep 缺 `s_at_t15`；修复后 1.2M smoke 行 1/2 非零，row3需更多数据。|B14 后段仍需检查行范数和 AUC；ceiling 只预测终局属性，不会自动教“买—留—补—兑现”。|
+
+### 1.2 已核验的 B14 事实
+
+- 正式命令实际为：从 B13 `model.pt+trainer.pt` 续训，`COMP_PLAN_W=2.0`、`soft`、`COMP_BUY_BIAS=1`、`COMP_BUY_PARTNER=0`、强制升本≤5、ceiling 4 维；`run_stage300m_b14.sh:28-33,58-102,116-129`，B14 history header 逐项一致。
+- B14 10M–240M human 点表没有结构改善：10M rank 5.75/keep 近零，130M rank 5.594、top4 25%、strength 504.5、tier5 78.6%，230M rank 6.031/top4 13.5%，240M rank 5.927；bot 同期 rank 1.458–1.77、top4≈1.0。`runs/az_stage300m_b14/points.jsonl:1-24`。
+- `comp_eval_vs_sandbox.md:11-18` 的真实前二盘面：amp 9–19/41–46（后续可到约30–45%点位），但 keep≥3 为 0/46，benefit 2–7/46，平均 keep 0.8–1.24。放大器与协同断裂是真实缺口。
+- 沙盒报告 31/31、平均 keep 5.39、每套 benefit 达标（`runs/comp_sim_report.md:3-9,13-45`）；这排除了“引擎机制绝对不可行”，但没有排除卡池/经济/探索困难。
+
+## 2. 证据链：从触发到终局断裂
+
+|层|观测|判断|
+|---|---|---|
+|规格|`data/comp_bias.json` 有 31 comps、61 loops、138 卡；amp_mech 仅布莱恩=战吼、提图斯=亡语、达卡莱=回合结束（文件前 25 行及全文件索引）|规格覆盖了目标卡和机制，但没有统一的 payoff 字段；部分 keep 并集>7、unavailable/受益者不足问题在 `B14_DESIGN.md:150-159` 已记录。|
+|沙盒|31/31 OK；买、施法、战吼、亡语、磁力等机制计数正常|机制 oracle 成功，绝对强度不可比较。|
+|采集|B14 history 的单 iter 示例：49,681 decisions，`comp_plan_calls=23,652`，loop=700、ben=1,029、syn=54、amp=161、cycle=33、must=0、protect=0、release=6,513|soft 确实执行；但 `protect=0` 是必然的，因为保护只在 must。统计是“logit 命中”，非“动作执行”。|
+|真实终局|70M 示例有 amp 11/46，但 best-match keep 多为1、beneficiary 1–2；240M 盘面仍是数值牌堆，常见单卡大身材|买到 amp 不等于围绕 amp 补同机制；终局选择受即时 rank/存活驱动。|
+|学习|header：rank-only value、无 strength/amp/comp_fit reward，GAE 按 decision；ceiling aux 仅0.02|没有足够的密集/终局体系信号，critic 也不能区分“同样 rank但体系已完成”。|
+
+## 3. 代码审计
+
+### 3.1 `comp_plan_bias.py`
+
+1. `_committed()`（约 `:298-316`）以 board+hand 中非 econ keep 数量承诺阵容；这是合理的 econ 排除，不是 bug，但 `commit_min=1` 很宽，单张共享核心可能同时命中多套。
+2. `_pick_comp()`（`:318-320`）按 keep 数和 beneficiary 数择一，未做概率/不确定性建模；共享卡会把错误阵容锁成当前 winner。
+3. `_loop_buy_targets()`（`:328-334`）确实实施 phase、`max_copies`；`_beneficiary_targets()`（`:367-391`）只按 race/mechanic/card 补位，容易买到“同种族低质量卡”。
+4. soft `bias()`（`:402-509`）只对合法 BUY/PLAY logits 加 `w×分项权重`；权重实际 B14 为 loop=2.0、syn=1.2、ben=1.0、amp=1.0、cycle=1.6。没有卖牌负偏置、没有 payoff 目标、没有“完成后保持7格”的状态机。
+5. `_cap_ok()`（`:272-280`）和 `_cap_note()`（`:489-508`）按 `(game_id,seat,turn)` 限制每回合最多4次，但只有本次有 hit 才 note；它限制偏置应用次数，不限制模型购买/卖牌次数，也不保证目标动作被采样。
+6. must `rewrite()`（`:511-579`）才保护 amp 和 `keep-econ`，并可将 mask 收窄到 loop buy；B14 未使用（history `comp_plan_must=0`），所以“keep 保护已实现”不能被误读为“B14 生效”。
+7. stats/aggregate（`:581-635`）只聚合调用/命中计数；无 action outcome、keep retention、benefit/payoff、comp id 的终局回溯。建议新增 episode-level immutable `comp_plan_meta` 与终局 join。
+
+### 3.2 PPO/采集/聚合与 route2
+
+- `ppo.py` 的契约是 masked PPO：行为策略是网络 masked softmax；旧 logprob 记录实际行为分布。因而采集期 bias 改变 on-policy 分布，但 PPO 并不把 bias 当监督标签；模型只会在 reward 支持的方向学习。
+- `parallel_collect.py`/`process_pool.py` 的历史已证明 route2 字段传递曾漏：局末 `final_strength/final_tier` 挂载但 `s_at_t15` 缺失，数组打包还丢 `final_has_amp/final_growth`；修复 commit `5c12d90` 已补。B15 必须用测试检查每条 record 的四个 final 字段、seat/game_id 对齐、mask/action 对齐，不能只看行范数。
+- `comp_plan_meta` 在 actor worker 中聚合后进入 history，说明 actor→parent 计数链通；但计数链通不代表 learner 的 loss 使用这些 meta。当前 header 没有 comp auxiliary loss，证明它只是监控元数据/采集偏置输入。
+- eval 默认由独立 eval 子进程执行；B14 512 面板曾因未显式继承 `HSBRSIM_FORCE_UPGRADE/BAN_TRINKETS/COMP_BUY` 导致 tier5=0（`B14_DESIGN.md:201-206`）。因此 B15 所有 eval 必须从同一 frozen env manifest 启动，且训练采样与 eval 分别记录 comp bias on/off；部署默认应关偏置。
+
+### 3.3 训练奖励和对手
+
+B14 header（`runs/az_stage300m_b14/history.jsonl:1`）核验：`rank_utility_coef=1.0`、`terminal_strength_coef=0`、`strength_reward_coef=0`、`amp_board_reward=0`、`engine_board_reward=0`、`comp_fit_coef=0`、`gamma=1.0`、`lam=.995`、`adv_estimator=gae`、`credit_timebase=decision`、`opponent=bot`、`human_board_seats=5,p=.9`。所以“延迟体系收益”既没有 reward 也没有 aux label；只有 rank terminal utility。`ceiling_aux_coef=.02` 是预测任务，不是策略 reward。
+
+高置信后果：在 human board 高压力下，保留一个未立即变强的 payoff/受益者卡会损害中间战斗；PPO 会学会卖掉它，即使12回合后的强度更高。rank 面板还存在 survivorship/对手分布方差，造成信用噪声。B14 230M human 变差而 bot 仍约1.46正是这种分化的观测信号。
+
+### 3.4 单 learner 训练形态与历史核对（本次针对性补审）
+
+- **分支与实际运行一致**：[ppo.py:4628–4659](../hsbg/az/train/ppo.py#L4628-L4659) 明确区分 `self` 的8座与 `bot` 的单 learner；[4717–4798行](../hsbg/az/train/ppo.py#L4717-L4798) 只有 learner 调用 `policy.decide`、记录轨迹并回填该座 rank。B14 header 的 `processes=32,lockstep=1` 实际走并行采集： [parallel_collect.py:480](../hsbg/az/train/parallel_collect.py#L480) 固定 `seat=cfg.learner_seat`，[650–666行](../hsbg/az/train/parallel_collect.py#L650-L666) 注入非 learner 人类盘面，[696–766行](../hsbg/az/train/parallel_collect.py#L696-L766) 由 bot/冻结策略推进其他座；多进程并不是多 learner。
+- **准确口径**：B14 可简称“1 learner vs 5 human + 2 bot”，但5是候选注入席数、p=.9且存在注入拒绝，并非每回合保证5个完整人类对手；底层仍是7个非学习对手座。固定盘面库可以提供体系压力，却不会学习、不会提供 learner 自己的购买/保留动作监督。每局仅1个学习座，按大厅学习座覆盖为1/8；这不等于 learner decisions/s 恰好降低8倍，也不能把同一大厅8条相关轨迹当8个独立样本。
+- **历史不是猜测**：[B07 header](../runs/az_stage300m_b07/history.jsonl#L1)、[B13 header](../runs/az_stage300m_b13/history.jsonl#L1)、[B14 header](../runs/az_stage300m_b14/history.jsonl#L1) 在本项均为 `opponent=bot, human_board_seats=5, human_board_p=.9, human_board_fidelity=full, lockstep=1`，且 `frozen_seats=script_seats=mirror_seats=0`。因此已核验的 B07/B13 正式 run **也不是8座 self-play**，没有证据称 B14 才失去共适应；不外推未审计的其他 run/所有历史阶段。
+- **启动链证据**：[B07:51–59,91–101](../scripts/run_stage300m_b07.sh#L51-L101)、[B13:89–99,121–141](../scripts/run_stage300m_b13.sh#L89-L141)、[B14:116–125,150–178](../scripts/run_stage300m_b14.sh#L116-L178) 都设5席并调用通用 launcher；[run_stage300m.sh:111](../scripts/run_stage300m.sh#L111) 调用 [train_block_clean.sh:199–213](../scripts/train_block_clean.sh#L199-L213)，后者硬编码 `--opponent bot --human-board-p 0.9`。不能仅设置 `OPPONENT=self` 环境变量就宣称已改为自对弈。
+- **因果边界**：bot 不具备本次31套目标的自适应体系教学，固定人盘只改变压力；这削弱体系探索、保留与反馈循环，放大 soft 无 keep 和 rank-only credit 的问题。既不能断言单 learner 理论上绝不可能学会体系，也不能断言 self-play 本身就能确保31套。原根因表第6项仅归为“训练/评估分布”、原阶段3固定5 human+2 bot，均低估了这个结构限制，现以 P0 和阶段0路线门禁补正。
+
+## 4. B15 新训练计划（可执行，不修改当前 B14）
+
+### 阶段0：短跑诊断与训练形态对照（B15 必做；预算按实测重估）
+
+**目的**：同时核验 keep/credit、传递链和单 learner 限制；不能预设继续5 human+2 bot。以下先做吞吐/稳定性 smoke，再做等 learner decisions 与等 GPU-hours 两种对照；原四臂各1M已合计4M，新增形态对照另计，不再承诺总1–3M/1–2小时。
+
+**新增0-A：self-play / 多 learner 小规模对照，决定主训练形态。** 同一 B13 起点、配对seed、相同优化与偏置，先32–64大厅/臂：基线为原单 learner；候选A为 `opponent=self`、8 learner、关闭人盘/镜像/冻结/脚本注入。显式使用已支持 self 的逐局/非 lockstep 路径（[parallel_collect.py:67–77](../hsbg/az/train/parallel_collect.py#L67-L77)），不能沿用单座 lockstep 并只改名义参数；记录每局实际 learner seat 集合和 PPO records 来源。2–4 learner + 4–6 bot/human 可作后续折中，但目前未核验为开箱配置，必须先实现/测试 learner 集合、排除对这些座的注入、每座 rank/GAE/aux 对齐；冻结/mirror 席不算 learner。
+
+smoke 通过后各跑0.25–1M learner decisions，至少3个seed；报告大厅/s、learner终局/s、learner decisions/s、GPU-hours/M decisions、显存、KL/entropy、截断/illegal和31套结构覆盖。门禁：8座来源真实可追踪、无跨座credit污染、illegal=0、无OOM/NaN，KL/entropy满足后续护栏；同预算结构不退化且成本可接受，**A可作为B15主训练形态，优先验证而非默认沿用B14**。不通过则查明采集兼容问题或选B；不能把无多座records的运行当A通过。self路径当前禁止旧shaper/tier tracker（[ppo.py:4651–4659](../hsbg/az/train/ppo.py#L4651-L4659)），阶段1/2新增aux/reward必须逐座迁移验证后才能接入。
+
+|路线|收益|成本/风险与决定|
+|---|---|---|
+|A：8座 self-play（可再扩历史checkpoint league）|每大厅最多8条 learner 轨迹，增强样本覆盖与共适应，真实卡池竞争；不再依赖固定人盘作为唯一压力。|策略推理席数增加，大厅吞吐预计下降；非平稳、相关样本、同质塌缩风险仍在，不保证31套探索。训练成本记为 **x = A的GPU-hours/M learner decisions ÷ 单learner基线同指标**，x由阶段0实测，不能武断写8×；同大厅预算另报耗时倍数。|
+|B：单learner + comp-scripted opponents/league + 辅助目标/可选合法BC|复用现有单座采集，通常成本较低；引入会构筑体系的脚本或历史策略轮换，配合阶段1/2 keep、credit及受控BC提供学习信号。|仍仅1条learner轨迹/大厅，固定脚本也不会共适应；可能仍学不会体系。不得仅增加人盘或mirror注入冒充多learner，BC沿用阶段2的小权重/防退化限制。|
+
+**原keep/credit对照保留**（在选定形态中复验，原B14形态仅作基线）：
+
+1. 固定 B13 起点、seed、384 games；四臂各1M：`W=0/2 soft/2 must/2 soft+eval-bias-off`。使用 `scripts/run_stage300m_b14.sh` 的环境，但写到新 OUT（例如 `runs/b15_diag_*`），不触碰 B14。
+2. 每局记录：第一次承诺的 comp、每次 bias 命中动作及实际 action、核心买成、卖出、t9/t12/t15 board keep、beneficiary、amp、payoff、最终 strength/rank。新增只读分析脚本建议 `scripts/b15_comp_trace.py`，输入 `history.jsonl` + point `lineups.json`。
+3. 检查 `pack_records_arrays`/lockstep 的 final 四字段和 seat mapping：随机抽样100局逐条对比 actor episode JSON；验证 `comp_plan_cXX` 与实际 action 的 precision/recall。
+
+**通过标准**：must 相对 soft 的 keep≥3 提升≥10pp且 illegal=0；soft hit→实际买 precision≥0.25；四个 final 字段非零率符合终局可达率；eval on/off 环境 hash 一致。否则先修 plumbing，不进入规模训练。
+
+### 阶段1：采集/保留修复（B15 必做，4–8小时，约5–10M）
+
+**代码/配置改变（在新 B15 分支/OUT，不动 B14）**：
+
+1. `comp_plan_bias.py` 增加 **soft keep protection**：对已承诺非 econ keep、真 amp、已触发 payoff 的 `A_SELL` 加负 bias（建议 `-0.8×W`，不是 mask）；设置 health≤12 或 turn>17 时释放保护，避免保守送死。对 board full 时允许按 spec 的 `keep_max_slots` 排除低置信/低匹配卡。
+2. 为每套 comp 从 `comp_exec/comp_plans` 生成明确 `payoff` 集合（例如卡雷/活化艾泽里特/野火/小瞎眼/巢母等），不要用泛种族补位代替；每张 payoff 标注 `requires`（amp/mechanic/beneficiary）和 phase。soft 买权重建议 payoff=1.5×W，beneficiary=0.5×W，syn=0.8×W。
+3. 将 `commit_min` 从1改为2，或使用“1核心+1独立受益者/amp”双证据；共享 econ 排除保留。加入 commitment confidence，防止 c25 等单卡过度吞噬样本。
+4. `max_copies=2` 只限制同一 exact code；同时增加 `per_comp_budget` 和 `per_turn` action outcome 统计，避免循环件/受益者抢占全部行动。
+5. B15 训练先用 `COMP_PLAN_MODE=must` 做 2–3M 结构 bootstrap，再切 `soft`；must 只允许目标买/EndTurn，保护 keep。不要把 must 直接部署。
+
+**通过标准**：soft 采集 actual target-buy rate≥20%，keep≥3≥10%（前二盘面至少5%），benefit_ok≥20%，amp 后 syn action≥30%；rank 相对 control 允许下降≤0.3，entropy≥0.30、KL≤0.02、illegal=0。失败则退回 must 诊断并修规格/卡池，不提高 W。
+
+### 阶段2：学习信号和信用分配（B15 必做，8–16小时，10–30M）
+
+1. 在 `train_entity_sync.py`/PPO records 增加 episode/turn auxiliary target：`keep3@t12/t15`、`benefit_ok@t15`、`amp@t12`、`payoff_present@t15`、`growth=log1p(S_final)-log1p(S_t15)`。用 BCE/Huber aux，coef 从0.02 warm-up到0.05；不把它伪装成 rank reward。
+2. 增加延迟、可解释的稠密 reward（仅训练）：首次达到 keep≥3 +0.10，benefit 达标 +0.10，payoff+required amp +0.15，t15 growth 的 clipped `0.05*log ratio`；重复事件不奖励，health≤12/late release 后不惩罚。reward 以每局归一化，保留 rank 主目标 0.7、体系目标0.3，避免纯规则策略。
+3. 把终局 strength 小权重打开：`terminal_strength_coef=0.1`、`strength_reward_coef=0.05`，先不使用旧高幅 shaping（`DECISIONS.md` 已否决1e-3 shaping）。用 advantage normalization、per-game clipping，监控 value loss。
+4. credit：按 turn/episode timebase 聚合 payoff bonus，而非 decision 数；或者把 bonus 反向分摊到“买核心/保留/补受益者”的最近3个动作。GAE仍可用，但记录 component advantage。
+5. 可选 BC/search（B15 可选）：从31套沙盒提取**合法动作序列而非无限金币动作**，只做 on-policy 状态小权重 `bc_coef≤0.004`，禁止 warm-start；历史决策 D-20261030-05 已证明离线 BC 会压垮强度。
+
+**通过标准**：10M frozen panel：keep≥3≥20%、benefit_ok≥30%、payoff+amp≥10%，t15 strength 不低于 control 90%，human rank Δ≤+0.3；aux AUC≥0.65；human/bot rank 差异不再随训练扩大。失败回退 aux/reward 权重各减半，不回到只加 W。
+
+### 阶段3：规模化与防退化（B15 必做，300M learner decisions；按阶段0选定路线实测吞吐重估工期，不沿用单learner约7.5k dec/s的12–16小时预估）
+
+1. 从通过阶段2的 checkpoint + trainer state 续训，固定 `COMP_PLAN_W=1.0–2.0`（不盲目3.0），训练时 soft keep保护；eval/deployment 默认 `W=0`，另跑 W-on diagnostic。
+2. 每10M保存并选择 checkpoint：主排序 `keep3、benefit_ok、payoff、amp、t15 growth` 的几何均值，rank 作为硬护栏，而不是只选 rank 最优。每个点 human 512 + bot512，另做至少256全盘面 comp_match，不只 top2。
+3. **训练形态由阶段0门禁决定，不固定5 human p=.9 + 2 bot。** A通过则以8座self-play为主，历史策略league/混合席位另做受控验证；B保留单learner时，必须在训练中持续加入 comp-scripted opponents/league（覆盖31套并记录各套曝光与对手版本），而非只每50M做一次评估/小课程，同时实施阶段1/2辅助信号。5 human+2 bot仅为对照或经验证的可选课程剂量；若仍是单learner且没有comp-scripted opponents/league，不得声称“确保31套学会”。对手曝光本身也不等于learner掌握。所有 eval 使用同一个 frozen env manifest，显式传 forced-upgrade、ban、comp-buy、comp-plan，human/bot固定面板保留，不与self-play内部rank混算。
+4. 预注册止损：entropy<.30、KL>.02连续10 iter、value_loss>1.75、keep3连续30M无升且 rank下降>.3则冻结/回退到上一 checkpoint；不停止现有 B14。
+
+**300M 通过标准（经验验收，不是先验“确保学会”）**：31套 pooled coverage 中，**每套至少 N=20 个由 learner 自己合法打出的合格终局**（预注册最低数，非统计充分性保证），该套 median keep≥3，并逐套报告 benefit_ok、payoff及required amp达标率。验收用 frozen checkpoint、W-off、独立于训练的seed；按 `(checkpoint,seed,game_id,seat)` 去重，每套至少来自20个不同大厅，不能将同大厅8座当8个独立成功。合格样本要求该套 keep≥3、benefit_ok、payoff及其requires成立；不计人类注入盘面、脚本/冻结对手盘面、沙盒直接发卡或W-on强制构筑，也不能只靠best-match标签凑数。逐套保留成功数/尝试数、learner seat与合法动作到终局的来源链；稀有套定向课程训练后必须在独立W-off评估复验。
+
+原总体护栏保留且只统计learner终局：全体前二盘面 keep≥3≥30%、benefit_ok≥50%、真amp≥25%、payoff+required amp≥20%；t15 growth 相对 control≥1.2×；human rank≤6.0且 top4不低于control−5pp；bot rank≤1.8、top4≥95%。另报所有learner终局的同口径指标，不只top2。若任一套不足N或结构条件失败，按该套定向scripted/搜索课程补采后重评，不宣称31/31已学会；A/B两路线遵守相同门槛。
+
+## 5. 风险与取舍
+
+- **牺牲即时 rank换体系**：明确允许阶段1/2 human rank 暂时最多+0.3；以 keep/benefit/payoff 的 pooled 指标约束，避免“强但非体系”。
+- **规则过拟合/关闭即回退**：所有 bias 只用于采集塑形；训练完必须 W-off 评估。如果 W-off 结构掉回0，说明是规则依赖，应提高 aux/合法 on-policy 数据，而不是增大 W。
+- **payoff 误标**：payoff 必须来自实际 engine state 触发条件，逐套写 `requires`，并跑单套/全套机制回归；低质量同种族卡只能低权重。
+- **human/bot 分化**：双面板独立报告；固定席位和 p；不能用 bot rank 代替 human。按 D-20261028-01 的教训，任何对手剂量改动都要新 decision 记录和独立 A/B。
+- **eval 不一致**：建立 env manifest hash，eval 命令显式 export 所有 HSBRSIM_*；发现 tier5=0 或 payload missing 立即标记无效，不纳入曲线。
+
+## 6. 附录：关键命令和复现建议
+
+```bash
+# 只读规格/沙盒回归（不触碰 B14）
+PYTHONPATH=rust/python:. python scripts/check_comp_exec.py
+PYTHONPATH=rust/python:. python scripts/comp_run2.py --all --turns 12
+python tools/gen_comp_bias.py --check
+
+# B15 阶段0的单learner基线示例（不是self-play；必须新 OUT，禁止复用 B14）
+# self-play需独立B15入口显式 --opponent self --lockstep 0 并关闭对手注入，
+# 先核验每局8个learner seat records；原launcher硬编码bot，OPPONENT=self无效。
+OUT=runs/b15_diag_soft COMP_PLAN_W=2 COMP_PLAN_MODE=soft STOP=1000000 \
+  TAG=b15_diag_soft bash scripts/run_stage300m_b14.sh
+OUT=runs/b15_diag_must COMP_PLAN_W=2 COMP_PLAN_MODE=must STOP=1000000 \
+  TAG=b15_diag_must bash scripts/run_stage300m_b14.sh
+
+# 只读检查运行参数与结构
+head -1 runs/az_stage300m_b14/history.jsonl
+sed -n '1,24p' runs/az_stage300m_b14/points.jsonl
+python scripts/point_report.py --help
+```
+
+**证据文件索引**：`docs/B14_DESIGN.md`（设计、A/B、route2、监控）；`docs/DEV_STATUS_2026-11-10.md` §7.4–7.5（route2/A-B）；`docs/DECISIONS.md` D-20261028-01、D-20261030-05（对手与 BC 经验）；`runs/comp_eval_vs_sandbox.md`（真实/沙盒差异）；`runs/comp_sim_report.md`（31/31机制 oracle）；`runs/az_stage300m_b14/points.jsonl`、`history.jsonl`、`runs/point_reports/az_stage300m_b14/*/lineups.json`（正式曲线与盘面）。
+
+## 最终判定
+
+31套“能成型”与“会被 PPO 学会”是两个问题：沙盒证明的是引擎链路，B14 只把采样概率推向买卡/打出，且 B14 的 rank-only 延迟信用没有把核心保留、受益者补足、payoff兑现绑定起来。B14 200M+仍是数值牌堆并非静默传递 bug 的主要表现，而是**soft 采集偏置缺少保留与终局体系学习目标**。此外，B14 与已核验的 B07/B13 均是**单learner vs固定人盘/bot分布**，不是8座自对弈；缺失多座学习与共适应放大上述 keep/credit 缺口。B15 应按阶段0→1→2→3执行：先用小规模self-play/多learner对照决定主训练形态与成本，保留单learner则必须引入comp-scripted opponents/league；再实测 action outcome、加入 soft keep/payoff 与延迟辅助目标，最终以每套至少N=20个learner自己打出的独立合法终局及keep/benefit/payoff验收，而非把人类盘面库覆盖当成策略学会。
