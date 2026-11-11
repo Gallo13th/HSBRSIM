@@ -158,3 +158,16 @@ python scripts/point_report.py --help
 ## 最终判定
 
 31套“能成型”与“会被 PPO 学会”是两个问题：沙盒证明的是引擎链路，B14 只把采样概率推向买卡/打出，且 B14 的 rank-only 延迟信用没有把核心保留、受益者补足、payoff兑现绑定起来。B14 200M+仍是数值牌堆并非静默传递 bug 的主要表现，而是**soft 采集偏置缺少保留与终局体系学习目标**。此外，B14 与已核验的 B07/B13 均是**单learner vs固定人盘/bot分布**，不是8座自对弈；缺失多座学习与共适应放大上述 keep/credit 缺口。B15 应按阶段0→1→2→3执行：先用小规模self-play/多learner对照决定主训练形态与成本，保留单learner则必须引入comp-scripted opponents/league；再实测 action outcome、加入 soft keep/payoff 与延迟辅助目标，最终以每套至少N=20个learner自己打出的独立合法终局及keep/benefit/payoff验收，而非把人类盘面库覆盖当成策略学会。
+
+---
+
+## 7. 执行进展（2026-11-11 09:25，B14 已停止，B15 stage0 已跑）
+
+- **B14**：于 263.65M 停止；选中 **130M** checkpoint（human rank 5.594 / top4 25.0% / strength 504.5 / tier5 78.6% / bot win 57.3%），归档到 `runs/b14_best/model.pt` + `selection.json`（sha256 见目录）。
+- **B15 stage0-self**：`runs/b15_stage0_self_w0`，B13 起点、8 learner、`--opponent self --lockstep 0`、无人类盘面注入；306,507 decisions / 249s ≈ **1.23k dec/s**，illegal=0，records=decisions（8 座均产生轨迹）。
+- **B15 stage0-single**：`runs/b15_stage0_single_w0`，B14 形态 1 learner vs 5 human + 2 bot、W=0；1,022,567 decisions / 230s ≈ 4.45k dec/s，illegal=0。
+- **B15 stage0-soft-keep**：`runs/b15_stage0_soft_keep`，W=2.0 soft + `keep_w=0.8`；1,021,446 decisions / 228s ≈ 4.48k dec/s，`comp_plan_soft_keep` 最后一次 14,910 次卖出负 bias，illegal=0；final human 96 rank 5.667 / top4 21.9% / strength 508 / tier5 70.0% / survive12 29.2%。48 局前二结构仍为 keep≥3 0/44、benefit_ok 2/44、真 amp 2/44，说明 1M 级别 keep 保护尚不足以改终局。
+- **B15 stage0-must**：`runs/b15_stage0_must`，W=2.0 must；1M decisions，protect≈22.7k，illegal=0；final human 96 rank 5.833 / top4 24.0% / strength 463.5 / tier5 60.0%。
+- **B15 stage1-scripted**：`runs/b15_stage1_script_keep`，5 human + 2 comp-scripted，W=2.0 soft + keep_w=0.8；2M decisions / 504s ≈ 4.0k dec/s，final human 96 rank **6.240** / top4 9.4% / strength 395.5 —— **scripted 对手单独接入会压垮短期 rank，不能直接扩到 300M**。
+- **当前 B15 stage1 keep**：`runs/b15_stage1_soft_keep_10m`，从 soft-keep 1M 续训，5 human + 2 bot、W=2.0 soft + keep_w=0.8、无 scripted；目标 9M learner decisions（累计 10M），约 5.8k dec/s，运行中。它是 keep 保护的 10M 级 arm，尚未达到阶段2 aux/reward。
+- **代码**：`--comp-plan-keep-w` 已实现为 soft 卖出负 logit（默认0，向后兼容），must 不受影响；tests 23 passed；commit `dace005`。B15 还没有接 aux target/dense reward；按门禁，阶段1 未通过前不应直接启动 300M。
