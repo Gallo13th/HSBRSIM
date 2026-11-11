@@ -287,3 +287,8 @@ python scripts/point_report.py --help
   upgrade），`LATE_GROWTH_COEF=0.5`（终局成长曲线 log(s15)-log(s8) 奖励），从 `b15_tier_3m`
   checkpoint+trainer 续训 `runs/b15_tier_growth_5m`（current spec，3 human/p0.5/p50，
   W=2/keep=1/final=0.8/aux=0.1/TIER_COEF=0.8），5M。启动 0.29M 时 `tier_hits≈687`、aux≈0.82。
+- **成长奖励存活门（修正用户指出的问题）**：旧 `late-growth` 用首帧→末帧 strength，死亡早也拿 growth；
+  已加 `--late-growth-min-turn`（默认 15）：只有末帧 turn>=15 才给 growth/shadow/log-ratio；
+  并启用 `LATE_ALIVE_BONUS=0.2`、`LATE_DEATH_PENALTY=0.3`。这样“活到 t15”是拿成长奖的前提，
+  早死不但没有成长奖还扣分。旧无门 run `runs/b15_tier_growth_5m` 已停止；新 run
+  `runs/b15_tier_growth_gated_5m` 从 tier_3m 续训 5M（forced margin=-3 + growth gate）。

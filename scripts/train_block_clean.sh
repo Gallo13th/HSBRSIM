@@ -74,6 +74,9 @@ CLIP="${CLIP:-0.2}"
 LAM="${LAM:-0.995}"
 TIER_COEF="${TIER_COEF:-0.0}"
 LATE_GROWTH_COEF="${LATE_GROWTH_COEF:-0.0}"
+LATE_GROWTH_MIN_TURN="${LATE_GROWTH_MIN_TURN:-15}"
+LATE_ALIVE_BONUS="${LATE_ALIVE_BONUS:-0.0}"
+LATE_DEATH_PENALTY="${LATE_DEATH_PENALTY:-0.0}"
 TIER_PENALTY="${TIER_PENALTY:-0.02}"
 TIER_BONUS="${TIER_BONUS:-0.0}"
 TIER_TABLE="${TIER_TABLE:-7:4,9:5,12:6}"
@@ -277,7 +280,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --tier-timing-reward 0.0 --cheap-buy-penalty 0.0 --t5plus-buff-reward 0.0
   --tier-mix-reward 0.0 --lowtier-stat-penalty 0.0
   --tier-upgrade-discount-scope all --tier-upgrade-discount 0
-  --late-growth-coef "$LATE_GROWTH_COEF" --churn-reward 0.0 --hightier-buy-reward 0.0
+  --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
   --early-upgrade-reward 0.0 --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
   --chain-reward 0.0 --scaling-value-reward 0.0
   --scaling-value-model data/scaling_value/logit.npz
@@ -286,8 +289,8 @@ CMD=("$PY" scripts/train_entity_sync.py
   --chain-any-reward 0.0 --strength-from-turn 0.0 --chain2-reward 0.0
   --chain-complete-bonus 0.5 --retain-growth-coef 0.0 --tier-early-reward 0.0
   --churn-pair-reward 0.0 --roll-pair-reward 0.0 --churn-sell-cap 12.0 --churn-roll-cap 8.0
-  --hero-power-reward 0.0 --late-log-ratio-coef 0.0 --late-alive-bonus 0.0
-  --late-death-penalty 0.0 --late-shadow-ratio 3.15 --late-shadow-coef 0.0
+  --hero-power-reward 0.0 --late-log-ratio-coef 0.0 --late-alive-bonus "$LATE_ALIVE_BONUS"
+  --late-death-penalty "$LATE_DEATH_PENALTY" --late-shadow-ratio 3.15 --late-shadow-coef 0.0
   --save-up-reward 0.0 --t1s-coef 0.0 --t1p-coef 0.0
   --comp-fit-coef "$COMP_FIT_COEF" --comp-fit-t9-bonus "$COMP_FIT_T9_BONUS"
   --comp-trinket-coef "$COMP_TRINKET_COEF"
