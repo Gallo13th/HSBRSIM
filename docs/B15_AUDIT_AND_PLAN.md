@@ -381,3 +381,9 @@ python scripts/point_report.py --help
   强刷新（cycle≈6.9–7.9k、soft_keep 降到 9.8k）把经济和存活打崩；不可继续。
   结论：W-off 0 不是“不会刷新”，而是目标牌经济/动作序列问题；继续加 roll/W 反向。
   下一步必须改 action candidate rerank 或 acceptance，不再用更强 bias。
+- **用户授权覆盖 gate，B15 300M 已启动**：`runs/b15_300m_override`，从 `b15_head_guided_3m`
+  checkpoint+trainer；current spec，soft W=2/keep=1/final=.8/**aux=.3**；forced upgrade
+  margin=-3 max5；easy human 3/p0.5/p50；growth min12/alive15；`STOP=300,000,000`，
+  `MAX_UPDATES=10000`，`MINUTES=1500`，snapshot-every=500。启动 0.23M 时 aux≈0.93、
+  illegal=0、约 3.9k dec/s；按此速 300M 约 20–22 小时。训练中每 30 分钟汇报；最终仍按
+  31 套 N=20 W-off 如实验收，不把未达标说成完成。
