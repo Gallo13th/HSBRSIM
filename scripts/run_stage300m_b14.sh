@@ -122,6 +122,8 @@ BC_SAMPLES="${BC_SAMPLES:-data/firestone_bc/bc_samples.jsonl.gz}"
 HB_LIB="${HB_LIB:-data/real_library/library_real_quasi_full.jsonl}"
 HB_FIDELITY="${HB_FIDELITY:-full}"
 HB_SEATS="${HB_SEATS:-5}"
+HB_P="${HB_P:-0.9}"
+HB_SAMPLE="${HB_SAMPLE:-auto}"
 HB_RAMP="${HB_RAMP:-}"
 HB_QUANTILE_RAMP="${HB_QUANTILE_RAMP:-}"
 RAMP_MODE="${RAMP_MODE:-step}"
@@ -143,7 +145,7 @@ case "$STOP" in (*[!0-9]*|"") echo "[b14] ERROR: STOP 必须是整数：$STOP" >
 [ "$STOP" -ge 1000000 ] || { echo "[b14] ERROR: STOP 太小（$STOP），检查续训剩余预算" >&2; exit 2; }
 
 export LAM LR LR_MIN_RATIO MAX_UPDATES EPOCHS CLIP TARGET_KL ENTROPY_COEF MAX_GRAD_NORM
-export HB_LIB HB_FIDELITY HB_SEATS
+export HB_LIB HB_FIDELITY HB_SEATS HB_P HB_SAMPLE
 export FORCED_UPGRADE FORCED_UPGRADE_MARGIN
 export TIER_COEF TIER_SPREAD
 

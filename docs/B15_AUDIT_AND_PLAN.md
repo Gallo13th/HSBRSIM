@@ -258,3 +258,9 @@ python scripts/point_report.py --help
 - **小规模 comp BC**：`scripts/comp_bc_pretrain.py` 用教师 147 条合格决策做 masked CE，
   200 步 train acc=1.0；W-off 96 局仍 0 合格（过拟合小样本、无泛化）。
   需要更大/更均衡的教师数据（每套 N=20）和更强正则，当前 9/62 教师正样本不够。
+- **W-off human-board 暴露先决条件**：`b15_comp_eval_human.py` 在训练同分布（5 human boards）
+  下评估 B14 best 与 current spec 10M：两者都 **0 套合格**，learner 中位死亡回合≈11、
+  tier 中位≈2，几乎没有 t5+；说明“过早死亡/低本”是比奖励更强的先决瓶颈，不是单纯 keep 偏置。
+- **survival curriculum 5M**：`runs/b15_survival_5m`（B14 best 起步，current spec，W=2/keep=1/
+  final=0.8/aux=0.1，但 `HB_SEATS=3 HB_P=0.5 HB_SAMPLE=p50`）已启动；先让 learner 活到 t5+，
+  再检验阵容，而不是在 5 human p75 下继续硬训。

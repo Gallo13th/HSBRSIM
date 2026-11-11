@@ -212,7 +212,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --rust-collector 0 --frozen-seats "$FROZEN_SEATS" --trajectory-p 0.0
   --mirror-seats 0 --mirror-p 0.0 --mirror-sample p50 --mirror-seat-random 0
   --human-boards "$HB_LIB"
-  --human-board-p 0.9 --human-board-seats "$HB_SEATS" --human-board-sample auto
+  --human-board-p "${HB_P:-0.9}" --human-board-seats "$HB_SEATS" --human-board-sample "${HB_SAMPLE:-auto}"
   --human-board-set-tier 1 --human-board-fidelity "$HB_FIDELITY" --human-board-fast-inject 1
   --ramp-mode step --ramp-adaptive 0 --ramp-window 5
   --ramp-survive-threshold 0.25 --ramp-tier4-threshold 0.3
