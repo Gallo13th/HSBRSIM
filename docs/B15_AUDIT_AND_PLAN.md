@@ -318,3 +318,7 @@ python scripts/point_report.py --help
   但 31 套合格仍 **0**；W-on must 48 也 0（amp 有出现，keep3+benefit 无）。
   结论：t5 到达已不是问题；must 强制买卡既压 rank，又不能形成合格 keep/benefit。
   下一臂不应再用 must，转 **t5 teacher BC/soft 精调**，并先补教师数据。
+- **教师数据 off-by-one 修复**：`gen_comp_bias_bc.py`/`gen_comp_lab_bc.py` 对 `state.player_json`
+  的 board card 又 +1，导致 teacher keep_hits 恒 0/1；改为直接使用 board card（已含 code）。
+  comp02 复测 keep_hits 0→**5**。正在重新生成 31 套×5 seeds 的 teacher 数据
+  （`data/comp_bias_bc20`），再扩到每套 N=20。
