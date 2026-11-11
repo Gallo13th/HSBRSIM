@@ -590,6 +590,35 @@ class CompPlanBias:
                 self.n_protect += 1
         committed = self._committed(board, hand)
         if not committed:
+            # B15 must bootstrap：没有承诺时不能直接 identity（否则永远没有第一张核心）。
+            # 在健康/回合闸门内，强制买真放大器 + 各套当前 phase 的 loop.buy，先制造承诺。
+            if health > self.health_floor and turn <= self.late_turn:
+                targets: Set[int] = set(self.spec.amp_codes)
+                for _cid, _comp in self.spec.comps.items():
+                    targets |= set(_comp["keep"]) - set(_comp["econ"])
+                    for lp in _comp["loops"]:
+                        ph = lp["phase"]
+                        if ph[0] <= turn <= ph[1]:
+                            targets |= set(lp["buy"])
+                slots = [i for i in range(N_SHOP)
+                         if m[A_BUY + i] and int(shop[i]) in targets and int(shop[i]) > 0]
+                if slots:
+                    forced = np.zeros_like(m, dtype=bool)
+                    for i in slots:
+                        forced[A_BUY + i] = True
+                    # 允许卖出未保护的随从（经济件），但保留放大器不可卖的保护
+                    for i in range(N_BOARD):
+                        a = A_SELL + i
+                        if a < forced.size and bool(m[a]):
+                            forced[a] = True
+                    if out is not None:
+                        for i in range(N_BOARD):
+                            a = A_SELL + i
+                            if a < forced.size and bool(out[a]) is False and bool(m[a]):
+                                forced[a] = False
+                    self.n_must += 1
+                    self._cap_note()
+                    return forced, True
             return (out, True) if out is not None else (mask, False)
         multi = [k for k, (n, _b) in committed.items() if n >= 2]
         if health <= self.health_floor or turn > self.late_turn or len(multi) >= 2:
@@ -613,6 +642,7 @@ class CompPlanBias:
         if tier < self.tier_min or not self._cap_ok(game_id, seat, turn):
             return (out, True) if out is not None else (mask, False)
         targets = self._loop_buy_targets(cid, turn, own)
+        targets |= (set(comp["keep"]) - set(comp["econ"]))
         if not targets:
             self.n_release += 1
             return (out, True) if out is not None else (mask, False)
