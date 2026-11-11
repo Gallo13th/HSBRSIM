@@ -283,3 +283,7 @@ python scripts/point_report.py --help
   survive12 29.2%。同课程 easy 96：rank **3.302** / top4 **86.5%**，但 tier_p50_t12/t15 仍 **2**、
   t5@t15=0、W-off 31 套合格仍 **0**。TIER_COEF 未把本数抬起来；下一瓶颈仍是升本执行，需要
   更强的强制升本/升本课程或从更高本 checkpoint 起步，而不是继续同配方加训练量。
+- **按用户要求：强制升本 + 成长曲线奖励**：已把 `FORCED_UPGRADE_MARGIN` 设为 **-3**（更早允许强制
+  upgrade），`LATE_GROWTH_COEF=0.5`（终局成长曲线 log(s15)-log(s8) 奖励），从 `b15_tier_3m`
+  checkpoint+trainer 续训 `runs/b15_tier_growth_5m`（current spec，3 human/p0.5/p50，
+  W=2/keep=1/final=0.8/aux=0.1/TIER_COEF=0.8），5M。启动 0.29M 时 `tier_hits≈687`、aux≈0.82。
