@@ -172,3 +172,9 @@ python scripts/point_report.py --help
 - **当前 B15 stage1 keep**：`runs/b15_stage1_soft_keep_10m`，从 soft-keep 1M 续训，5 human + 2 bot、W=2.0 soft + keep_w=0.8、无 scripted；目标 9M learner decisions（累计 10M），约 5.8k dec/s，运行中。它是 keep 保护的 10M 级 arm，尚未达到阶段2 aux/reward。
 - **代码**：`--comp-plan-keep-w` 已实现为 soft 卖出负 logit（默认0，向后兼容），must 不受影响；tests 23 passed；commit `dace005`。B15 还没有接 aux target/dense reward；按门禁，阶段1 未通过前不应直接启动 300M。
 - **B15 stage1 keep 10M**：`runs/b15_stage1_soft_keep_10m` 完成（9.006M 新增，累计约 10M）；final human 96 rank **6.083** / top4 **13.5%** / strength **370.5** / tier5 62.1% / survive12 22.9%，illegal=0。**阶段1 keep-only gate 未通过**；不能据此扩 300M，下一关是阶段2 aux/reward（keep/benefit/payoff/growth）。`scripts/b15_status_report.py` 已用于短跑报告；30 分钟定时任务改为 B15 阶段进展。
+- **B15 stage2 delayed reward（已实现）**：`--comp-final-coef` 在 lockstep/串行/并行三路径把终局
+  `0.4*keep≥3 + 0.4*benefit_ok + 0.2*amp` 作为最后一步 reward 回填；`comp_plan_final_bonus` 统计已进入
+  history（1M pilot 最后 iter=166），commit `2480a8a`。1M pilot（`runs/b15_stage2_final_1m`，B13 起点）
+  final human 96 rank 5.896 / top4 16.7% / strength 431.0 / tier5 64.8%；随后从该点续训
+  `runs/b15_stage2_final_10m`（9M 新增，W=2 soft + keep_w=0.8 + final_coef=0.3，单 learner 5 human+2 bot），
+  目标累计 10M 后做 gate；仍**未启动 300M**。
