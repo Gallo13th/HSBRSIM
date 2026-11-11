@@ -309,3 +309,7 @@ python scripts/point_report.py --help
   `HSBRSIM_FORCE_UPGRADE=1` 后：**tier_p50_t12/t15=5、t5@t15=100%、rank3.51/top4 78.1%**。
   即“tier 上不去”是 eval 漏开规则，不是策略/课程问题。`b15_comp_eval*.py` 已默认补该 env。
   因此下一阶段不再做 tier 课程；焦点变为 **t5 上为什么仍 0 套 keep/benefit**。
+- **Stage C0 已启动**：`runs/b15_t5_comp_must_2m`，从 `b15_growth12_5m` checkpoint+trainer，
+  current spec，`COMP_PLAN_MODE=must/W=2/keep=1/final=0.8/aux=0.1`，
+  `FORCED_UPGRADE=1 margin=-3 max_tier=5`，`TIER_COEF=0`（到 5 本后策略接管），
+  3 human/p0.5/p50，2M。启动 0.087M 时 must≈802/iter、protect≈39k、aux≈1.08。
