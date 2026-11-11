@@ -178,3 +178,7 @@ python scripts/point_report.py --help
   final human 96 rank 5.896 / top4 16.7% / strength 431.0 / tier5 64.8%；随后从该点续训
   `runs/b15_stage2_final_10m`（9M 新增，W=2 soft + keep_w=0.8 + final_coef=0.3，单 learner 5 human+2 bot），
   目标累计 10M 后做 gate；仍**未启动 300M**。
+- **B15 stage2 comp aux（已实现）**：新增独立 4 维 `comp_head`（keep3/benefit_ok/amp/growth），
+  与 B14 ceiling head 解耦；`--comp-aux-coef` 在 lockstep/并行采集回填终局目标，BCE/BCE/BCE/smoothL1
+  加入 PPO total；checkpoint 缺少 comp_head 时 attach 零初始化头。commit `4e1d5d4`。
+  当前 `runs/b15_stage2_final_10m` 仍是 **delayed-only** 臂；aux 臂待其结束后从该 checkpoint 续训。
