@@ -191,5 +191,7 @@ python scripts/point_report.py --help
   `comp_aux_loss=1.92`、`comp_aux_coef=0.05`、`comp_aux_rows=256`，证明 aux 目标/头/loss
   真正进入训练；此前缺失是旧 run 早于 target 传递修复。当前 v2 从 0.24M 继续，目标累计 10M。
 - **W-off 验收工具**：`scripts/b15_comp_eval.py` 可对 checkpoint 跑 W=0/W>0 的 N 局 learner
-  终局，按 31 套统计 keep≥3+benefit 合格数/payoff proxy/amp；48 局 smoke 已跑通（当前模型
-  31 套合格数 0，符合尚未学会的预期）。最终验收需 `--games 1024+` 以满足每套 N=20。
+  终局，按 31 套统计 keep≥3+benefit 合格数/payoff proxy/amp；48/96 局 smoke 已跑通。当前模型
+  2.6M W-off 96 局仍 **0 套合格**（amp 极少），说明 0.05 aux/0.3 final 强度不足，已切换强 reward 臂：
+  `runs/b15_stage2_aux_strong`（从 2.6M 续训，W=2/keep=1.0/final=0.8/aux=0.1，含 payoff 组合项）。
+  最终验收需 `--games 1024+` 以满足每套 N=20。
