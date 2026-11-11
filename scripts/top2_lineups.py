@@ -350,9 +350,16 @@ def main(argv=None) -> int:
     model, meta = load_checkpoint(args.checkpoint, device=args.device)
     ev = PPOEvaluator(model, device=args.device,
                       norm_mean=meta.get("norm_mean"), norm_std=meta.get("norm_std"))
+    _cp_w = float(os.environ.get("HSBRSIM_COMP_PLAN_W", "0") or 0.0)
+    _cp_mode = str(os.environ.get("HSBRSIM_COMP_PLAN_MODE", "soft") or "soft")
+    _cp_spec = str(os.environ.get("HSBRSIM_COMP_PLAN_SPEC", "data/comp_bias.json")
+                   or "data/comp_bias.json")
+    _cp_keep = float(os.environ.get("HSBRSIM_COMP_PLAN_KEEP_W", "0") or 0.0)
     cfg = CollectConfig(games=1, seed=int(args.seed_base), opponent="bot", behavior="net",
                         max_steps=int(args.max_steps), move_guard=True,
-                        move_cap=3, move_repeat_limit=2)
+                        move_cap=3, move_repeat_limit=2,
+                        comp_plan_w=_cp_w, comp_plan_mode=_cp_mode,
+                        comp_plan_spec=_cp_spec, comp_plan_keep_w=_cp_keep)
     policy = PPOSelfPlayPolicy(model, device=args.device, config=cfg, eval_fn=ev,
                                seed=int(args.seed_base), move_model=False)
 

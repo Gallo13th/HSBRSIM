@@ -809,11 +809,19 @@ def main() -> int:
             print(f"[quality] action_logit_bias={_bias_map} discover_bias={_disc_w} "
                   f"buy_core_bias={_buy_w} carrier_target_bias={_tgt_w}", flush=True)
         from hsbg.az.train.ppo import CollectConfig
+        # B15：让 eval/quality_monitor 也显式继承 comp_plan 配置；默认 W=0（W-off）。
+        _cp_w = float(os.environ.get("HSBRSIM_COMP_PLAN_W", "0") or 0.0)
+        _cp_mode = str(os.environ.get("HSBRSIM_COMP_PLAN_MODE", "soft") or "soft")
+        _cp_spec = str(os.environ.get("HSBRSIM_COMP_PLAN_SPEC", "data/comp_bias.json")
+                       or "data/comp_bias.json")
+        _cp_keep = float(os.environ.get("HSBRSIM_COMP_PLAN_KEEP_W", "0") or 0.0)
         cfg = CollectConfig(games=1, seed=int(args.seed_base), opponent="bot", behavior="net",
                             max_steps=int(args.max_steps),
                             move_guard=bool(int(args.move_guard)),
                             move_cap=int(args.move_cap),
-                            move_repeat_limit=int(args.move_repeat_limit))
+                            move_repeat_limit=int(args.move_repeat_limit),
+                            comp_plan_w=_cp_w, comp_plan_mode=_cp_mode,
+                            comp_plan_spec=_cp_spec, comp_plan_keep_w=_cp_keep)
         policy = PPOSelfPlayPolicy(model, device=args.device, config=cfg, eval_fn=ev,
                                    seed=int(args.seed_base), move_model=False)
         cfg_dict = cfg.__dict__
