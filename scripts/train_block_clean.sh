@@ -105,6 +105,7 @@ COMP_PLAN_AMP_W="${COMP_PLAN_AMP_W:-0.5}"
 COMP_PLAN_CYCLE_W="${COMP_PLAN_CYCLE_W:-0.8}"
 COMP_PLAN_KEEP_W="${COMP_PLAN_KEEP_W:-0}"
 COMP_FINAL_COEF="${COMP_FINAL_COEF:-0}"
+COMP_AUX_COEF="${COMP_AUX_COEF:-0}"
 FORCED_UPGRADE_MAX_TIER="${FORCED_UPGRADE_MAX_TIER:-5}"
 FORCED_UPGRADE_MARGIN="${FORCED_UPGRADE_MARGIN:-0}"
 TARGET_KL="${TARGET_KL:-0.02}"
@@ -232,7 +233,8 @@ CMD=("$PY" scripts/train_entity_sync.py
   --comp-plan-ben-w "$COMP_PLAN_BEN_W" --comp-plan-amp-w "$COMP_PLAN_AMP_W" \
   --comp-plan-cycle-w "$COMP_PLAN_CYCLE_W" \
   --comp-plan-keep-w "$COMP_PLAN_KEEP_W" \
-  --comp-final-coef "$COMP_FINAL_COEF"
+  --comp-final-coef "$COMP_FINAL_COEF" \
+  --comp-aux-coef "$COMP_AUX_COEF"
   --tier-target-coef "$TIER_COEF" --tier-penalty "$TIER_PENALTY" --tier-bonus "$TIER_BONUS"
   --tier-target-table "$TIER_TABLE" --tier-spread "$TIER_SPREAD"
   --library-p 0.0 --lockstep 1 --fast-act 1 --amp bf16

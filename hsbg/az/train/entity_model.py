@@ -320,6 +320,17 @@ def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,
             pred = None if self.process_head is None else self.process_head(g)
             return logits, pred
 
+        def forward_comp(self, features, cards, mask=None):
+            """B15 阶段2 阵容完成度辅助头：``(policy_logits, comp_pred[B,4])``。
+
+            只在 ``comp_aux_coef>0`` 时调用；``comp_head`` 未 attach 时第二项为 None。
+            输出顺序：keep3 / benefit_ok / amp / growth，不改变策略/价值头。
+            """
+            logits, _rank, _value, g = self._forward_impl(features, cards, mask)
+            head = getattr(self, "comp_head", None)
+            pred = None if head is None else head(g)
+            return logits, pred
+
         def _forward_impl(self, features, cards, mask=None):
             B = features.shape[0]
             dev = features.device
@@ -520,6 +531,37 @@ def forward_ceiling_model(model: Any, features: Any, cards: Any, mask: Any = Non
     out = fn(features, cards, mask)
     if not isinstance(out, (tuple, list)) or len(out) != 2:
         raise ValueError("forward_ceiling 必须返回 (policy_logits, ceiling_pred)")
+    return out[0], out[1]
+
+
+def attach_comp_head(model: Any) -> Any:
+    """给已加载 checkpoint 追加 B15 阵容完成度辅助头（``Linear(d_model, 4)``）。
+
+    输出：0=keep≥3、1=benefit_ok、2=amp、3=growth。零权重初始化，初始不扰动策略。
+    与 ``ceiling_head`` 独立，避免改变 B14 checkpoint 的 4 维 ceiling 头。
+    """
+    if getattr(model, "comp_head", None) is not None:
+        return model
+    d = int(getattr(model, "d_model", 0) or 0)
+    if d <= 0:
+        raise ValueError(f"模型不是 entity（d_model={d}）")
+    torch = _torch()
+    head = torch.nn.Linear(d, 4)
+    with torch.no_grad():
+        head.weight.zero_()
+        head.bias.zero_()
+    model.comp_head = head
+    return model
+
+
+def forward_comp_model(model: Any, features: Any, cards: Any, mask: Any = None):
+    """B15 阵容辅助头前向：``(policy_logits, comp_pred|None)``。"""
+    fn = getattr(model, "forward_comp", None)
+    if fn is None:
+        return None
+    out = fn(features, cards, mask)
+    if not isinstance(out, (tuple, list)) or len(out) != 2:
+        raise ValueError("forward_comp 必须返回 (policy_logits, comp_pred)")
     return out[0], out[1]
 
 

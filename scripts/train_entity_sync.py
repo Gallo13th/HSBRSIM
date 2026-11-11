@@ -52,6 +52,7 @@ from hsbg.az.train.model import (  # noqa: E402
     attach_move_head_split,
     attach_process_head,
     attach_ceiling_head,
+    attach_comp_head,
     attach_strength_head,
     bc_card_head_dim,
     build_net,
@@ -2030,6 +2031,8 @@ def main() -> int:
     ap.add_argument("--comp-final-coef", type=float, default=0.0,
                     help="B15 延迟终局 reward 系数；0=关闭。"
                          "bonus=coef*(0.4*keep3+0.4*benefit_ok+0.2*amp)")
+    ap.add_argument("--comp-aux-coef", type=float, default=0.0,
+                    help="B15 阶段2 阵容完成度 aux head 系数；0=关闭（默认）")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
     ap.add_argument("--tier-spread", type=int, default=0, choices=[0, 1],
@@ -3135,6 +3138,22 @@ def main() -> int:
         else:
             print("[ceiling] checkpoint 已带 ceiling_head（沿用权重）", flush=True)
 
+    _comp_aux_coef = float(getattr(args, "comp_aux_coef", 0.0) or 0.0)
+    if _comp_aux_coef > 0.0:
+        if getattr(model, "comp_head", None) is None:
+            try:
+                attach_comp_head(model)
+                print(f"[comp-aux] checkpoint 无 comp_head：已追加 "
+                      f"Linear({int(getattr(model, 'd_model', 0) or 0)}, 4)"
+                      f"（keep3/benefit_ok/amp/growth） coef={_comp_aux_coef:g}",
+                      flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[warn] 追加 comp_head 失败（本次关闭 comp_aux_coef=0）："
+                      f"{exc!r}", flush=True)
+                args.comp_aux_coef = 0.0
+        else:
+            print("[comp-aux] checkpoint 已带 comp_head（沿用权重）", flush=True)
+
     if _strength_enabled and problem_pool is not None:
         _snorm = dict(problem_pool.norm or {"mean": 0.0, "std": 1.0})
         if getattr(model, "strength_head", None) is None:
@@ -3846,6 +3865,7 @@ def main() -> int:
             comp_plan_cycle_w=float(getattr(args, "comp_plan_cycle_w", 0.8) or 0.0),
             comp_plan_keep_w=float(getattr(args, "comp_plan_keep_w", 0.0) or 0.0),
             comp_final_coef=float(getattr(args, "comp_final_coef", 0.0) or 0.0),
+            comp_aux_coef=float(getattr(args, "comp_aux_coef", 0.0) or 0.0),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),

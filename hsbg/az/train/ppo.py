@@ -490,6 +490,8 @@ class CollectConfig:
     comp_plan_keep_w: float = 0.0
     #: B15 延迟终局 reward：coef*(0.4*keep3 + 0.4*benefit_ok + 0.2*amp)
     comp_final_coef: float = 0.0
+    #: B15 阶段2 阵容完成度 aux head（keep3/benefit_ok/amp/growth）系数
+    comp_aux_coef: float = 0.0
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12
@@ -1491,6 +1493,9 @@ class PPOBatch:
     #: B13 路线 2：终局是否持有放大器（0/1）与 t15→终局的成长斜率 log1p(终局)-log1p(t15)
     final_has_amp: Optional[np.ndarray] = None
     final_growth: Optional[np.ndarray] = None
+    #: B15 阶段2：终局 keep≥3 / benefit_ok（0/1）f32[n]
+    final_keep3: Optional[np.ndarray] = None
+    final_benefit_ok: Optional[np.ndarray] = None
     meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -1516,6 +1521,12 @@ class PPOBatch:
         if self.final_growth is not None:
             self.final_growth = np.asarray(
                 self.final_growth, dtype=np.float32).reshape(-1)
+        if self.final_keep3 is not None:
+            self.final_keep3 = np.asarray(
+                self.final_keep3, dtype=np.float32).reshape(-1)
+        if self.final_benefit_ok is not None:
+            self.final_benefit_ok = np.asarray(
+                self.final_benefit_ok, dtype=np.float32).reshape(-1)
         if self.behavior_logprobs is not None:
             self.behavior_logprobs = np.asarray(
                 self.behavior_logprobs, dtype=np.float32).reshape(-1)
@@ -1952,6 +1963,14 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
             np.asarray([float(r.get("final_growth", 0.0) or 0.0) for r in recs],
                        dtype=np.float32)
             if any("final_growth" in r for r in recs) else None),
+        final_keep3=(
+            np.asarray([float(r.get("final_keep3", 0.0) or 0.0) for r in recs],
+                       dtype=np.float32)
+            if any("final_keep3" in r for r in recs) else None),
+        final_benefit_ok=(
+            np.asarray([float(r.get("final_benefit_ok", 0.0) or 0.0) for r in recs],
+                       dtype=np.float32)
+            if any("final_benefit_ok" in r for r in recs) else None),
         meta=merged_meta)
 
 
@@ -2773,6 +2792,49 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
                     ceiling_term = ceiling_coef * ceiling_loss
                     ceiling_n = int(_fs.numel())
 
+    # ── B15 阶段2：阵容完成度辅助头（keep3 / benefit_ok / amp / growth）────────
+    comp_coef = float(getattr(config, "comp_aux_coef", 0.0) or 0.0)
+    comp_loss = None
+    comp_term = None
+    comp_n = 0
+    if comp_coef > 0.0:
+        _k3_np = getattr(batch, "final_keep3", None)
+        _bo_np = getattr(batch, "final_benefit_ok", None)
+        if _k3_np is not None and _bo_np is not None:
+            _CROWS = 256
+            _ci2 = idx[:_CROWS] if idx.size > _CROWS else idx
+            from .entity_model import forward_comp_model  # noqa: PLC0415
+            _x2 = torch.from_numpy(np.ascontiguousarray(
+                batch.features[_ci2].astype(np.float32))).to(dev)
+            _c2 = torch.from_numpy(np.ascontiguousarray(
+                batch.cards[_ci2].astype(np.int64))).to(dev)
+            _m2 = torch.from_numpy(np.ascontiguousarray(
+                batch.masks[_ci2].astype(bool))).to(dev)
+            _cl2, _cp2 = forward_comp_model(model, _x2, _c2, _m2)
+            if _cp2 is not None:
+                _cp2 = _cp2.reshape(_x2.shape[0], -1)
+                _k3 = torch.from_numpy(np.ascontiguousarray(
+                    np.asarray(_k3_np)[_ci2].astype(np.float32))).to(dev)
+                _bo = torch.from_numpy(np.ascontiguousarray(
+                    np.asarray(_bo_np)[_ci2].astype(np.float32))).to(dev)
+                comp_loss = (F.binary_cross_entropy_with_logits(_cp2[:, 0], _k3)
+                             + F.binary_cross_entropy_with_logits(_cp2[:, 1], _bo))
+                _fa_np = getattr(batch, "final_has_amp", None)
+                if _fa_np is not None and _cp2.shape[1] > 2:
+                    _fa = torch.from_numpy(np.ascontiguousarray(
+                        np.asarray(_fa_np)[_ci2].astype(np.float32))).to(dev)
+                    comp_loss = comp_loss + F.binary_cross_entropy_with_logits(
+                        _cp2[:, 2], _fa)
+                _fg_np = getattr(batch, "final_growth", None)
+                if _fg_np is not None and _cp2.shape[1] > 3:
+                    _fg = torch.from_numpy(np.ascontiguousarray(
+                        np.asarray(_fg_np)[_ci2].astype(np.float32))).to(dev)
+                    if bool(torch.isfinite(_fg).all()):
+                        comp_loss = comp_loss + F.smooth_l1_loss(_cp2[:, 3], _fg)
+                comp_term = comp_coef * comp_loss
+                comp_n = int(_x2.shape[0])
+
+
     aux_mask = has_pi & (valid > 0)   # forced 样本不参与 aux policy（与主 policy loss 一致）
     if bool(aux_mask.any()) and float(config.pi_coef) > 0.0:
         aux_all = -(target_pi * safe_logp).sum(dim=-1)
@@ -2800,6 +2862,8 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
              - float(config.entropy_coef) * entropy)
     if ceiling_loss is not None:
         total = total + ceiling_term
+    if comp_term is not None:
+        total = total + comp_term
     if seq_loss is not None:
         total = total + seq_coef * seq_loss
     # ── 在线缩放教师 DAgger（默认 teacher_bc_coef=0 时整段不执行）────────────
@@ -3068,6 +3132,10 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
         result["ceiling_aux_loss"] = ceiling_loss.detach()
         result["ceiling_aux_coef"] = torch.as_tensor(float(ceiling_coef), device=dev)
         result["ceiling_rows"] = torch.as_tensor(float(ceiling_n), device=dev)
+    if comp_loss is not None:
+        result["comp_aux_loss"] = comp_loss.detach()
+        result["comp_aux_coef"] = torch.as_tensor(float(comp_coef), device=dev)
+        result["comp_aux_rows"] = torch.as_tensor(float(comp_n), device=dev)
     # 过程价值辅助头：只有真的算了 MSE 才出现（默认关闭 -> 结构不变）
     if process_stats:
         result.update(process_stats)
@@ -4364,7 +4432,8 @@ def pack_records_arrays(records: Sequence[Dict[str, Any]],
     }
     # B14：4 维 ceiling 头的第 2/3/4 个目标也必须随 worker 打包；否则父进程
     # build_batch_from_arrays 拿不到 target，对应行权重恒 0（B13/B14 都踩过）。
-    for _ckey in ("final_tier", "final_has_amp", "final_growth"):
+    for _ckey in ("final_tier", "final_has_amp", "final_growth",
+                  "final_keep3", "final_benefit_ok"):
         if any(_ckey in r for r in records):
             out[_ckey] = np.zeros(n, dtype=np.float32)
     if has_pi:
@@ -4382,7 +4451,8 @@ def pack_records_arrays(records: Sequence[Dict[str, Any]],
         out["turns"][i] = int(r.get("turn", -1))
         out["game_bot_strength"][i] = float(r.get("game_bot_strength", 0.0) or 0.0)
         out["final_strength"][i] = float(r.get("final_strength", 0.0) or 0.0)
-        for _ckey in ("final_tier", "final_has_amp", "final_growth"):
+        for _ckey in ("final_tier", "final_has_amp", "final_growth",
+                      "final_keep3", "final_benefit_ok"):
             if _ckey in out:
                 out[_ckey][i] = float(r.get(_ckey, 0.0) or 0.0)
         out["forced"][i] = bool(r.get("forced", False))

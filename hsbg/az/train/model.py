@@ -88,6 +88,12 @@ def attach_strength_head(model: Any, norm: Optional[Dict[str, float]] = None) ->
     return _attach(model, norm=norm)
 
 
+def attach_comp_head(model: Any) -> Any:
+    """B15：给已加载 checkpoint 追加 4 维阵容完成度辅助头。"""
+    from .entity_model import attach_comp_head as _attach
+    return _attach(model)
+
+
 def attach_move_head_split(model: Any) -> Any:
     """给已加载的旧 entity checkpoint 追加有向 Move 投影（move_from/move_to）。
 
@@ -393,6 +399,8 @@ def load_checkpoint(path: str, device: str = "cpu") -> tuple[Any, Dict[str, Any]
         str(k).startswith("process_head.") for k in state)
     # B10 终局强度辅助头（可选）：state_dict 里确有 ceiling_head.* 就重建后 load
     has_ceiling_head = any(str(k).startswith("ceiling_head.") for k in state)
+    # B15 阵容完成度辅助头（可选）
+    has_comp_head = any(str(k).startswith("comp_head.") for k in state)
     if arch == "entity18m":
         model = build_net(arch="entity18m", seq_head=seq_head,
                           bc_card_head=has_card_head,
@@ -421,6 +429,11 @@ def load_checkpoint(path: str, device: str = "cpu") -> tuple[Any, Dict[str, Any]
             attach_ceiling_head(model)
         except Exception:  # noqa: BLE001 - 非 entity/测试替身
             _ceiling_ok = False
+    if has_comp_head and getattr(model, "comp_head", None) is None:
+        try:
+            attach_comp_head(model)
+        except Exception:  # noqa: BLE001
+            pass
     _h = getattr(model, "ceiling_head", None)
     _sd = payload["state_dict"]
     _w = _sd.get("ceiling_head.weight")
@@ -463,6 +476,7 @@ __all__ = [
     "attach_bc_card_head",
     "attach_move_head_split",
     "attach_ceiling_head",
+    "attach_comp_head",
     "attach_strength_head",
     "attach_process_head",
     "bc_card_head_dim",

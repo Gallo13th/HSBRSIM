@@ -47,27 +47,37 @@ from .scaling_teacher import ScalingTeacher, in_scaling_window
 
 def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
                              recs: List[Dict[str, Any]]) -> None:
-    """B15：把终局阵容完成度 bonus 加到本局最后一条 record（GAE 反向传播）。"""
+    """B15：终局阵容目标（aux）+ 可选延迟 bonus（GAE 反向传播）。"""
     try:
         cf = float(getattr(cfg, "comp_final_coef", 0.0) or 0.0)
+        ca = float(getattr(cfg, "comp_aux_coef", 0.0) or 0.0)
         cp = getattr(policy, "_cplan", None)
-        if cf <= 0.0 or not recs or cp is None:
+        if (cf <= 0.0 and ca <= 0.0) or not recs or cp is None:
             return
         board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
                  if int(m.get("card") or 0) > 0]
         met = cp.final_metrics(board)
         if not met:
             return
-        bonus = cf * (0.4 * float(met.get("keep_hits", 0) >= 3)
-                      + 0.4 * float(bool(met.get("benefit_ok")))
-                      + 0.2 * float(bool(met.get("amp"))))
-        if bonus <= 0.0:
-            return
-        recs[-1]["reward"] = float(recs[-1].get("reward", 0.0)) + bonus
-        try:
-            cp.n_final_bonus += 1
-        except BaseException:  # noqa: BLE001
-            pass
+        keep3 = 1.0 if int(met.get("keep_hits", 0)) >= 3 else 0.0
+        bok = 1.0 if bool(met.get("benefit_ok")) else 0.0
+        amp = 1.0 if bool(met.get("amp")) else 0.0
+        if ca > 0.0:
+            for r in recs:
+                r["final_keep3"] = keep3
+                r["final_benefit_ok"] = bok
+                if "final_has_amp" not in r:
+                    r["final_has_amp"] = amp
+        if cf > 0.0:
+            bonus = cf * (0.4 * keep3 + 0.4 * bok + 0.2 * amp)
+            if bonus > 0.0:
+                recs[-1]["reward"] = float(recs[-1].get("reward", 0.0)) + bonus
+                try:
+                    cp.n_final_bonus += 1
+                except BaseException:  # noqa: BLE001
+                    pass
+    except BaseException:  # noqa: BLE001 - 目标/reward 不可得不挂
+        pass
     except BaseException:  # noqa: BLE001 - reward 不可得不挂
         pass
 from .process_value import consume_count, process_target
