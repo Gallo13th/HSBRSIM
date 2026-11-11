@@ -247,3 +247,8 @@ python scripts/point_report.py --help
   但多数套仍 keep=0/1（comp_plans 教师构造不完整），不能直接作为 31 套全量 BC。
   需要先修 plan 构造/补种子，再生成每套足够的教师局；当前仅作为“正样本存在”的证据。
 - **current spec 10M 续训**：`runs/b15_current_spec_10m` 进行中（累计约 0.48M 时 aux≈0.67）。
+- **current spec 10M 结果**：`runs/b15_current_spec_10m` 累计 10.04M；human 96 rank **5.917**
+  / top4 15.6% / strength 434.0 / tier5 67.2% / survive12 18.8%；W-off 96 局 31 套合格仍 **0**。
+  soft 10M 仍不足以形成体系；已从该 checkpoint+trainer 切到 **current spec must bootstrap 3M**
+  （`runs/b15_current_spec_must_3m`，W=2 must/keep=1/final=0.8/aux=0.1），这是旧 must 之后第一次
+  在物理可达 spec 下做强制启动。
