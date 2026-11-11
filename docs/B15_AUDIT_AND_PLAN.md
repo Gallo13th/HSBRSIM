@@ -223,3 +223,13 @@ python scripts/point_report.py --help
   smoke（A/B 各 1–2 局，hybrid=1/0）教师自身终局合格数仍为 **0**，说明 comp_scripts
   教师也达不到 keep≥3+benefit；不能直接拿它做 BC。下一步改用 `comp_lab`/沙盒的
   31/31 理想盘面 + 手工注入动作轨迹作为教师，或先修 comp_scripts 的终局目标。
+- **P0 根因（2026-11-11）**：旧 `data/comp_bias.json` 的 31 套 keep 在**当前 engine 卡池**
+  中全部不足 3 张（31/31 keep<3；多套为 0），因此 B14/B15 的 keep/benefit 在物理上不可达，
+  这解释了 soft/must/self-play/teacher 全部 0 合格。已新增
+  `tools/gen_comp_bias_current.py`，从当前 `data/comp_plans.json` + engine pool 重建
+  `data/comp_bias_current.json`：31/31 套 keep≥3（unresolved=0）。
+  后续 B15 训练/评测必须用 `HSBRSIM_COMP_PLAN_SPEC=data/comp_bias_current.json`；
+  旧 `comp_bias.json` 只保留历史对照，不再用于 B15 验收。
+- **当前 spec 教师 smoke**：`scripts/gen_comp_bias_bc.py` 用 current spec 跑 comp_lab 教师，
+  已出现 plan 30 keep=3；说明新 spec 的 keep/benefit 口径可达。下一步在以 current spec
+  重训/重评前，不再用旧 spec 的 0 合格结论。

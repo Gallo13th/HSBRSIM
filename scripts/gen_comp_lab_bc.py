@@ -35,7 +35,9 @@ import comp_lab as CL  # noqa: E402
 
 
 def _metrics(board: List[dict]) -> Dict[str, Any]:
-    cp = CompPlanBias(CollectConfig(comp_plan_w=2.0, comp_plan_spec="data/comp_bias.json"))
+    cp = CompPlanBias(CollectConfig(comp_plan_w=2.0,
+                                   comp_plan_spec=os.environ.get(
+                                       "HSBRSIM_COMP_PLAN_SPEC", "data/comp_bias.json")))
     codes = [int(m.get("card") or 0) + 1 for m in board if int(m.get("card") or 0) > 0]
     met = cp.final_metrics(codes) or {}
     k3 = bool(int(met.get("keep_hits", 0)) >= 3)

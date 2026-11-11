@@ -33,7 +33,7 @@ def _run_point_report(ckpt: str, tag: str, games: int, device: str, w: float,
     env["HSBRSIM_COMP_PLAN_W"] = str(float(w))
     env["HSBRSIM_COMP_PLAN_KEEP_W"] = str(float(keep_w))
     env["HSBRSIM_COMP_PLAN_MODE"] = str(mode)
-    env["HSBRSIM_COMP_PLAN_SPEC"] = "data/comp_bias.json"
+    env["HSBRSIM_COMP_PLAN_SPEC"] = "data/comp_bias_current.json"
     env["HSBRSIM_FORCE_UPGRADE"] = "1"
     env["HSBRSIM_FORCE_UPGRADE_MAX_TIER"] = "5"
     env["HSBRSIM_BAN_TRINKETS"] = "BG36_MagicItem_414"

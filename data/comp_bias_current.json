@@ -1,0 +1,4211 @@
+{
+ "amp_mech": {
+  "布莱恩·铜须": "战吼",
+  "提图斯·瑞文戴尔": "亡语",
+  "达卡莱附魔师": "回合结束"
+ },
+ "cards": {
+  "1015": {
+   "comps": [
+    "24",
+    "27",
+    "30"
+   ],
+   "id": "BG29_813",
+   "kind": "minion",
+   "mech": [],
+   "name": "执念诗心龙",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "102": {
+   "comps": [
+    "10"
+   ],
+   "id": "BG21_004",
+   "kind": "minion",
+   "mech": [],
+   "name": "贪食的乌祖尔",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "1117": {
+   "comps": [
+    "02",
+    "03",
+    "15",
+    "17"
+   ],
+   "id": "BG30_121",
+   "kind": "minion",
+   "mech": [],
+   "name": "热气球测绘员",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "1121": {
+   "comps": [
+    "02",
+    "15",
+    "17",
+    "20"
+   ],
+   "id": "BG30_123",
+   "kind": "minion",
+   "mech": [],
+   "name": "无畏的食客",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "1325": {
+   "comps": [
+    "07"
+   ],
+   "id": "BG31_148",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "黑客鱼人",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "1327": {
+   "comps": [
+    "07"
+   ],
+   "id": "BG31_149",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "气泡枪手",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 1
+  },
+  "1358": {
+   "comps": [
+    "20"
+   ],
+   "id": "BG31_323",
+   "kind": "minion",
+   "mech": [],
+   "name": "极速野猪骑士",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 6
+  },
+  "1366": {
+   "comps": [
+    "20"
+   ],
+   "id": "BG31_326",
+   "kind": "minion",
+   "mech": [
+    "回合结束"
+   ],
+   "name": "健身搏猪",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "econ"
+   ],
+   "tier": 3
+  },
+  "1370": {
+   "comps": [
+    "20"
+   ],
+   "id": "BG31_327",
+   "kind": "minion",
+   "mech": [],
+   "name": "刺棘开拓者",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 3
+  },
+  "1386": {
+   "comps": [
+    "12"
+   ],
+   "id": "BG31_801",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "森林游虫",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "1390": {
+   "comps": [
+    "12"
+   ],
+   "id": "BG31_803",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "嗡鸣害虫",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 1
+  },
+  "1396": {
+   "comps": [
+    "12"
+   ],
+   "id": "BG31_809",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "绿松石飞掠虫",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "1435": {
+   "comps": [
+    "08"
+   ],
+   "id": "BG31_835",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "致命打击者",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 6
+  },
+  "1633": {
+   "comps": [
+    "21"
+   ],
+   "id": "BG32_231",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "精英导航员",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "1649": {
+   "comps": [
+    "08"
+   ],
+   "id": "BG32_324",
+   "kind": "minion",
+   "mech": [],
+   "name": "德鲁斯特堕落屠夫",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "1661": {
+   "comps": [
+    "07"
+   ],
+   "id": "BG32_336",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "戈姆蛴食客",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "1664": {
+   "comps": [
+    "06"
+   ],
+   "id": "BG32_340",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "噬渊施法者",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "1684": {
+   "comps": [
+    "16",
+    "26"
+   ],
+   "id": "BG32_821",
+   "kind": "minion",
+   "mech": [
+    "回合结束",
+    "酒馆法术"
+   ],
+   "name": "邪火咒龙",
+   "races": [
+    "DEMON",
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "1720": {
+   "comps": [
+    "05",
+    "10"
+   ],
+   "id": "BG32_873",
+   "kind": "minion",
+   "mech": [],
+   "name": "灰烬腐蚀者",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 4
+  },
+  "1722": {
+   "comps": [
+    "08"
+   ],
+   "id": "BG32_880",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "酒馆法术"
+   ],
+   "name": "友善的恶鬼",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "amp"
+   ],
+   "tier": 4
+  },
+  "183": {
+   "comps": [
+    "07",
+    "16"
+   ],
+   "id": "BG22_403",
+   "kind": "minion",
+   "mech": [
+    "战吼",
+    "回合结束"
+   ],
+   "name": "小瞎眼",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "1894": {
+   "comps": [
+    "07",
+    "19",
+    "29"
+   ],
+   "id": "BG33_318",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "怒胆喷毒鱼人",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "1938": {
+   "comps": [
+    "01",
+    "02",
+    "06",
+    "21"
+   ],
+   "id": "BG33_815",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "财富悬赏令",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "1947": {
+   "comps": [
+    "01",
+    "02",
+    "04",
+    "06",
+    "11",
+    "14",
+    "21"
+   ],
+   "id": "BG33_823",
+   "kind": "minion",
+   "mech": [],
+   "name": "空军上将罗杰斯",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "keep",
+    "econ"
+   ],
+   "tier": 6
+  },
+  "1949": {
+   "comps": [
+    "01",
+    "02",
+    "04",
+    "06",
+    "11",
+    "14",
+    "21"
+   ],
+   "id": "BG33_825",
+   "kind": "minion",
+   "mech": [],
+   "name": "骄傲的私掠者",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "keep",
+    "econ",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "1957": {
+   "comps": [
+    "16"
+   ],
+   "id": "BG33_830",
+   "kind": "minion",
+   "mech": [
+    "战吼",
+    "酒馆法术"
+   ],
+   "name": "艾萨拉的刀客",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "1975": {
+   "comps": [
+    "15",
+    "20"
+   ],
+   "id": "BG33_885",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "鲜血精研者",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "1982": {
+   "comps": [
+    "03",
+    "16",
+    "29"
+   ],
+   "id": "BG33_891",
+   "kind": "minion",
+   "mech": [
+    "酒馆法术"
+   ],
+   "name": "魔鳍真菌学家",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "econ"
+   ],
+   "tier": 6
+  },
+  "2036": {
+   "comps": [
+    "01",
+    "28"
+   ],
+   "id": "BG34_170",
+   "kind": "minion",
+   "mech": [
+    "战吼",
+    "磁力"
+   ],
+   "name": "自动加速机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "buy",
+    "econ"
+   ],
+   "tier": 3
+  },
+  "2039": {
+   "comps": [
+    "01",
+    "28"
+   ],
+   "id": "BG34_170t2",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "蓝色扩音机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "2041": {
+   "comps": [
+    "01",
+    "28"
+   ],
+   "id": "BG34_170t3",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "绿色扩音机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "2044": {
+   "comps": [
+    "28"
+   ],
+   "id": "BG34_171",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "磁力"
+   ],
+   "name": "转运构筑机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2085": {
+   "comps": [
+    "25"
+   ],
+   "id": "BG34_403",
+   "kind": "minion",
+   "mech": [],
+   "name": "永恒大亨",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2094": {
+   "comps": [
+    "23"
+   ],
+   "id": "BG34_500",
+   "kind": "minion",
+   "mech": [
+    "回合结束"
+   ],
+   "name": "魔焰执行者",
+   "races": [
+    "DEMON",
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2104": {
+   "comps": [
+    "19"
+   ],
+   "id": "BG34_604",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "英勇的逆袭者",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2114": {
+   "comps": [
+    "16",
+    "30"
+   ],
+   "id": "BG34_633",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "龙族看护员",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "2136": {
+   "comps": [
+    "02",
+    "22"
+   ],
+   "id": "BG34_682",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "剃刀沼泽舞扇者",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2140": {
+   "comps": [
+    "20",
+    "22"
+   ],
+   "id": "BG34_684",
+   "kind": "minion",
+   "mech": [
+    "回合结束"
+   ],
+   "name": "堑壕斗士",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "econ"
+   ],
+   "tier": 3
+  },
+  "2142": {
+   "comps": [
+    "22"
+   ],
+   "id": "BG34_689",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "鲜血宝石弹幕",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2147": {
+   "comps": [
+    "06"
+   ],
+   "id": "BG34_692",
+   "kind": "minion",
+   "mech": [
+    "酒馆法术"
+   ],
+   "name": "被遗忘者纺织工",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2167": {
+   "comps": [
+    "23"
+   ],
+   "id": "BG34_858",
+   "kind": "minion",
+   "mech": [],
+   "name": "空气亡魂",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2598": {
+   "comps": [
+    "10",
+    "13"
+   ],
+   "id": "BG35_155",
+   "kind": "minion",
+   "mech": [],
+   "name": "扭曲的愤怒卫士",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 6
+  },
+  "2620": {
+   "comps": [
+    "09"
+   ],
+   "id": "BG35_602",
+   "kind": "minion",
+   "mech": [],
+   "name": "深潜巨兽",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2622": {
+   "comps": [
+    "09",
+    "31"
+   ],
+   "id": "BG35_604",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "下水道老鼠头目",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "2634": {
+   "comps": [
+    "04"
+   ],
+   "id": "BG35_881",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "魔网浮灵",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2638": {
+   "comps": [
+    "02",
+    "03",
+    "04",
+    "05",
+    "10",
+    "13",
+    "15",
+    "17",
+    "29"
+   ],
+   "id": "BG35_883",
+   "kind": "minion",
+   "mech": [],
+   "name": "巴琳达·斯通赫尔斯",
+   "races": [],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2757": {
+   "comps": [
+    "14"
+   ],
+   "id": "BG36_101",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "酒馆法术"
+   ],
+   "name": "强制躺平怪",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "2761": {
+   "comps": [
+    "14",
+    "26"
+   ],
+   "id": "BG36_103",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "恩拉其工兵",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "2763": {
+   "comps": [
+    "03",
+    "26"
+   ],
+   "id": "BG36_104",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "酒馆法术"
+   ],
+   "name": "黑暗傀儡师",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2769": {
+   "comps": [
+    "11",
+    "14"
+   ],
+   "id": "BG36_109",
+   "kind": "minion",
+   "mech": [],
+   "name": "疑之影",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2781": {
+   "comps": [
+    "14",
+    "26"
+   ],
+   "id": "BG36_115",
+   "kind": "minion",
+   "mech": [
+    "回合结束"
+   ],
+   "name": "梦魇侵蚀怪",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2793": {
+   "comps": [
+    "09",
+    "14",
+    "18",
+    "31"
+   ],
+   "id": "BG36_201",
+   "kind": "minion",
+   "mech": [],
+   "name": "深潜狮子鱼",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "2795": {
+   "comps": [
+    "18"
+   ],
+   "id": "BG36_202",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "美味龙虾",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 3
+  },
+  "2797": {
+   "comps": [
+    "09",
+    "12",
+    "14",
+    "18",
+    "31"
+   ],
+   "id": "BG36_204",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "猎头狮鹫",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "280": {
+   "comps": [
+    "15",
+    "20"
+   ],
+   "id": "BG23_017",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "战吼"
+   ],
+   "name": "鲜血勇士",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2801": {
+   "comps": [
+    "09",
+    "12",
+    "14",
+    "18",
+    "31"
+   ],
+   "id": "BG36_206",
+   "kind": "minion",
+   "mech": [],
+   "name": "尖利的鲨鱼",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2805": {
+   "comps": [
+    "14",
+    "18",
+    "31"
+   ],
+   "id": "BG36_208",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "进击"
+   ],
+   "name": "逐亡陆行鸟",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2807": {
+   "comps": [
+    "12"
+   ],
+   "id": "BG36_209",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "暴虐巨蝎",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2809": {
+   "comps": [
+    "09"
+   ],
+   "id": "BG36_210",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "囤食土狼",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2813": {
+   "comps": [
+    "24",
+    "27"
+   ],
+   "id": "BG36_240",
+   "kind": "minion",
+   "mech": [],
+   "name": "受雇坐骑",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "2815": {
+   "comps": [
+    "24",
+    "27",
+    "30"
+   ],
+   "id": "BG36_241",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "赤红守备巨龙",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 6
+  },
+  "2817": {
+   "comps": [
+    "27"
+   ],
+   "id": "BG36_242",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "青铜时光行者",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2819": {
+   "comps": [
+    "19",
+    "20",
+    "27"
+   ],
+   "id": "BG36_243",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "天诞逃生飞龙",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2821": {
+   "comps": [
+    "27"
+   ],
+   "id": "BG36_245",
+   "kind": "minion",
+   "mech": [],
+   "name": "符文奥术师",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2823": {
+   "comps": [
+    "30"
+   ],
+   "id": "BG36_246",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "威猛龙息",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2824": {
+   "comps": [
+    "26"
+   ],
+   "id": "BG36_300",
+   "kind": "minion",
+   "mech": [
+    "酒馆法术"
+   ],
+   "name": "恩拉其唤冰者",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "2826": {
+   "comps": [
+    "26"
+   ],
+   "id": "BG36_301t",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "腐泥侵蚀",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2832": {
+   "comps": [
+    "26"
+   ],
+   "id": "BG36_312",
+   "kind": "minion",
+   "mech": [],
+   "name": "摧心招募者",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2834": {
+   "comps": [
+    "11",
+    "14"
+   ],
+   "id": "BG36_318",
+   "kind": "minion",
+   "mech": [
+    "亡语",
+    "酒馆法术"
+   ],
+   "name": "无面转化者",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2836": {
+   "comps": [
+    "26"
+   ],
+   "id": "BG36_320",
+   "kind": "minion",
+   "mech": [
+    "回合结束",
+    "酒馆法术"
+   ],
+   "name": "神秘的克熙尔",
+   "races": [
+    "ABERRATION"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "2844": {
+   "comps": [
+    "20"
+   ],
+   "id": "BG36_331",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "棘刺挖掘工",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2854": {
+   "comps": [
+    "02"
+   ],
+   "id": "BG36_341",
+   "kind": "minion",
+   "mech": [],
+   "name": "老牌恶匪",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 6
+  },
+  "2864": {
+   "comps": [
+    "21"
+   ],
+   "id": "BG36_344",
+   "kind": "minion",
+   "mech": [],
+   "name": "掠夺大师钩牙",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2872": {
+   "comps": [
+    "23"
+   ],
+   "id": "BG36_352",
+   "kind": "minion",
+   "mech": [],
+   "name": "无羁雷暴",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 6
+  },
+  "289": {
+   "comps": [
+    "19"
+   ],
+   "id": "BG23_318",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "莽神火车王",
+   "races": [],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "2890": {
+   "comps": [
+    "13"
+   ],
+   "id": "BG36_362",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "牺牲的愤怒卫士",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2892": {
+   "comps": [
+    "24"
+   ],
+   "id": "BG36_364",
+   "kind": "minion",
+   "mech": [],
+   "name": "希望信使",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "2894": {
+   "comps": [
+    "28"
+   ],
+   "id": "BG36_366",
+   "kind": "minion",
+   "mech": [
+    "回合结束",
+    "磁力"
+   ],
+   "name": "机智的机器人",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "2896": {
+   "comps": [
+    "01",
+    "28"
+   ],
+   "id": "BG36_367",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "自动起床号",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2898": {
+   "comps": [
+    "11",
+    "21"
+   ],
+   "id": "BG36_369",
+   "kind": "minion",
+   "mech": [],
+   "name": "贪婪的诈骗犯",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "2900": {
+   "comps": [
+    "02",
+    "03",
+    "15",
+    "17"
+   ],
+   "id": "BG36_370",
+   "kind": "minion",
+   "mech": [],
+   "name": "得胜的地卜术师",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "econ",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2905": {
+   "comps": [
+    "13"
+   ],
+   "id": "BG36_503",
+   "kind": "minion",
+   "mech": [],
+   "name": "缚魂狱卒",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2907": {
+   "comps": [
+    "01"
+   ],
+   "id": "BG36_506",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "复映无人机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2917": {
+   "comps": [
+    "08",
+    "25"
+   ],
+   "id": "BG36_511",
+   "kind": "minion",
+   "mech": [],
+   "name": "丧钟死灵",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2919": {
+   "comps": [
+    "08"
+   ],
+   "id": "BG36_514",
+   "kind": "minion",
+   "mech": [],
+   "name": "障蔽女妖",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2921": {
+   "comps": [
+    "06",
+    "08",
+    "25"
+   ],
+   "id": "BG36_515",
+   "kind": "minion",
+   "mech": [],
+   "name": "时尚魅影",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2928": {
+   "comps": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "06",
+    "11",
+    "21"
+   ],
+   "id": "BG36_523",
+   "kind": "minion",
+   "mech": [],
+   "name": "上进的逃兵",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "buy",
+    "econ"
+   ],
+   "tier": 5
+  },
+  "2939": {
+   "comps": [
+    "02",
+    "03"
+   ],
+   "id": "BG36_640",
+   "kind": "minion",
+   "mech": [],
+   "name": "守门融合怪",
+   "races": [
+    "ALL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 6
+  },
+  "2941": {
+   "comps": [
+    "07",
+    "19"
+   ],
+   "id": "BG36_700",
+   "kind": "minion",
+   "mech": [],
+   "name": "下水道逃生鱼人",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "2943": {
+   "comps": [
+    "04",
+    "07",
+    "23",
+    "30"
+   ],
+   "id": "BG36_701",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "海藻护卫",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "econ",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "2947": {
+   "comps": [
+    "29"
+   ],
+   "id": "BG36_704",
+   "kind": "minion",
+   "mech": [],
+   "name": "萨满招潮者",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2951": {
+   "comps": [
+    "10",
+    "13"
+   ],
+   "id": "BG36_731",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "鬼影幻术师",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 4
+  },
+  "2953": {
+   "comps": [
+    "05"
+   ],
+   "id": "BG36_733",
+   "kind": "minion",
+   "mech": [],
+   "name": "艾瑞达逃脱大师",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 6
+  },
+  "2957": {
+   "comps": [
+    "02",
+    "05",
+    "10"
+   ],
+   "id": "BG36_762",
+   "kind": "minion",
+   "mech": [],
+   "name": "恶魔干扰者",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2965": {
+   "comps": [
+    "24",
+    "27",
+    "30"
+   ],
+   "id": "BG36_849",
+   "kind": "minion",
+   "mech": [
+    "进击"
+   ],
+   "name": "英勇的巢母",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "2967": {
+   "comps": [
+    "01",
+    "28"
+   ],
+   "id": "BG36_851",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "火花破坏机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "2969": {
+   "comps": [
+    "17"
+   ],
+   "id": "BG36_853",
+   "kind": "minion",
+   "mech": [
+    "磁力"
+   ],
+   "name": "炫彩机器人",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "2971": {
+   "comps": [
+    "17"
+   ],
+   "id": "BG36_854",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "救援机器人",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "2973": {
+   "comps": [
+    "10",
+    "13"
+   ],
+   "id": "BG36_880",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "理性癫狂",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "3262": {
+   "comps": [
+    "05"
+   ],
+   "id": "BGS_004",
+   "kind": "minion",
+   "mech": [],
+   "name": "愤怒编织者",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 1
+  },
+  "3270": {
+   "comps": [
+    "31"
+   ],
+   "id": "BGS_018",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "巨狼戈德林",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "3271": {
+   "comps": [
+    "07",
+    "29"
+   ],
+   "id": "BGS_020",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "蛮鱼斥候",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "3279": {
+   "comps": [
+    "24"
+   ],
+   "id": "BGS_034",
+   "kind": "minion",
+   "mech": [],
+   "name": "青铜守卫",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "3283": {
+   "comps": [
+    "24",
+    "30"
+   ],
+   "id": "BGS_040",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "红衣纳迪娜",
+   "races": [],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "3284": {
+   "comps": [
+    "30"
+   ],
+   "id": "BGS_041",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "奥术守护者卡雷苟斯",
+   "races": [
+    "DRAGON"
+   ],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "3307": {
+   "comps": [
+    "01",
+    "04",
+    "23"
+   ],
+   "id": "BGS_115",
+   "kind": "minion",
+   "mech": [],
+   "name": "商贩元素",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "3310": {
+   "comps": [
+    "06",
+    "23",
+    "30"
+   ],
+   "id": "BGS_116",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "刷新畸体",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "3314": {
+   "comps": [
+    "04",
+    "23",
+    "30"
+   ],
+   "id": "BGS_123",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "酒馆旋风",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "buy",
+    "econ"
+   ],
+   "tier": 4
+  },
+  "3316": {
+   "comps": [
+    "04"
+   ],
+   "id": "BGS_126",
+   "kind": "minion",
+   "mech": [],
+   "name": "野火元素",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 3
+  },
+  "3318": {
+   "comps": [
+    "19"
+   ],
+   "id": "BGS_131",
+   "kind": "minion",
+   "mech": [],
+   "name": "致命的孢子",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "3427": {
+   "comps": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "10",
+    "11",
+    "16",
+    "21",
+    "22",
+    "23",
+    "27",
+    "28",
+    "29",
+    "30"
+   ],
+   "id": "BG_LOE_077",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "布莱恩·铜须",
+   "races": [],
+   "roles": [
+    "keep",
+    "econ",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "3476": {
+   "id": "EBG_Spell_017",
+   "kind": "minion",
+   "mech": [],
+   "name": "大地母亲之眼",
+   "races": [],
+   "roles": [],
+   "tier": 6
+  },
+  "454": {
+   "comps": [
+    "25"
+   ],
+   "id": "BG25_008",
+   "kind": "minion",
+   "mech": [],
+   "name": "永恒骑士",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 2
+  },
+  "456": {
+   "comps": [
+    "08",
+    "25"
+   ],
+   "id": "BG25_009",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "永恒召唤者",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 5
+  },
+  "458": {
+   "comps": [
+    "06",
+    "08"
+   ],
+   "id": "BG25_010",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "断手被遗忘者",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 3
+  },
+  "513": {
+   "comps": [
+    "08",
+    "13",
+    "14",
+    "18",
+    "22",
+    "31"
+   ],
+   "id": "BG25_354",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "提图斯·瑞文戴尔",
+   "races": [],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "562": {
+   "comps": [
+    "17",
+    "28"
+   ],
+   "id": "BG26_152",
+   "kind": "minion",
+   "mech": [
+    "回合结束",
+    "磁力"
+   ],
+   "name": "多面辅助无人机",
+   "races": [
+    "MECHANICAL"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 6
+  },
+  "589": {
+   "comps": [
+    "29"
+   ],
+   "id": "BG26_354",
+   "kind": "minion",
+   "mech": [],
+   "name": "合唱鱼人",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 6
+  },
+  "615": {
+   "comps": [
+    "05"
+   ],
+   "id": "BG26_523",
+   "kind": "minion",
+   "mech": [],
+   "name": "提克迪奥斯",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "617": {
+   "comps": [
+    "05"
+   ],
+   "id": "BG26_524",
+   "kind": "minion",
+   "mech": [],
+   "name": "舞蹈王子玛克扎尔",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 3
+  },
+  "619": {
+   "comps": [
+    "05"
+   ],
+   "id": "BG26_525",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "奇瑰打击乐手",
+   "races": [
+    "DEMON"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "639": {
+   "comps": [
+    "09",
+    "12",
+    "31"
+   ],
+   "id": "BG26_802",
+   "kind": "minion",
+   "mech": [],
+   "name": "香蕉猛猿",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 4
+  },
+  "656": {
+   "comps": [
+    "15",
+    "21",
+    "22"
+   ],
+   "id": "BG26_817",
+   "kind": "minion",
+   "mech": [],
+   "name": "刀剑收藏家",
+   "races": [
+    "PIRATE"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 4
+  },
+  "693": {
+   "comps": [
+    "16",
+    "17",
+    "22",
+    "26",
+    "28"
+   ],
+   "id": "BG26_ICC_901",
+   "kind": "minion",
+   "mech": [
+    "回合结束"
+   ],
+   "name": "达卡莱附魔师",
+   "races": [],
+   "roles": [
+    "keep",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "770": {
+   "comps": [
+    "18"
+   ],
+   "id": "BG27_084",
+   "kind": "minion",
+   "mech": [],
+   "name": "机变甲虫",
+   "races": [
+    "BEAST"
+   ],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "792": {
+   "comps": [
+    "19",
+    "29"
+   ],
+   "id": "BG27_556",
+   "kind": "minion",
+   "mech": [],
+   "name": "凶饿的觅食者",
+   "races": [
+    "MURLOC"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 3
+  },
+  "823": {
+   "comps": [
+    "16",
+    "30"
+   ],
+   "id": "BG28_168",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "闪亮的戒指",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "827": {
+   "comps": [
+    "06"
+   ],
+   "id": "BG28_303",
+   "kind": "minion",
+   "mech": [
+    "战吼"
+   ],
+   "name": "变装盗墓贼",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 3
+  },
+  "835": {
+   "comps": [
+    "08",
+    "25"
+   ],
+   "id": "BG28_309",
+   "kind": "minion",
+   "mech": [
+    "亡语"
+   ],
+   "name": "木乃伊工匠",
+   "races": [
+    "UNDEAD"
+   ],
+   "roles": [
+    "keep",
+    "buy"
+   ],
+   "tier": 3
+  },
+  "869": {
+   "comps": [
+    "15"
+   ],
+   "id": "BG28_582",
+   "kind": "minion",
+   "mech": [],
+   "name": "重伤的强盗",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "buy",
+    "econ"
+   ],
+   "tier": 3
+  },
+  "871": {
+   "comps": [
+    "15"
+   ],
+   "id": "BG28_583",
+   "kind": "minion",
+   "mech": [],
+   "name": "地卜大师鲁古格",
+   "races": [
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 4
+  },
+  "884": {
+   "comps": [
+    "16",
+    "29"
+   ],
+   "id": "BG28_601",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "克隆螺号",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "889": {
+   "comps": [
+    "08"
+   ],
+   "id": "BG28_604",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "宰割",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "891": {
+   "comps": [
+    "05"
+   ],
+   "id": "BG28_607",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "腐化糕点",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 5
+  },
+  "896": {
+   "comps": [
+    "02",
+    "10",
+    "22"
+   ],
+   "id": "BG28_633",
+   "kind": "minion",
+   "mech": [],
+   "name": "邪能野猪人",
+   "races": [
+    "DEMON",
+    "QUILBOAR"
+   ],
+   "roles": [
+    "keep"
+   ],
+   "tier": 5
+  },
+  "907": {
+   "comps": [
+    "22"
+   ],
+   "id": "BG28_698",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "查抄宝石",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  },
+  "908": {
+   "comps": [
+    "04",
+    "23"
+   ],
+   "id": "BG28_707",
+   "kind": "minion",
+   "mech": [
+    "酒馆法术"
+   ],
+   "name": "活化艾泽里特",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "roles": [
+    "keep",
+    "buy",
+    "amp"
+   ],
+   "tier": 5
+  },
+  "915": {
+   "comps": [
+    "16"
+   ],
+   "id": "BG28_805",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "钻探原油",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 2
+  },
+  "934": {
+   "comps": [
+    "03"
+   ],
+   "id": "BG28_888",
+   "kind": "tavern_spell",
+   "mech": [],
+   "name": "乱放的茶具",
+   "races": [],
+   "roles": [
+    "buy"
+   ],
+   "tier": 4
+  }
+ },
+ "comps": {
+  "01": {
+   "amplifiers": [
+    2896,
+    2907,
+    2967,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "MECHANICAL"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "S",
+   "keep": [
+    2928,
+    2896,
+    2967,
+    2907,
+    3427
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2967,
+      2896,
+      2928,
+      2907,
+      3427,
+      3476
+     ],
+     "keep": [
+      2928,
+      2896,
+      2967,
+      2907,
+      3427
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "机械-手速磁力",
+   "start_window": null
+  },
+  "02": {
+   "amplifiers": [
+    1117,
+    2638,
+    2900,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "QUILBOAR"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "S",
+   "keep": [
+    896,
+    2598,
+    3427,
+    1117,
+    2900,
+    2939,
+    2957
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      896,
+      2598,
+      3427,
+      1117,
+      2900,
+      2939,
+      2957
+     ],
+     "keep": [
+      896,
+      2598,
+      3427,
+      1117,
+      2900,
+      2939,
+      2957
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野猪人-手速酒馆强化",
+   "start_window": null
+  },
+  "03": {
+   "amplifiers": [
+    1117,
+    2638,
+    2763,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "card",
+    "min_count": 1,
+    "value": "守门融合怪"
+   },
+   "econ": [
+    3427
+   ],
+   "grade": "S",
+   "keep": [
+    2939,
+    1117,
+    2900,
+    2638,
+    2763,
+    2928,
+    1982
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      1117,
+      2900,
+      2939,
+      2638,
+      2763,
+      2928,
+      1982
+     ],
+     "keep": [
+      2939,
+      1117,
+      2900,
+      2638,
+      2763,
+      2928,
+      1982
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "喝茶流",
+   "start_window": null
+  },
+  "04": {
+   "amplifiers": [
+    908,
+    2638,
+    2943,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "ELEMENTAL"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "S",
+   "keep": [
+    908,
+    3316,
+    3427,
+    2943,
+    2634,
+    2638
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      3316,
+      908,
+      3427,
+      2943,
+      2634,
+      2638
+     ],
+     "keep": [
+      908,
+      3316,
+      3427,
+      2943,
+      2634,
+      2638
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "元素-活化艾泽里特",
+   "start_window": null
+  },
+  "05": {
+   "amplifiers": [
+    2638,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "DEMON"
+   },
+   "econ": [
+    2953
+   ],
+   "grade": "S",
+   "keep": [
+    1720,
+    3262,
+    615,
+    2638,
+    2957,
+    3427,
+    617
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      1720,
+      615,
+      3262,
+      2638,
+      2957,
+      3427,
+      617
+     ],
+     "keep": [
+      1720,
+      3262,
+      615,
+      2638,
+      2957,
+      3427,
+      617
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "恶魔-自伤",
+   "start_window": null
+  },
+  "06": {
+   "amplifiers": [
+    1949,
+    2147,
+    2921
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "UNDEAD"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "S",
+   "keep": [
+    2147,
+    2921,
+    458,
+    2928,
+    3427,
+    1664,
+    827
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2921,
+      458,
+      2147,
+      2928,
+      3427,
+      1664,
+      827
+     ],
+     "keep": [
+      2147,
+      2921,
+      458,
+      2928,
+      3427,
+      1664,
+      827
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "亡灵-手速亡灵",
+   "start_window": null
+  },
+  "07": {
+   "amplifiers": [
+    183,
+    2943,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "MURLOC"
+   },
+   "econ": [
+    3427
+   ],
+   "grade": "S",
+   "keep": [
+    2941,
+    1894,
+    2943,
+    3271,
+    1325,
+    183,
+    1327
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      1894,
+      2943,
+      2941,
+      3271,
+      1325,
+      183,
+      1327
+     ],
+     "keep": [
+      2941,
+      1894,
+      2943,
+      3271,
+      1325,
+      183,
+      1327
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "鱼人-关键词",
+   "start_window": null
+  },
+  "08": {
+   "amplifiers": [
+    513
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "UNDEAD"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    1649,
+    458,
+    835,
+    2917,
+    513,
+    456,
+    2921,
+    1722,
+    2919
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      458,
+      835,
+      2917,
+      1649,
+      513,
+      456,
+      2921,
+      1722,
+      2919
+     ],
+     "keep": [
+      1649,
+      458,
+      835,
+      2917,
+      513,
+      456,
+      2921,
+      1722,
+      2919
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "亡灵-攻击力成长",
+   "start_window": null
+  },
+  "09": {
+   "amplifiers": [
+    639,
+    2620,
+    2797
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "BEAST"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2620,
+    2622,
+    2797,
+    639,
+    2809
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2622,
+      2797,
+      2620,
+      639,
+      2809
+     ],
+     "keep": [
+      2620,
+      2622,
+      2797,
+      639,
+      2809
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野兽-深潜巨兽",
+   "start_window": null
+  },
+  "10": {
+   "amplifiers": [
+    2638,
+    2957,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "DEMON"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2957,
+    896,
+    2598,
+    2638,
+    2951,
+    1117,
+    3427
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      896,
+      2598,
+      2957,
+      2638,
+      2951,
+      1117,
+      3427
+     ],
+     "keep": [
+      2957,
+      896,
+      2598,
+      2638,
+      2951,
+      1117,
+      3427
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "恶魔-酒馆强化",
+   "start_window": null
+  },
+  "11": {
+   "amplifiers": [
+    2769,
+    2834,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "ABERRATION"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "A",
+   "keep": [
+    2769,
+    2834,
+    2928,
+    3427
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2769,
+      2834,
+      2928,
+      3427
+     ],
+     "keep": [
+      2769,
+      2834,
+      2928,
+      3427
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "畸变怪-手速神明",
+   "start_window": null
+  },
+  "12": {
+   "amplifiers": [
+    639,
+    1396,
+    2807
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "BEAST"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2807,
+    1396,
+    2797,
+    639,
+    1386,
+    1390,
+    2620,
+    2622
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2797,
+      639,
+      2807,
+      1396,
+      1386,
+      1390,
+      2620,
+      2622
+     ],
+     "keep": [
+      2807,
+      1396,
+      2797,
+      639,
+      1386,
+      1390,
+      2620,
+      2622
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野兽-甲虫",
+   "start_window": null
+  },
+  "13": {
+   "amplifiers": [
+    513
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "DEMON"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2890,
+    2951,
+    513,
+    2638,
+    2905
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2951,
+      2890,
+      513,
+      2638,
+      2905
+     ],
+     "keep": [
+      2890,
+      2951,
+      513,
+      2638,
+      2905
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "恶魔-亡语/酒馆强化",
+   "start_window": 6
+  },
+  "14": {
+   "amplifiers": [
+    513
+   ],
+   "beneficiary": {
+    "kind": "mechanic",
+    "min_count": 3,
+    "value": "亡语"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "A",
+   "keep": [
+    2834,
+    2805,
+    513,
+    2797,
+    2757,
+    2761,
+    2781
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2805,
+      2834,
+      513,
+      2797,
+      2757,
+      2761,
+      2781
+     ],
+     "keep": [
+      2834,
+      2805,
+      513,
+      2797,
+      2757,
+      2761,
+      2781
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "畸变怪-亡语/法术",
+   "start_window": null
+  },
+  "15": {
+   "amplifiers": [
+    280,
+    1117,
+    1975,
+    2638
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "QUILBOAR"
+   },
+   "econ": [
+    1117
+   ],
+   "grade": "A",
+   "keep": [
+    1975,
+    656,
+    2900,
+    280,
+    2638
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      656,
+      2900,
+      1975,
+      280,
+      2638
+     ],
+     "keep": [
+      1975,
+      656,
+      2900,
+      280,
+      2638
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野猪人-手牌宝石",
+   "start_window": null
+  },
+  "16": {
+   "amplifiers": [
+    693,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "MURLOC"
+   },
+   "econ": [
+    3427
+   ],
+   "grade": "A",
+   "keep": [
+    183,
+    1982,
+    693,
+    3427,
+    1684,
+    1957,
+    2114
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      183,
+      1982,
+      693,
+      1684,
+      1957,
+      2114
+     ],
+     "keep": [
+      183,
+      1982,
+      693,
+      3427,
+      1684,
+      1957,
+      2114
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "鱼人-魔鳍",
+   "start_window": null
+  },
+  "17": {
+   "amplifiers": [
+    693
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "MECHANICAL"
+   },
+   "econ": [
+    1117
+   ],
+   "grade": "A",
+   "keep": [
+    2969,
+    562,
+    693,
+    2638,
+    2900,
+    2971
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      562,
+      2969,
+      693,
+      2638,
+      2900,
+      2971
+     ],
+     "keep": [
+      2969,
+      562,
+      693,
+      2638,
+      2900,
+      2971
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "机械-磁力/法术",
+   "start_window": null
+  },
+  "18": {
+   "amplifiers": [
+    513
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "BEAST"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2797,
+    2805,
+    2795,
+    513,
+    770
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2795,
+      2797,
+      2805,
+      513,
+      770
+     ],
+     "keep": [
+      2797,
+      2805,
+      2795,
+      513,
+      770
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野兽-美味龙虾",
+   "start_window": null
+  },
+  "19": {
+   "amplifiers": [
+    2819
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "MURLOC"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    1894,
+    2941,
+    2819,
+    792
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      1894,
+      2941,
+      2819,
+      792
+     ],
+     "keep": [
+      1894,
+      2941,
+      2819,
+      792
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "鱼人-烈毒搅局",
+   "start_window": null
+  },
+  "20": {
+   "amplifiers": [
+    280,
+    1370,
+    1975
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "QUILBOAR"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    1366,
+    2844,
+    1358,
+    1975,
+    2140,
+    280,
+    1370,
+    2819
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      1358,
+      1975,
+      1366,
+      2844,
+      2140,
+      280,
+      1370,
+      2819
+     ],
+     "keep": [
+      1366,
+      2844,
+      1358,
+      1975,
+      2140,
+      280,
+      1370,
+      2819
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野猪人-抉择",
+   "start_window": null
+  },
+  "21": {
+   "amplifiers": [
+    2864,
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "PIRATE"
+   },
+   "econ": [
+    1947,
+    1949
+   ],
+   "grade": "A",
+   "keep": [
+    2928,
+    2864,
+    3427,
+    656
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2864,
+      2928,
+      3427,
+      656
+     ],
+     "keep": [
+      2928,
+      2864,
+      3427,
+      656
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "海盗-手速金色",
+   "start_window": null
+  },
+  "22": {
+   "amplifiers": [
+    513,
+    693
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 3,
+    "value": "QUILBOAR"
+   },
+   "econ": [],
+   "grade": "A",
+   "keep": [
+    2136,
+    2140,
+    896,
+    513,
+    693,
+    656
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2140,
+      896,
+      2136,
+      513,
+      693,
+      656,
+      907
+     ],
+     "keep": [
+      2136,
+      2140,
+      896,
+      513,
+      693,
+      656
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野猪人-宝石弹幕",
+   "start_window": null
+  },
+  "23": {
+   "amplifiers": [
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "ELEMENTAL"
+   },
+   "econ": [
+    3427
+   ],
+   "grade": "B",
+   "keep": [
+    2872,
+    3427,
+    2943,
+    3314,
+    2094,
+    2167
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2872,
+      2943,
+      3314,
+      2094,
+      2167
+     ],
+     "keep": [
+      2872,
+      3427,
+      2943,
+      3314,
+      2094,
+      2167
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "元素-无羁雷暴",
+   "start_window": null
+  },
+  "24": {
+   "amplifiers": [
+    1015,
+    2965,
+    3283
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "DRAGON"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    2892,
+    2965,
+    3283,
+    1015,
+    2815,
+    3279
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2965,
+      3283,
+      2892,
+      1015,
+      2815,
+      3279
+     ],
+     "keep": [
+      2892,
+      2965,
+      3283,
+      1015,
+      2815,
+      3279
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "龙-希望信使",
+   "start_window": 8
+  },
+  "25": {
+   "amplifiers": [
+    2085,
+    2917,
+    2921
+   ],
+   "beneficiary": {
+    "kind": "card",
+    "min_count": 1,
+    "value": "永恒骑士"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    454,
+    456,
+    2085,
+    835,
+    2917,
+    2921
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      456,
+      2085,
+      454,
+      835,
+      2917,
+      2921
+     ],
+     "keep": [
+      454,
+      456,
+      2085,
+      835,
+      2917,
+      2921
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "亡灵-永恒骑士",
+   "start_window": 4
+  },
+  "26": {
+   "amplifiers": [
+    693
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "ABERRATION"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    2781,
+    2836,
+    693,
+    1684,
+    2763,
+    2824
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2836,
+      2781,
+      693,
+      1684,
+      2763,
+      2824
+     ],
+     "keep": [
+      2781,
+      2836,
+      693,
+      1684,
+      2763,
+      2824
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "畸变怪-腐泥",
+   "start_window": null
+  },
+  "27": {
+   "amplifiers": [
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "DRAGON"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    2817,
+    2815,
+    2821,
+    3427,
+    2819,
+    1015,
+    2965
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2815,
+      2821,
+      2817,
+      3427,
+      2819,
+      1015,
+      2965
+     ],
+     "keep": [
+      2817,
+      2815,
+      2821,
+      3427,
+      2819,
+      1015,
+      2965
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "龙-法术强度",
+   "start_window": null
+  },
+  "28": {
+   "amplifiers": [
+    693
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "MECHANICAL"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    2044,
+    562,
+    693,
+    2894,
+    2036,
+    2943,
+    3427
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      562,
+      2044,
+      693,
+      2894,
+      2036,
+      2943,
+      3427
+     ],
+     "keep": [
+      2044,
+      562,
+      693,
+      2894,
+      2036,
+      2943,
+      3427
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "机械-扩音机",
+   "start_window": null
+  },
+  "29": {
+   "amplifiers": [
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "MURLOC"
+   },
+   "econ": [
+    3427,
+    1982
+   ],
+   "grade": "B",
+   "keep": [
+    2947,
+    589,
+    3427,
+    2638,
+    1894
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2947,
+      589,
+      3427,
+      2638,
+      1894
+     ],
+     "keep": [
+      2947,
+      589,
+      3427,
+      2638,
+      1894
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "鱼人-招潮者",
+   "start_window": null
+  },
+  "30": {
+   "amplifiers": [
+    3427
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 4,
+    "value": "DRAGON"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    3284,
+    2965,
+    2114,
+    3427,
+    2943,
+    3314,
+    3310,
+    1015,
+    3283
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      2965,
+      2114,
+      3284,
+      3427,
+      2943,
+      3314,
+      3310,
+      1015,
+      3283
+     ],
+     "keep": [
+      3284,
+      2965,
+      2114,
+      3427,
+      2943,
+      3314,
+      3310,
+      1015,
+      3283
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "龙-战吼",
+   "start_window": null
+  },
+  "31": {
+   "amplifiers": [
+    513
+   ],
+   "beneficiary": {
+    "kind": "race",
+    "min_count": 5,
+    "value": "BEAST"
+   },
+   "econ": [],
+   "grade": "B",
+   "keep": [
+    2797,
+    3270,
+    2622,
+    639,
+    513,
+    2805,
+    2793,
+    2801
+   ],
+   "keep_max_slots": 7,
+   "loops": [
+    {
+     "buy": [
+      3270,
+      2622,
+      639,
+      2797,
+      513,
+      2805,
+      2793,
+      2801
+     ],
+     "keep": [
+      2797,
+      3270,
+      2622,
+      639,
+      513,
+      2805,
+      2793,
+      2801
+     ],
+     "name": "current_plan",
+     "phase": [
+      1,
+      99
+     ],
+     "play_then_sell": false
+    }
+   ],
+   "name": "野兽-召唤",
+   "start_window": null
+  }
+ },
+ "source": "data/comp_plans.json + engine pool",
+ "unresolved": [],
+ "version": "b15-current"
+}
