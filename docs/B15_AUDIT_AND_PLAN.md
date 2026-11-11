@@ -272,3 +272,9 @@ python scripts/point_report.py --help
   训练中不会原地更新；此前对 0.31M/1.46M “survival 早期 rank3.31/tier3” 的评估实际上
   评估的是 **step_000001**，不是当前权重，不能作为 5M 结论。训练中的最新权重在
   `latest.json -> snapshots/step_*`；最终只以训练结束后的 `model.pt`/final eval 为准。
+- **survival 5M 最终结果**：`runs/b15_survival_5m` 5M；canonical human 96（5 human p75）
+  rank **5.875** / top4 13.5% / strength 484 / t5@t15 61.2% / survive12 26.0%。
+  同课程（3 human/p0.5/p50）96 局：rank **3.510** / top4 **77.1%** / death turn13 /
+  strength707；但 tier_p50_t12=2、t5@t15=0、W-off 31 套合格仍 0。
+  说明降压力能存活，但不能自动升本；已从该 checkpoint 续训 **tier 3M**
+  （`runs/b15_tier_3m`，TIER_COEF=0.8，3 human/p0.5/p50，current spec）。
