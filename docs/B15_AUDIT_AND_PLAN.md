@@ -182,3 +182,8 @@ python scripts/point_report.py --help
   与 B14 ceiling head 解耦；`--comp-aux-coef` 在 lockstep/并行采集回填终局目标，BCE/BCE/BCE/smoothL1
   加入 PPO total；checkpoint 缺少 comp_head 时 attach 零初始化头。commit `4e1d5d4`。
   当前 `runs/b15_stage2_final_10m` 仍是 **delayed-only** 臂；aux 臂待其结束后从该 checkpoint 续训。
+- **B15 aux 链路修复**：`process_pool._batch_arrays`/父进程合并、`pack_records_arrays`/`build_batch_from_arrays`
+  已补齐 `final_keep3/final_benefit_ok`；aux target 现在穿过 shm/worker 合并。smoke 中 comp_head 权重非零，
+  证明 aux loss 真训练；`comp_aux_loss/coef/rows` 已提升到 history（commit `f7ca15e`）。
+  当前 `runs/b15_stage2_aux_10m` 运行中（从 delayed-only 1.45M 续训 8.5M，aux=0.05、final=0.3、keep=0.8），
+  已完成 ≥0.29M，illegal=0；10M gate 后再做 31 套 W-off 验收。
