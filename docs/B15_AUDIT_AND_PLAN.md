@@ -242,3 +242,8 @@ python scripts/point_report.py --help
   strength 413.0 / tier5 59.2% / survive12 29.2%。W-off 96 局 31 套合格数仍 **0**，
   但教师用同一 current spec 已出现 keep3+benefit+payoff；说明 5M learner 仍不足。
   已从该 checkpoint+trainer 续训到累计 10M：`runs/b15_current_spec_10m`。
+- **current spec 教师数据集（初版）**：`gen_comp_bias_bc.py` 31 套 ×2 seeds ×15 turns，
+  808 条决策 / 62 局，其中 **9 局 qualified（keep3+benefit）且 payoff=9**；
+  但多数套仍 keep=0/1（comp_plans 教师构造不完整），不能直接作为 31 套全量 BC。
+  需要先修 plan 构造/补种子，再生成每套足够的教师局；当前仅作为“正样本存在”的证据。
+- **current spec 10M 续训**：`runs/b15_current_spec_10m` 进行中（累计约 0.48M 时 aux≈0.67）。
