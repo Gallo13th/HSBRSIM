@@ -404,3 +404,8 @@ python scripts/point_report.py --help
   在 `runs/b15_human_eval/override160.json` 96 局上跑通：无 true；初步 target=20（但 n=1，Phase A
   小样本 selector 仅供参考）；输出 `artifacts/b15_curriculum/phase_a_override160.{json,md}`。
   下一步 Phase B：采集 t5/8/12/15 快照与 action ledger，并给 selector 加小样本收缩。
+- **B15 300M override 完成**：`runs/b15_300m_override` 于 2026-11-12 21:17:58 到
+  **300,004,194 decisions**，illegal=0；final eval panel human 96：rank **6.073**、top4
+  **19.79%**、strength398.5、t5@t15 62.3%、survive12 22.9%；最后一个 10M eval 5.875/14.58%。
+  300M 是按用户明确授权覆盖 gate 启动；正式 W-off 31 套 N=20 正在跑（1200 局）。
+  最终文档在 W-off 完成后补全。
