@@ -390,3 +390,5 @@ python scripts/point_report.py --help
 - **300M override 首个 10M eval**：`ckpt_010007469` human panel 96 局（degraded human boards）：
   model_mean_rank **5.635**、top4 **25.0%**、illegal=0；与 B14 best（5.594/25.0%）接近。
   训练继续；首个 10M 未出现大幅退化。完整 JSON 在 `runs/b15_300m_override/eval/human_010007469.json`。
+- **300M override 100M eval**：`ckpt_100042800` human panel 96 局：rank **5.833**、top4 **16.7%**、
+  illegal=0；较 90M（5.969/12.5%）回升，但仍低于 10M（5.635/25%）。训练继续。
