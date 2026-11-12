@@ -398,3 +398,9 @@ python scripts/point_report.py --help
   龙-希望信使 17 局 mean1265（max6621）、机械-磁力/法术 15 局 mean1356（max7816）、
   亡灵-永恒骑士 6 局 mean1729，但这些局的 keep/benefit 不合格，只是“牌面接近”。
   结论：**没有经过 keep/benefit 验证的“套路阵容”**；高强局是通用高强/近似标签，不是完整体系。
+- **Phase A 已实现**：`scripts/b15_comp_review.py`（只读）把 quality/lineups 盘面按 current spec
+  评成 true/near/generic，计算 K/B/A/L/P/S/V/T、逐局 score、per-comp aggregate，并按
+  `0.55 near + 0.25 mean_score + 0.20 coverage_gap` 选下一 target。`tests/test_b15_comp_review.py` 4 项全绿。
+  在 `runs/b15_human_eval/override160.json` 96 局上跑通：无 true；初步 target=20（但 n=1，Phase A
+  小样本 selector 仅供参考）；输出 `artifacts/b15_curriculum/phase_a_override160.{json,md}`。
+  下一步 Phase B：采集 t5/8/12/15 快照与 action ledger，并给 selector 加小样本收缩。
