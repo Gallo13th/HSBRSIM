@@ -414,3 +414,12 @@ python scripts/point_report.py --help
   **keep≥3+benefit 合格 = 0**；31 套中 15 套对局数 <20（N=20 未满足），30 套有样本。
   高强局仍多（303/1200 强度≥1000），但没有验证通过的完整阵容。
   产品/训练结论：300M 训练完成，**31 套 N=20 验收未通过**；下一步按单套课程 Phase B-D 修正。
+- **Phase B 进行中**：
+  - `parallel_collect` 新增 `HSBRSIM_COMP_REVIEW=1` 采集：t5/8/12/15 player_json 快照
+    （board/hand/shop/tier/health/gold/strength）+ 每步 action ledger + 终局快照；默认关闭，
+    不改变旧训练路径。
+  - `b15_comp_review` 支持 comp_review：真成型要求 t8/t12 或 t12/t15 至少两个相邻快照
+    keep>=2；否则 true 降 near；记录 snapshot_keep/shop_seen；selector 加 n/(n+20) 小样本收缩。
+  - 新增 `--replay-out` 按 comp 写 replay 索引（kind/score/keep/strength/sustained）。
+  - 7 项 review 测试 + `test_az_train.py` 全绿；1 局真实采集验证 t5/8/12 快照与 action ledger。
+  - 160M 收缩后 target=26（n=1、near0，coverage gap 探索），不再选 n=1 的假 near。

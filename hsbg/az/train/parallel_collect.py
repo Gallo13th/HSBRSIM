@@ -22,6 +22,7 @@ from __future__ import annotations
 from hsbg.az.train.game_rules import game_config_json as _game_cfg
 
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -90,6 +91,44 @@ from .process_value import consume_count, process_target
 from hsbg.env import obs_std as _OBS
 
 
+_COMP_REVIEW_TURNS = (5, 8, 12, 15)
+
+
+def _comp_review_enabled() -> bool:
+    """Phase B：默认关闭；仅 HSBRSIM_COMP_REVIEW=1 时采集复盘数据。"""
+    return str(os.environ.get("HSBRSIM_COMP_REVIEW", "0")).strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None) -> Dict[str, Any]:
+    """把 player_json 压缩成复盘快照（不含对手信息）。"""
+    def _cards(xs: Any) -> List[int]:
+        out: List[int] = []
+        for x in xs or []:
+            if isinstance(x, dict):
+                c = int(x.get("card") or 0)
+            else:
+                try:
+                    c = int(x)
+                except (TypeError, ValueError):
+                    c = 0
+            if c > 0:
+                out.append(c)
+        return out
+    return {
+        "turn": int(turn if turn is not None else (pj.get("turn") or 0)),
+        "tier": int(pj.get("tier") or 0),
+        "health": int(pj.get("health") or 0),
+        "gold": int(pj.get("gold") or 0),
+        "board": _cards(pj.get("board")),
+        "hand": _cards(pj.get("hand")),
+        "shop": _cards(pj.get("shop")),
+        "strength": float(__import__("math").log1p(sum(
+            int(m.get("atk") or 0) + int(m.get("hp") or 0)
+            for m in (pj.get("board") or []) if isinstance(m, dict)))),
+    }
+
+
 def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
               search_config: Any, eval_fn: Any, engine_backend: str, device: str,
               seed: int, gamemode: str, gamma: float = 1.0,
@@ -107,6 +146,8 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     illegal = 0
     truncated = 0
     decisions = 0
+    review: Optional[Dict[str, Any]] = (
+        {"snapshots": {}, "actions": []} if _comp_review_enabled() else None)
     if gamemode == "self":
         if shaper.enabled:
             raise ValueError(
@@ -164,6 +205,23 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                         illegal += 1
                         action = int(np.flatnonzero(mask)[0]) if mask.any() else 0
                     game.step(int(p), action)
+                    if review is not None:
+                        try:
+                            _pj_r = json.loads(game.player_json(int(p)))
+                            _snap = _comp_review_snapshot(_pj_r, turn=int(game.turn))
+                            _t = int(_snap["turn"])
+                            if _t in _COMP_REVIEW_TURNS and str(_t) not in review["snapshots"]:
+                                review["snapshots"][str(_t)] = _snap
+                            if len(review["actions"]) < 4000:
+                                review["actions"].append({
+                                    "turn": _t, "a": int(action),
+                                    "tier": int(_snap["tier"]),
+                                    "health": int(_snap["health"]),
+                                    "gold": int(_snap["gold"]),
+                                    "board": list(_snap["board"]),
+                                })
+                        except BaseException:  # noqa: BLE001
+                            pass
                     if shaper.enabled:
                         rec_prev = len(policy.records) - 1
                         phi_prev = phi_now
@@ -283,6 +341,13 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
+    if review is not None and not truncated:
+        try:
+            review["final"] = _comp_review_snapshot(
+                json.loads(game.player_json(int(cfg.learner_seat))), turn=int(game.turn))
+            meta["comp_review"] = to_jsonable(review)
+        except BaseException:  # noqa: BLE001
+            pass
     return records, meta
 
 

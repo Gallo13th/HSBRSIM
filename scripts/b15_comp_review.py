@@ -139,16 +139,74 @@ def score_board(spec: CompPlanSpec, board: Sequence[Any], *,
 
 
 def _extract_games(obj: Any) -> List[Dict[str, Any]]:
-    """兼容 quality_monitor 输出 / 线ups all / 裸 games 列表。"""
+    """兼容 quality_monitor 输出 / 线ups all / games_meta / 裸 games 列表。"""
     if isinstance(obj, list):
         return [x for x in obj if isinstance(x, dict)]
     if not isinstance(obj, dict):
         return []
-    for key in ("boards", "all", "games"):
+    for key in ("games_meta", "boards", "all", "games"):
         v = obj.get(key)
         if isinstance(v, list):
             return [x for x in v if isinstance(x, dict)]
     return []
+
+
+def review_game(spec: CompPlanSpec, g: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Phase B：优先使用 comp_review（终局+t5/8/12/15），否则退回终局盘面。
+
+    真成型额外要求中局持续：t8/t12/t15 至少两个相邻快照 keep>=2；否则降为 near。
+    """
+    cr = g.get("comp_review") if isinstance(g.get("comp_review"), dict) else None
+    final = (cr or {}).get("final") or {}
+    board = final.get("board") or _board_of(g)
+    if not board:
+        return None
+    strength = float(final.get("strength") or _strength_of(g))
+    tier = final.get("tier") or g.get("tier")
+    death_turn = g.get("death_turn", g.get("turn"))
+    base = score_board(spec, board, strength=strength, death_turn=death_turn, tier=tier)
+    best = base.get("best")
+    if best is None:
+        return None
+    if not cr:
+        return base
+    snaps = {int(k): v for k, v in (cr.get("snapshots") or {}).items()
+             if isinstance(v, dict)}
+    cid = str(best["comp"])
+    series: Dict[int, int] = {}
+    for t in (8, 12, 15):
+        s = snaps.get(t)
+        if not s:
+            continue
+        sr = score_board(spec, s.get("board") or [], strength=strength,
+                         death_turn=death_turn, tier=s.get("tier") or tier)
+        row = next((x for x in sr.get("rows", []) if x["comp"] == cid), None)
+        if row:
+            series[t] = int(row["keep_hits"])
+    sustained = False
+    for a, b in ((8, 12), (12, 15)):
+        if series.get(a, 0) >= 2 and series.get(b, 0) >= 2:
+            sustained = True
+            break
+    if best["kind"] == "true" and not sustained:
+        best["kind"] = "near"
+        best["score"] = round(min(float(best["score"]), 0.79), 4)
+    best["sustained"] = bool(sustained)
+    best["snapshot_keep"] = series
+    # 目标 keep 在快照商店中的出现率（Phase B 可证伪“买不到”）。
+    comp = spec.comps.get(cid) or {}
+    keep_set = set(comp.get("keep", set())) - set(comp.get("econ", set()))
+    seen = total = 0
+    for s in snaps.values():
+        shop = board_codes(s.get("shop") or [])
+        if shop:
+            total += len(shop)
+            seen += sum(1 for c in shop if c in keep_set)
+    best["shop_seen"] = int(seen)
+    best["shop_slots"] = int(total)
+    best["shop_seen_rate"] = round(seen / total, 4) if total else 0.0
+    return {**base, "best": best}
+
 
 
 def _board_of(g: Dict[str, Any]) -> List[Any]:
@@ -186,6 +244,8 @@ def aggregate(reviews: List[Dict[str, Any]], spec: CompPlanSpec) -> Dict[str, An
             "payoff_rate": (sum(1 for r in rows if r["payoff"]) / n) if n else 0.0,
             "mean_score": (sum(r["score"] for r in rows) / n) if n else 0.0,
             "max_keep": max((r["keep_hits"] for r in rows), default=0),
+            "sustained_rate": (sum(1 for r in rows if r.get("sustained")) / n) if n else 0.0,
+            "shop_seen_mean": (sum(float(r.get("shop_seen", 0)) for r in rows) / n) if n else 0.0,
             "benefit_gap": max(0.0, 1.0 - (sum(
                 1.0 if r["benefit_ok"] else 0.0 for r in rows) / n)) if n else 1.0,
         }
@@ -204,10 +264,14 @@ def select_target(agg: Dict[str, Any], *, mastered: Iterable[str] = (),
         # coverage_gap：keep 与 benefit 的缺口
         gap = (1.0 - min(1.0, a.get("max_keep", 0) / 3.0)
                + float(a.get("benefit_gap", 1.0))) / 2.0
-        utility = (0.55 * float(a.get("near_rate", 0.0))
-                   + 0.25 * float(a.get("mean_score", 0.0))
+        # Phase B：小样本收缩，避免 n=1 的 near 被选成 target。
+        n = float(a.get("n", 0))
+        rel = n / (n + 20.0) if n > 0 else 0.0
+        utility = (0.55 * float(a.get("near_rate", 0.0)) * rel
+                   + 0.25 * float(a.get("mean_score", 0.0)) * rel
                    + 0.20 * gap)
         cands.append({**a, "coverage_gap": round(gap, 4),
+                      "reliability": round(rel, 4),
                       "utility": round(utility, 4)})
     if not cands:
         return None
@@ -225,6 +289,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--md", default="", help="可选 Markdown 输出路径")
     ap.add_argument("--mastered", default="", help="逗号分隔已掌握 comp id")
     ap.add_argument("--last-trained", default="", help="JSON {comp: step}，用于平分")
+    ap.add_argument("--replay-out", default="",
+                    help="可选：按 comp 写 replay 索引 JSON（Phase B）")
     args = ap.parse_args(argv)
     spec = CompPlanSpec(args.spec)
     reviews: List[Dict[str, Any]] = []
@@ -236,13 +302,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             continue
         games = _extract_games(obj)
         for g in games:
+            if isinstance(g.get("comp_review"), dict):
+                r = review_game(spec, g)
+                if r:
+                    r["source"] = path
+                    reviews.append(r)
+                continue
             board = _board_of(g)
             if not board:
                 continue
-            reviews.append(score_board(
+            r = score_board(
                 spec, board, strength=_strength_of(g),
                 death_turn=g.get("death_turn", g.get("turn")),
-                tier=g.get("tier")))
+                tier=g.get("tier"))
+            r["source"] = path
+            reviews.append(r)
     agg = aggregate(reviews, spec)
     mastered = [x.strip() for x in str(args.mastered).split(",") if x.strip()]
     last = {}
@@ -257,6 +331,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
            "mastered": mastered}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     json.dump(out, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if args.replay_out:
+        replay: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for r in reviews:
+            best = r.get("best")
+            if not best:
+                continue
+            replay[str(best["comp"])].append({
+                "source": r.get("source", ""),
+                "kind": best.get("kind"),
+                "score": best.get("score"),
+                "keep_hits": best.get("keep_hits"),
+                "benefit_ok": best.get("benefit_ok"),
+                "strength": best.get("strength"),
+                "sustained": best.get("sustained", False),
+            })
+        os.makedirs(os.path.dirname(os.path.abspath(args.replay_out)) or ".", exist_ok=True)
+        json.dump({k: v for k, v in replay.items()},
+                  open(args.replay_out, "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
     if args.md:
         lines = ["# B15 Phase A 单套复盘", "",
                  f"- inputs: {', '.join(args.input)}", f"- games: {len(reviews)}", ""]

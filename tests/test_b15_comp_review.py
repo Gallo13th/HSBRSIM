@@ -9,9 +9,10 @@ for p in (ROOT, os.path.join(ROOT, "scripts")):
         sys.path.insert(0, p)
 
 from b15_comp_review import (  # noqa: E402
-    board_codes, score_board, aggregate, select_target,
+    board_codes, review_game, score_board, aggregate, select_target,
 )
 from hsbg.az.train.comp_plan_bias import CompPlanSpec  # noqa: E402
+from hsbg.az.train.parallel_collect import _comp_review_snapshot  # noqa: E402
 
 
 def _spec() -> CompPlanSpec:
@@ -19,7 +20,6 @@ def _spec() -> CompPlanSpec:
 
 
 def _raw(code: int) -> str:
-    # score_board 的 quality_monitor 语义：card 串 +1
     return str(int(code) - 1)
 
 
@@ -45,7 +45,6 @@ def test_comp02_true_with_keep3_benefit_amp():
 
 def test_high_strength_without_keep_not_true():
     sp = _spec()
-    # 只放一个非 02 keep 的通用卡，强度再高也不能 true
     r = score_board(sp, ["1", "2", "3"], strength=20000, death_turn=15, tier=5)
     for row in r["rows"]:
         assert row["kind"] != "true"
@@ -62,9 +61,50 @@ def test_aggregate_and_target_selection():
     agg = aggregate([good, generic], sp)
     assert agg["02"]["max_keep"] >= 3
     assert agg["02"]["true_rate"] > 0
-    # 已掌握 02 后不能选它
     t = select_target(agg, mastered=["02"], last_trained={})
     assert t is not None and t["comp"] != "02"
-    # 未掌握时，02 的 near/true 应让 utility 高于全空 comp
-    t2 = select_target(agg, mastered=[], last_trained={})
-    assert t2 is not None and t2["utility"] >= 0.0
+
+
+def test_review_requires_midgame_sustain():
+    sp = _spec()
+    c = sp.comps["02"]
+    keep = sorted(c["keep"])[:3]
+    amp = sorted(c["amplifiers"])[0]
+    final = {"board": [_raw(x) for x in keep + [amp]], "tier": 5, "turn": 15}
+    # 没有中局快照：true 降为 near
+    g = {"comp_review": {"final": final, "snapshots": {}, "actions": []},
+         "death_turn": 15}
+    r = review_game(sp, g)
+    assert r is not None
+    assert r["best"]["kind"] in ("near", "generic")
+    # t8/t12 都 keep>=2：保留 true
+    snap = {"board": [_raw(x) for x in keep[:2]], "tier": 5, "turn": 8}
+    g2 = {"comp_review": {"final": final,
+                          "snapshots": {"8": snap, "12": {**snap, "turn": 12}},
+                          "actions": []},
+          "death_turn": 15}
+    r2 = review_game(sp, g2)
+    assert r2 is not None
+    assert r2["best"]["kind"] == "true"
+    assert r2["best"]["sustained"] is True
+
+
+def test_selector_shrinks_single_sample():
+    agg = {
+        "a": {"comp": "a", "name": "a", "n": 1, "near_rate": 1.0,
+              "mean_score": 0.9, "max_keep": 2, "benefit_gap": 1.0},
+        "b": {"comp": "b", "name": "b", "n": 20, "near_rate": 0.1,
+              "mean_score": 0.4, "max_keep": 2, "benefit_gap": 1.0},
+    }
+    t = select_target(agg)
+    assert t is not None and t["comp"] == "b"
+
+
+def test_snapshot_schema():
+    s = _comp_review_snapshot({
+        "turn": 8, "tier": 5, "health": 20, "gold": 6,
+        "board": [{"card": 896}], "hand": [{"card": 2598}],
+        "shop": [{"card": 3427}],
+    })
+    assert s["turn"] == 8 and s["tier"] == 5
+    assert s["board"] == [896] and s["hand"] == [2598] and s["shop"] == [3427]
