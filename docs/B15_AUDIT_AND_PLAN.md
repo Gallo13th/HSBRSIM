@@ -392,3 +392,9 @@ python scripts/point_report.py --help
   训练继续；首个 10M 未出现大幅退化。完整 JSON 在 `runs/b15_300m_override/eval/human_010007469.json`。
 - **300M override 100M eval**：`ckpt_100042800` human panel 96 局：rank **5.833**、top4 **16.7%**、
   illegal=0；较 90M（5.969/12.5%）回升，但仍低于 10M（5.635/25%）。训练继续。
+- **160M 中途 W-off 分析（回答“是否有平均强度>1000 的套路”）**：160M checkpoint 96 局 easy W-off：
+  rank3.438/top4 80.2%、t5@t15 100%；**keep≥3+benefit 合格仍 0**。
+  若按“最像哪套”的粗标签统计：中位强度 686.5、25/96 局强度≥1000；
+  龙-希望信使 17 局 mean1265（max6621）、机械-磁力/法术 15 局 mean1356（max7816）、
+  亡灵-永恒骑士 6 局 mean1729，但这些局的 keep/benefit 不合格，只是“牌面接近”。
+  结论：**没有经过 keep/benefit 验证的“套路阵容”**；高强局是通用高强/近似标签，不是完整体系。
