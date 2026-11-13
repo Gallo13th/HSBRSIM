@@ -1,0 +1,529 @@
+{
+ "spec": "data/comp_bias_current_25.json",
+ "max_tier": 5,
+ "n": 25,
+ "reachable": 25,
+ "unreachable": [],
+ "all": [
+  {
+   "comp": "01",
+   "name": "机械-手速磁力",
+   "keep_total": 5,
+   "keep_le": 4,
+   "keep_tiers": [
+    6,
+    4,
+    5,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "MECHANICAL",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "02",
+   "name": "野猪人-手速酒馆强化",
+   "keep_total": 7,
+   "keep_le": 4,
+   "keep_tiers": [
+    5,
+    5,
+    6,
+    6,
+    6,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "card",
+   "benefit_value": "邪能野猪人",
+   "benefit_ok": true,
+   "benefit_codes_le": [
+    896
+   ],
+   "reachable": true
+  },
+  {
+   "comp": "04",
+   "name": "元素-活化艾泽里特",
+   "keep_total": 6,
+   "keep_le": 5,
+   "keep_tiers": [
+    5,
+    4,
+    6,
+    4,
+    3,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "card",
+   "benefit_value": "活化艾泽里特",
+   "benefit_ok": true,
+   "benefit_codes_le": [
+    908
+   ],
+   "reachable": true
+  },
+  {
+   "comp": "05",
+   "name": "恶魔-自伤",
+   "keep_total": 7,
+   "keep_le": 6,
+   "keep_tiers": [
+    5,
+    3,
+    4,
+    6,
+    5,
+    1,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DEMON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "06",
+   "name": "亡灵-手速亡灵",
+   "keep_total": 7,
+   "keep_le": 5,
+   "keep_tiers": [
+    3,
+    3,
+    4,
+    6,
+    6,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "UNDEAD",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "07",
+   "name": "鱼人-关键词",
+   "keep_total": 7,
+   "keep_le": 6,
+   "keep_tiers": [
+    6,
+    5,
+    1,
+    5,
+    5,
+    4,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "MURLOC",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "08",
+   "name": "亡灵-攻击力成长",
+   "keep_total": 9,
+   "keep_le": 8,
+   "keep_tiers": [
+    5,
+    3,
+    5,
+    3,
+    5,
+    4,
+    4,
+    5,
+    6
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "UNDEAD",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "09",
+   "name": "野兽-深潜巨兽",
+   "keep_total": 5,
+   "keep_le": 5,
+   "keep_tiers": [
+    4,
+    5,
+    5,
+    4,
+    4
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "BEAST",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "10",
+   "name": "恶魔-酒馆强化",
+   "keep_total": 7,
+   "keep_le": 5,
+   "keep_tiers": [
+    5,
+    5,
+    6,
+    6,
+    4,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DEMON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "12",
+   "name": "野兽-甲虫",
+   "keep_total": 8,
+   "keep_le": 7,
+   "keep_tiers": [
+    4,
+    2,
+    1,
+    5,
+    5,
+    5,
+    4,
+    6
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "BEAST",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "13",
+   "name": "恶魔-亡语/酒馆强化",
+   "keep_total": 5,
+   "keep_le": 4,
+   "keep_tiers": [
+    5,
+    6,
+    4,
+    4,
+    4
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DEMON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "14",
+   "name": "畸变怪-亡语/法术",
+   "keep_total": 7,
+   "keep_le": 6,
+   "keep_tiers": [
+    5,
+    3,
+    5,
+    4,
+    4,
+    6,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "mechanic",
+   "benefit_value": "亡语",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "17",
+   "name": "机械-磁力/法术",
+   "keep_total": 6,
+   "keep_le": 3,
+   "keep_tiers": [
+    6,
+    5,
+    6,
+    6,
+    4,
+    3
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "MECHANICAL",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "18",
+   "name": "野兽-美味龙虾",
+   "keep_total": 5,
+   "keep_le": 4,
+   "keep_tiers": [
+    5,
+    3,
+    3,
+    4,
+    6
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "BEAST",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "19",
+   "name": "鱼人-烈毒搅局",
+   "keep_total": 4,
+   "keep_le": 4,
+   "keep_tiers": [
+    3,
+    5,
+    4,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "MURLOC",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "20",
+   "name": "野猪人-抉择",
+   "keep_total": 8,
+   "keep_le": 6,
+   "keep_tiers": [
+    6,
+    6,
+    3,
+    3,
+    5,
+    3,
+    4,
+    4
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "QUILBOAR",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "21",
+   "name": "海盗-手速金色",
+   "keep_total": 4,
+   "keep_le": 3,
+   "keep_tiers": [
+    4,
+    6,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "card",
+   "benefit_value": "上进的逃兵",
+   "benefit_ok": true,
+   "benefit_codes_le": [
+    2928
+   ],
+   "reachable": true
+  },
+  {
+   "comp": "22",
+   "name": "野猪人-宝石弹幕",
+   "keep_total": 6,
+   "keep_le": 6,
+   "keep_tiers": [
+    5,
+    4,
+    5,
+    5,
+    4,
+    3
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "QUILBOAR",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "24",
+   "name": "龙-希望信使",
+   "keep_total": 6,
+   "keep_le": 3,
+   "keep_tiers": [
+    4,
+    6,
+    5,
+    6,
+    2,
+    6
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DRAGON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "25",
+   "name": "亡灵-永恒骑士",
+   "keep_total": 6,
+   "keep_le": 5,
+   "keep_tiers": [
+    2,
+    5,
+    3,
+    5,
+    4,
+    6
+   ],
+   "keep_ok": true,
+   "benefit_kind": "card",
+   "benefit_value": "永恒骑士",
+   "benefit_ok": true,
+   "benefit_codes_le": [
+    454
+   ],
+   "reachable": true
+  },
+  {
+   "comp": "26",
+   "name": "畸变怪-腐泥",
+   "keep_total": 6,
+   "keep_le": 5,
+   "keep_tiers": [
+    5,
+    5,
+    6,
+    4,
+    5,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "ABERRATION",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "27",
+   "name": "龙-法术强度",
+   "keep_total": 7,
+   "keep_le": 5,
+   "keep_tiers": [
+    4,
+    6,
+    4,
+    4,
+    4,
+    6,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DRAGON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "28",
+   "name": "机械-扩音机",
+   "keep_total": 7,
+   "keep_le": 6,
+   "keep_tiers": [
+    6,
+    5,
+    3,
+    4,
+    5,
+    4,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "MECHANICAL",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "30",
+   "name": "龙-战吼",
+   "keep_total": 9,
+   "keep_le": 7,
+   "keep_tiers": [
+    4,
+    5,
+    4,
+    6,
+    6,
+    5,
+    4,
+    4,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "DRAGON",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  },
+  {
+   "comp": "31",
+   "name": "野兽-召唤",
+   "keep_total": 8,
+   "keep_le": 7,
+   "keep_tiers": [
+    5,
+    4,
+    5,
+    2,
+    4,
+    4,
+    6,
+    5
+   ],
+   "keep_ok": true,
+   "benefit_kind": "race",
+   "benefit_value": "BEAST",
+   "benefit_ok": true,
+   "benefit_codes_le": null,
+   "reachable": true
+  }
+ ]
+}

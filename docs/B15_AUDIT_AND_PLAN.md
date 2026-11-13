@@ -490,3 +490,7 @@ python scripts/point_report.py --help
   rank3.594/top4 80.0%、t5 97.8%；comp11 仍无样本，comp03/15/29 keep3=0；
   qualified=1（非目标套）。结论：tier6 让 spec 静态可达，但 1M 单套 target 仍不足以让
   comp11 成型；B 的“可达性”修完还需要动作/课程信号。
+- **B2 执行**：`tools/derive_comp_spec_subset.py` 从 current spec 剔除 03/11/15/16/23/29，
+  生成 `data/comp_bias_current_25.json`（25 套）；`check_comp_t5_reachability` 校验
+  **25/25 可达**（tier5）。已启动 300M 只读 W-off 640 局（B2 spec、tier5）作对照，
+  不改 300M。后续验收口径改为 B2 的 25 套，每套 N=20；仍不把未达标说成完成。
