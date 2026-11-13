@@ -1,0 +1,5810 @@
+{
+ "22": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2299,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 391.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 12780.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 3006.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2305,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 795.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1575,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 801.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1575,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 786.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2317,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 641.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.231,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 526.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.064,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 527.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0833,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1161.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 991.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1566,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 615.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2129,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 221.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1485.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2311,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 541.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2491,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 493.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2322,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 721.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0639,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 513.0,
+   "sustained": false
+  }
+ ],
+ "30": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2788,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 316.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2971,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 448.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1277,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 230.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1216,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 390.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.297,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 435.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2976,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 520.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1258,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 134.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 3384.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2988,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 726.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2743,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 155.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 1774.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2057,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 530.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1156.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2067,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 404.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2817,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 698.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2982,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 605.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2776,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 227.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2979,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 553.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2983,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 631.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2969,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 426.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2959,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 564.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1866.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 494.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.21,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 994.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2983,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 628.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2975,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 506.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 100778.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2226,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 907.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2244,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 838.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1476,
+   "keep_hits": 0,
+   "benefit_ok": true,
+   "strength": 514.0,
+   "sustained": false
+  }
+ ],
+ "08": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1433,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 628.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.67,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1194.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2384,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 642.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1437,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 693.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2164,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 366.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.63,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1203.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1427,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 536.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2374,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 489.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6292,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 891.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5937,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 420.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2016,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 385.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1418,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 416.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 989.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1395,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 217.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2181,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 597.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6295,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 939.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1281,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 593.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2024,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 482.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1443,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 830.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1278,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 543.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1253,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 275.0,
+   "sustained": false
+  }
+ ],
+ "04": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1801,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 450.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2984,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 650.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 2161.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7381,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 333.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2966,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 390.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2826,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 519.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1831,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 592.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2988,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 723.0,
+   "sustained": false
+  }
+ ],
+ "24": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1475,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 495.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1322,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 463.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6487,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 834.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1484,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 645.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1321,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 451.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 2191.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1481,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 586.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2216,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 395.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1469,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 424.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1461,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 344.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6455,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 539.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2469,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 421.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1479,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 567.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7465,
+   "keep_hits": 3,
+   "benefit_ok": false,
+   "strength": 616.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1065.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1259,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 140.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1476,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 517.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1295,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 384.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1303,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 275.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1725,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 496.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6495,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 936.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1334,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 647.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1477,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 530.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2304,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 277.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1307,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 526.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5942,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 85.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5945,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 465.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1483,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 622.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1737,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 692.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.175,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 3335.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1472,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 460.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 993.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1482,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 611.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1308,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 316.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6428,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 642.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6095,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 409.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6374,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 174.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1431.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1265,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 163.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.25,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 993.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2298,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 407.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1295,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 381.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1459.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1484,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 647.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1475,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 878.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6498,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 976.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1327,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 524.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6125,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 356.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1469,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 425.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1298.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.149,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 756.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.744,
+   "keep_hits": 3,
+   "benefit_ok": false,
+   "strength": 434.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1498,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 944.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1894.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1485,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 659.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1473,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 477.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6472,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 682.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2237,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 706.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.175,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1308.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1085.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1481,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 586.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6434,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 401.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1478,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 545.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.25,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1123.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.65,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 999.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6463,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 596.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.65,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1352.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1805.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1449,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 244.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1335,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 652.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1467,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 401.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6466,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 624.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1463,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 362.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.124,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 82.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2211.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1236.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1311,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 590.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1312.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2481,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 584.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1493,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 823.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.147,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 440.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1444,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 367.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6419,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 327.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1224,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 52.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.76,
+   "keep_hits": 3,
+   "benefit_ok": false,
+   "strength": 250.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 987.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.142,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 110.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 50369.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.175,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1201.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.148,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1257.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1498,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 958.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2485,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 660.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1457,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 304.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1276,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 223.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1740.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1493,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 827.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1040.0,
+   "sustained": false
+  }
+ ],
+ "07": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1235.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1407,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 305.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2191,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 779.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2582.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.48,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1016.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1486.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1441,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 780.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2702.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1248,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 407.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2135,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 71.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.48,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1276.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.144,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 758.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6245,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 812.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1443,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 820.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1408,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 316.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 3270.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.144,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 748.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1432,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 606.0,
+   "sustained": false
+  }
+ ],
+ "01": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 50494.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.231,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 521.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0437,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 300.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1462.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0474,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 488.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1706.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 2008.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2117,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 160.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0469,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 428.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1398.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0599,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 170.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0497,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 918.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2166,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 621.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0462,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 351.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0309,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 321.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0456,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 510.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0478,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 540.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0295,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 375.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0282,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 264.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1752.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0766,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 153.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0304,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 485.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.048,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1995.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2458,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 198.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2656,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 752.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0467,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 693.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0493,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 831.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2667,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1589.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1104.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0468,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 414.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1209,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 556.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1057.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0266,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 171.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 13439.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1172.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2656,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 748.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1216.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0489,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 745.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0491,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 779.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0491,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 779.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0299,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 419.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0469,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 746.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1981.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0265,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 164.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2667,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1148.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 6422.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.125,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1001.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.029,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 327.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2993,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 828.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1208.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1041.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0638,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 501.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0288,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 315.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1442.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6816,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 784.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0489,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 734.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0499,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 966.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0499,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 980.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0639,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 503.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0477,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 526.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0476,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 521.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0249,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 105.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0482,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 612.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.066,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 522.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1515.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0311,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 598.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0634,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 443.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0317,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 701.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0495,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 882.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0489,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 735.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1095.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0496,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 899.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0286,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 299.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0828,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 862.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0307,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 531.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0492,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 812.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 997.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 998.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0493,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 833.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0267,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 175.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0305,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 291.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2662,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 872.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0455,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 502.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0325,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 499.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0492,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 806.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2298,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 379.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0477,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 532.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.232,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 688.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2496,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 561.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.028,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 249.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0293,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 363.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0477,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 523.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2154,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 441.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0493,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 814.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 50063.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2617,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 252.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1164.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.75,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1366.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0476,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 516.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 6815.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1194.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 13097.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0274,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 213.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0478,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 544.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2112,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 137.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1398.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2317,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 634.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0292,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 354.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1915.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2667,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1301.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2488,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 451.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2667,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1142.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0466,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 394.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1715.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0476,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 509.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0496,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 895.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0193,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 67.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.049,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 749.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0319,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 423.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2318,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 662.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1229.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2146,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 626.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0486,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 682.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1369.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0467,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 694.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2286,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 463.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0474,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 487.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0296,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 385.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0491,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 773.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.05,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1096.0,
+   "sustained": false
+  }
+ ],
+ "20": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2233,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 629.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1889.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1228,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 236.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.48,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1270.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1971,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 195.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1431.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 12618.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1062.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.52,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1264.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2341,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 195.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1537.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1987,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 305.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.48,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 6571.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2391,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 782.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1439,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 745.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2176,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 520.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.22,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1215.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2189,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 747.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2196,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 889.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1819.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2183,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 630.0,
+   "sustained": false
+  }
+ ],
+ "28": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1494,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 837.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1487,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 691.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1466,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 391.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1316,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 395.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1313,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 364.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6465,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 617.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1498,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 957.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1311,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 584.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6965,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 612.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1314,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 373.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1484,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 645.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6379,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 187.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.132,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 438.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1323.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1216.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2495,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 870.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.246,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 328.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1498,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 937.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2055,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 497.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1492,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 803.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6464,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 608.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1486,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 674.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1212,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 66.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 1706.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1801.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1477,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 536.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1273,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 209.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1723,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 473.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1071.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.175,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1111.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1488,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 711.0,
+   "sustained": false
+  }
+ ],
+ "06": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1580.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2227,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 535.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1758.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1478,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 546.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2219,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 419.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1475,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 502.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1465,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 378.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1435.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1325,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 864.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1289,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 324.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 3618.0,
+   "sustained": false
+  }
+ ],
+ "13": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5678,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 741.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0644,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 585.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1394,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 583.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0812,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 559.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0822,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 738.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0833,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 1893.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.157,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 690.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0831,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 937.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.083,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 906.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0813,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 566.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1625.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0798,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 377.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0799,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 383.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0817,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 635.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.063,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 395.0,
+   "sustained": false
+  }
+ ],
+ "25": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.223,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 582.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2235,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 662.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7117,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 316.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.224,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 760.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.75,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1273.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1159.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2971,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 454.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2228,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 542.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.222,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 438.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2026,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 221.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2015,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 290.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2227,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 535.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5991,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 878.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2203,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 478.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1273.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2048,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 408.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2039,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 318.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2016,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 170.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2238,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 716.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2048,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 410.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 3686.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2215,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 667.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2074,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 490.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2997,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 925.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2031,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 447.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2014,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 283.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2249,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 982.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2042,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 200.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2965,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 383.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5943,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 454.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7443,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 453.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2241,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 776.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.205,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 431.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2238,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 712.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1720.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2234,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 640.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2235,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 652.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.208,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 994.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1300.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2991,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 770.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5935,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 407.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 6466.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2998,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 941.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5598,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 426.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1345.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.221,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 335.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5974,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 702.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.75,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1860.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2239,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 736.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2229,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 565.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2229,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 977.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1995,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 163.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2198,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 416.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 2128.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7457,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 555.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1168.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 25473.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2242,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 798.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.224,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 761.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.224,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 763.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 13132.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2041,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 337.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 3382.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "true",
+   "score": 1.0,
+   "keep_hits": 3,
+   "benefit_ok": true,
+   "strength": 615.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 6443.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2062,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 608.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2221,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 449.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.223,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 3842.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2064,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 634.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.224,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 759.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2053,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 270.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2233,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 621.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2221,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 449.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2239,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 733.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7475,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 705.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2031,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 260.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2206,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 296.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1384.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1205.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5983,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 786.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5609,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 285.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5976,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 718.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2049,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 429.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.224,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 768.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1462.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.7447,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 482.0,
+   "sustained": false
+  }
+ ],
+ "17": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2662,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 877.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1579,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 895.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1019.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1033.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2217.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1371,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 306.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1912,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 877.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2312,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 550.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1551,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 711.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1378,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 376.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1378,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 215.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1339.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2165,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 606.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.158,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 900.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1543,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 577.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.75,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1831.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1714,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 232.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1574,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 766.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1450.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1906,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 742.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1433.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2647,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 578.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1582,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 958.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1573,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 752.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1726,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 560.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1868,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 263.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1557,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 485.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1011.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1558,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 499.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1803.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5333,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 2179.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.156,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 519.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2665,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 951.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1056.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.157,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 696.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1009.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.139,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 525.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.19,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 639.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1575,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 801.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1335.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1265.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1541,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 540.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1561,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 546.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1361,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 232.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6167,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 2092.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1393,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 567.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1034.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1000.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2651,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 652.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2608.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1884,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 711.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1153.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1138.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 997.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2662,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 891.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1538,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 497.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1460.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1574,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 763.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.3,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 20862.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1549,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 382.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1563,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2225.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1741,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 486.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2321,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 715.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 2258.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2328,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 861.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2055,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 507.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2636,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 430.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1917,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1800.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2661,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 846.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1734,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 400.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2163,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1028.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2305,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 455.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2646,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 572.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1558,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 498.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1561,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 537.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1715,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 416.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1041.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1562,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 552.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1949.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1716,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 423.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.6,
+   "keep_hits": 2,
+   "benefit_ok": true,
+   "strength": 1321.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2318,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 659.0,
+   "sustained": false
+  }
+ ],
+ "05": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1413,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 620.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1395,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 216.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1688.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.145,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1372.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1278,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 549.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1439,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 730.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1424,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 482.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1231,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 148.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1262,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 346.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1255,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 503.0,
+   "sustained": false
+  }
+ ],
+ "19": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1568,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 650.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1224.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1582,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 975.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1402,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 420.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5785,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 561.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1579,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 887.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2332,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 956.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1578,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 869.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1577,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 831.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1547,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 361.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1022.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1405,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 458.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1571,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 716.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1555,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 451.0,
+   "sustained": false
+  }
+ ],
+ "02": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2981,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 587.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2057,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 302.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2988,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 723.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1242,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 796.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1236,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 670.0,
+   "sustained": false
+  }
+ ],
+ "14": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1562,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 551.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2141,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 311.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1021.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2333,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1105.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2313,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1126.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2142,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 320.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1583,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 993.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2667,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1826.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2168,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 646.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2326,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 819.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0828,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 856.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.0805,
+   "keep_hits": 0,
+   "benefit_ok": false,
+   "strength": 456.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2328,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 867.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1381,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 237.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2656,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 754.0,
+   "sustained": false
+  }
+ ],
+ "26": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1481,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 589.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1349.0,
+   "sustained": false
+  }
+ ],
+ "10": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1497,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 928.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2215,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 375.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1033.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2325,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 862.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1415.0,
+   "sustained": false
+  }
+ ],
+ "09": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1890.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2072,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 809.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1322,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 460.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1588,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 725.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1186.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.15,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 1277.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2227,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 525.0,
+   "sustained": false
+  }
+ ],
+ "12": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2157,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 301.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.143,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 572.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1275,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 497.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1207,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 133.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.2024,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 485.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1428,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 550.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1441,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 781.0,
+   "sustained": false
+  }
+ ],
+ "21": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 2005.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.21,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 1062.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1073,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 480.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.225,
+   "keep_hits": 1,
+   "benefit_ok": true,
+   "strength": 25425.0,
+   "sustained": false
+  },
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1039,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 184.0,
+   "sustained": false
+  }
+ ],
+ "31": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "near",
+   "score": 0.5929,
+   "keep_hits": 2,
+   "benefit_ok": false,
+   "strength": 651.0,
+   "sustained": false
+  }
+ ],
+ "18": [
+  {
+   "source": "runs/b15_human_eval/b2_25.json",
+   "kind": "generic",
+   "score": 0.1498,
+   "keep_hits": 1,
+   "benefit_ok": false,
+   "strength": 951.0,
+   "sustained": false
+  }
+ ]
+}

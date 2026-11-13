@@ -498,3 +498,7 @@ python scripts/point_report.py --help
   survive12 74.8%；**qualified=0**；16/25 套样本 <20（N=20 未满足）。B2 spec 静态 25/25 可达，
   但只读 W-off 仍 0 合格；确认“可达性修好”不等于“策略学会”。下一步仍按 25 套补足 N=20
   并做单套课程，不能把 B2 spec 当作完成。
+- **B2 复盘/selector**：640 局 W-off 用 25 套 spec 复盘：true=0，仅 near/generic；
+  selector 目标 **24 龙-希望信使**（n=194、near .227、mean .267、coverage_gap .5）。
+  产物 `artifacts/b15_curriculum/b2_25_review.{json,md}`、`b2_25_replay.json`。
+  后续 B2 单套课程从 comp24 开始，仍按 N=20 验收。
