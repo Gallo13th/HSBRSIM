@@ -437,3 +437,8 @@ python scripts/point_report.py --help
     W-off 256 局待完成。
   结论：低权重 target-only 1M 没有把 near 变成 true，且全局 rank 下降；需考虑更像 action-level
   rerank/更强 target 课程，不能把 1M 当作学会。
+- **Phase C dry-run 第二套 comp20**：`runs/b15_phasec_20_1m` 1,043,525 decisions；final human
+  rank6.156/top4 16.7%；W-off 256 局：comp20 **n=15（<20）**、keep3=1、benefit=0、qualified=0；
+  整体 rank3.43/top4 82.0%、t5 92.9%、survive12 79.3%。两套 dry-run 均未把 near 变 true：
+  低权重 target-only 1M 不足以学会；全局 rank 也下降。下一步需 action-level 或更强 target 课程，
+  并补足每套 N=20 采样（comp20 只有 15）。
