@@ -485,3 +485,8 @@ python scripts/point_report.py --help
   `--max-tier 6` 结果 **31/31 可达**。因此 B 的最小修法是：**要么允许 tier6，要么排除/替换这 6 套**；
   仅改 keep 集合不足，因为 11/16/23 的 beneficiary 卡本身在 tier6。当前 tier6 对照 eval 仍 0 合格，
   说明可达性修完后还需要动作/课程信号，但先固定 spec 可达性是必要的。
+- **B1 tier6 单套验证 comp11**：`runs/b15_phasec_11_t6_1m`，MAX_TIER=6，target comp11
+  1,040,236 decisions；final human rank6.010/top4 17.7%；W-off 320 局（MAX_TIER=6）整体
+  rank3.594/top4 80.0%、t5 97.8%；comp11 仍无样本，comp03/15/29 keep3=0；
+  qualified=1（非目标套）。结论：tier6 让 spec 静态可达，但 1M 单套 target 仍不足以让
+  comp11 成型；B 的“可达性”修完还需要动作/课程信号。
