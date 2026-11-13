@@ -494,3 +494,7 @@ python scripts/point_report.py --help
   生成 `data/comp_bias_current_25.json`（25 套）；`check_comp_t5_reachability` 校验
   **25/25 可达**（tier5）。已启动 300M 只读 W-off 640 局（B2 spec、tier5）作对照，
   不改 300M。后续验收口径改为 B2 的 25 套，每套 N=20；仍不把未达标说成完成。
+- **B2 300M 只读 W-off（25 套 spec，tier5，640 局）**：rank3.545/top4 77.3%、t5 95.0%、
+  survive12 74.8%；**qualified=0**；16/25 套样本 <20（N=20 未满足）。B2 spec 静态 25/25 可达，
+  但只读 W-off 仍 0 合格；确认“可达性修好”不等于“策略学会”。下一步仍按 25 套补足 N=20
+  并做单套课程，不能把 B2 spec 当作完成。
