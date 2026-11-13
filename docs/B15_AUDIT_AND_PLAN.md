@@ -471,3 +471,8 @@ python scripts/point_report.py --help
   turn/shop/gold），`b15_comp_review` 优先用它算 shop_seen。2 局 smoke 中 learned policy 在该
   决策点仍未出现非空 shop（shops=0），因此仍无法证明目标卡出现率；这是采集窗口问题，
   不是“目标卡不存在”。下一步需要专门的 recruit/shop 采样钩子或引擎侧 shop offer 日志。
+- **B 方向：tier5 可达性审计（重大发现）**：固定 `FORCED_UPGRADE_MAX_TIER=5` 时，comp03 喝茶流、
+  comp15 野猪人手牌宝石、comp29 鱼人招潮者 的目标 keep 卡中 **tier<=5 仅 2 张**，物理上不可能凑
+  keep>=3；另有 23 套只有 3–4 张 <=t5，容错极低。报告
+  `artifacts/b15_curriculum/tier5_reachability.md`。这解释了部分 W-off 0；先在 300M 上做
+  `HSBRSIM_FORCED_UPGRADE_MAX_TIER=6` 的只读对照 eval（256 局）验证，不改 300M。
