@@ -423,3 +423,8 @@ python scripts/point_report.py --help
   - 新增 `--replay-out` 按 comp 写 replay 索引（kind/score/keep/strength/sustained）。
   - 7 项 review 测试 + `test_az_train.py` 全绿；1 局真实采集验证 t5/8/12 快照与 action ledger。
   - 160M 收缩后 target=26（n=1、near0，coverage gap 探索），不再选 n=1 的假 near。
+- **Phase B 300M final replay dry-run**：对 300M final W-off 1200 盘面跑复盘/replay 索引：
+  true=0、仅 near/generic；selector 收缩后 target=**24 龙-希望信使**
+  （near 0.187、mean 0.247、coverage_gap 0.5）。产物
+  `artifacts/b15_curriculum/phase_b_final300.{json,md}` 与 `replay_index_final300.json`。
+  注：这是终局盘面 dry-run；真正的 t5/8/12/15+ledger 数据需 Phase C 采集。
