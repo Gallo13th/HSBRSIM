@@ -535,3 +535,8 @@ python scripts/point_report.py --help
   - 首个 1M：`runs/b15_lowpressure_1m`，bot-only（HB seats=0）、soft comp W1.0、B2 spec25、
     continue/max turn15、rank_util=0、terminal_strength=.5、late_growth=.5；final human panel
     rank **5.948**/top4 **19.8%**（比 300M 6.073/19.8 rank 略好）；bot-only t15 W-off 进行中。
+- **低压力 1M bot-only t15 W-off（320 局）**：`continue_until_turn=15/max_turns=15`、HB seats=0、
+  B2 spec25、soft W1.0；rank **1.584**、top4 **99.1%**、t5 99.7%、survive12 99.7%、
+  death_turn_p50 15；但 relaxed keep2+(benefit|amp) **0/25**，keep2 仅 42/320，
+  k2ba 24；说明 low-pressure 目标成功（几乎都活到 15/第一），但阵容仍未学出；
+  需要在这种低压力下加入目标 comp 的逐决策/动作信号，或重新设计 reward 权重。
