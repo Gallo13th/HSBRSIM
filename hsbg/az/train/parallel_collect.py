@@ -100,6 +100,25 @@ def _comp_review_enabled() -> bool:
         "1", "true", "yes", "on")
 
 
+def _comp_step_coef() -> float:
+    try:
+        return float(os.environ.get("HSBRSIM_COMP_STEP_REWARD", "0") or 0.0)
+    except ValueError:
+        return 0.0
+
+
+def _comp_keep_count(pj: Dict[str, Any], keep: Any) -> int:
+    out = 0
+    for x in (pj.get("board") or []):
+        try:
+            c = int(x.get("card") or 0) + 1 if isinstance(x, dict) else int(x) + 1
+        except (TypeError, ValueError):
+            c = 0
+        if c in keep:
+            out += 1
+    return out
+
+
 def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None) -> Dict[str, Any]:
     """把 player_json 压缩成复盘快照（不含对手信息）。"""
     def _cards(xs: Any) -> List[int]:
@@ -204,7 +223,49 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                     if not (0 <= action < N_ACTIONS and bool(mask[action])):
                         illegal += 1
                         action = int(np.flatnonzero(mask)[0]) if mask.any() else 0
+                    _step_coef = _comp_step_coef()
+                    _before_r = None
+                    if _step_coef > 0.0:
+                        try:
+                            _before_r = json.loads(game.player_json(int(p)))
+                        except BaseException:  # noqa: BLE001
+                            _before_r = None
                     game.step(int(p), action)
+                    if _before_r is not None and _step_coef > 0.0:
+                        try:
+                            _cp = getattr(policy, "_cplan", None)
+                            _cid = str(getattr(_cp, "last_comp", "") or "")
+                            if (not _cid and _cp is not None and _cp.spec is not None
+                                    and len(_cp.spec.comps) == 1):
+                                _cid = next(iter(_cp.spec.comps))
+                            _comp = (_cp.spec.comps.get(_cid) if _cp is not None
+                                     and _cp.spec is not None else None)
+                            if _comp is not None and policy.records:
+                                _keep = set(_comp.get("keep") or set()) - set(
+                                    _comp.get("econ") or set())
+                                _after_r = json.loads(game.player_json(int(p)))
+                                _d_keep = (_comp_keep_count(_after_r, _keep)
+                                           - _comp_keep_count(_before_r, _keep))
+                                def _mb(pj):
+                                    codes = [int(x.get("card") or 0) + 1
+                                             for x in (pj.get("board") or [])
+                                             if int(x.get("card") or 0) > 0]
+                                    return _cp.final_metrics(codes) or {}
+                                _bm, _am = _mb(_before_r), _mb(_after_r)
+                                _same = str(_am.get("comp") or "") == _cid
+                                _d_ben = (1 if (_same and _am.get("benefit_ok")) else 0) \
+                                    - (1 if (_bm.get("benefit_ok") and
+                                            str(_bm.get("comp") or "") == _cid) else 0)
+                                _d_amp = (1 if (_same and _am.get("amp")) else 0) \
+                                    - (1 if (_bm.get("amp") and
+                                            str(_bm.get("comp") or "") == _cid) else 0)
+                                _bonus = _step_coef * (float(_d_keep) + 2.0 * _d_ben
+                                                       + 0.5 * _d_amp)
+                                if _bonus:
+                                    policy.records[-1]["reward"] = float(
+                                        policy.records[-1].get("reward", 0.0)) + _bonus
+                        except BaseException:  # noqa: BLE001
+                            pass
                     if review is not None:
                         try:
                             _pj_r = json.loads(game.player_json(int(p)))

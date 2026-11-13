@@ -447,3 +447,8 @@ python scripts/point_report.py --help
   好），W-off 320 局整体 rank3.472/top4 80.3%；但 comp24 n=53、keep3=0、benefit=0、
   comp24 qualified=0，全局仅 1 套偶然合格。结论：更强 target 改善了通用 rank，但仍不能把
   comp24 变成 keep3+benefit；单套弱/强 target-only 1M 都不够，需 action-level rerank 或改 acceptance。
+- **Phase C comp24 + step reward 1M**：`runs/b15_phasec_24_step_1m`，目标 comp24，
+  W=.5/keep=.1/final=.05/aux=.1 + `HSBRSIM_COMP_STEP_REWARD=.05`（每次 keep 增加/benefit/amp
+  增量给 dense bonus）；1,0xx,xxx decisions；final human rank **5.917**/top4 **15.6%**、
+  strength501.5；W-off 320 局整体 rank3.469/top4 80.6%；comp24 **n=52、keep3=1、benefit=0、
+  qualified=0**。dense step reward 仍未把 benefit 拉起来；不再继续同方向盲试。
