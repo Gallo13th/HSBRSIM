@@ -476,3 +476,7 @@ python scripts/point_report.py --help
   keep>=3；另有 23 套只有 3–4 张 <=t5，容错极低。报告
   `artifacts/b15_curriculum/tier5_reachability.md`。这解释了部分 W-off 0；先在 300M 上做
   `HSBRSIM_FORCED_UPGRADE_MAX_TIER=6` 的只读对照 eval（256 局）验证，不改 300M。
+- **tier6 对照 eval（300M，256 局）**：`HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`，整体 rank3.723/
+  top4 73.0%、t5 97.1%；comp03 n=4、keep3=0；comp15 n=1、keep3=0；comp29 无样本；
+  qualified 仍 0。说明把上限从 5 放到 6 本身不够（策略仍不买/凑不齐），但 tier5 审计确认
+  03/15/29 在 t5 物理不可达，B 方向仍需改 keep 集合或提高上限+更强目标动作。
