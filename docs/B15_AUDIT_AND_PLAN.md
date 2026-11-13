@@ -509,3 +509,10 @@ python scripts/point_report.py --help
 - **B2-课程 comp24 3M W-off（B2 spec，tier5，320 局）**：整体 rank3.400/top4 80.6%、
   t5 89.2%、survive12 79.7%；comp24 **n=49、keep3=1、benefit=0、qualified=0**；
   18/25 套样本<20。3M 更长 target 课程仍未产生合格 comp24；继续同方向无依据。
+- **acceptance 放宽（用户选择改 acceptance）**：新增 `scripts/b15_relaxed_accept.py`，可按
+  keep 阈值 + benefit/amp + N=20 + qual 阈值统计。对 B2 640 局：
+  - `keep>=2 & (benefit|amp)`，N>=20、qual>=12：**2/25 PASS**（comp24 n112 qual20；comp25 n49 qual16）；
+  - `keep>=1 & benefit`：1/25 PASS（comp25）；
+  - `keep>=1 & any`：9/25 PASS（含 comp24/25/17/20/01/08/07/28/05）。
+  严格 keep3+benefit 仍 0。当前建议 interim acceptance：**keep>=2 + (benefit|amp) + N>=20 + qual>=12**，
+  它在 B2 25 套上可执行但不等于全部学会；后续仍需单套课程。

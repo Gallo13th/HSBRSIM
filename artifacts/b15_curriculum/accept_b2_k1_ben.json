@@ -1,0 +1,261 @@
+{
+ "input": "runs/b15_human_eval/b2_25.json",
+ "spec": "data/comp_bias_current_25.json",
+ "min_keep": 1,
+ "mode": "benefit",
+ "min_games": 20,
+ "min_qual": 12,
+ "n_pass": 1,
+ "rows": [
+  {
+   "comp": "01",
+   "name": "机械-手速磁力",
+   "n": 134,
+   "qual": 2,
+   "keep_sum": 35,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 0.26119402985074625
+  },
+  {
+   "comp": "02",
+   "name": "野猪人-手速酒馆强化",
+   "n": 3,
+   "qual": 1,
+   "keep_sum": 3,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "04",
+   "name": "元素-活化艾泽里特",
+   "n": 8,
+   "qual": 5,
+   "keep_sum": 9,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.125
+  },
+  {
+   "comp": "05",
+   "name": "恶魔-自伤",
+   "n": 31,
+   "qual": 0,
+   "keep_sum": 20,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 0.6451612903225806
+  },
+  {
+   "comp": "06",
+   "name": "亡灵-手速亡灵",
+   "n": 17,
+   "qual": 0,
+   "keep_sum": 17,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "07",
+   "name": "鱼人-关键词",
+   "n": 31,
+   "qual": 0,
+   "keep_sum": 34,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.096774193548387
+  },
+  {
+   "comp": "08",
+   "name": "亡灵-攻击力成长",
+   "n": 32,
+   "qual": 0,
+   "keep_sum": 42,
+   "max_keep": 3,
+   "qualified": false,
+   "mean_keep": 1.3125
+  },
+  {
+   "comp": "09",
+   "name": "野兽-深潜巨兽",
+   "n": 7,
+   "qual": 0,
+   "keep_sum": 7,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "10",
+   "name": "恶魔-酒馆强化",
+   "n": 4,
+   "qual": 0,
+   "keep_sum": 4,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "12",
+   "name": "野兽-甲虫",
+   "n": 11,
+   "qual": 0,
+   "keep_sum": 11,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "13",
+   "name": "恶魔-亡语/酒馆强化",
+   "n": 4,
+   "qual": 1,
+   "keep_sum": 5,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.25
+  },
+  {
+   "comp": "14",
+   "name": "畸变怪-亡语/法术",
+   "n": 15,
+   "qual": 0,
+   "keep_sum": 14,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 0.9333333333333333
+  },
+  {
+   "comp": "17",
+   "name": "机械-磁力/法术",
+   "n": 86,
+   "qual": 4,
+   "keep_sum": 96,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.1162790697674418
+  },
+  {
+   "comp": "18",
+   "name": "野兽-美味龙虾",
+   "n": 1,
+   "qual": 0,
+   "keep_sum": 1,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "19",
+   "name": "鱼人-烈毒搅局",
+   "n": 10,
+   "qual": 0,
+   "keep_sum": 11,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.1
+  },
+  {
+   "comp": "20",
+   "name": "野猪人-抉择",
+   "n": 37,
+   "qual": 0,
+   "keep_sum": 39,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.054054054054054
+  },
+  {
+   "comp": "21",
+   "name": "海盗-手速金色",
+   "n": 4,
+   "qual": 2,
+   "keep_sum": 4,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "22",
+   "name": "野猪人-宝石弹幕",
+   "n": 7,
+   "qual": 0,
+   "keep_sum": 8,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.1428571428571428
+  },
+  {
+   "comp": "24",
+   "name": "龙-希望信使",
+   "n": 112,
+   "qual": 0,
+   "keep_sum": 141,
+   "max_keep": 3,
+   "qualified": false,
+   "mean_keep": 1.2589285714285714
+  },
+  {
+   "comp": "25",
+   "name": "亡灵-永恒骑士",
+   "n": 49,
+   "qual": 49,
+   "keep_sum": 65,
+   "max_keep": 2,
+   "qualified": true,
+   "mean_keep": 1.3265306122448979
+  },
+  {
+   "comp": "26",
+   "name": "畸变怪-腐泥",
+   "n": 2,
+   "qual": 0,
+   "keep_sum": 2,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "27",
+   "name": "龙-法术强度",
+   "n": 3,
+   "qual": 0,
+   "keep_sum": 3,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "28",
+   "name": "机械-扩音机",
+   "n": 29,
+   "qual": 0,
+   "keep_sum": 36,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 1.2413793103448276
+  },
+  {
+   "comp": "30",
+   "name": "龙-战吼",
+   "n": 2,
+   "qual": 0,
+   "keep_sum": 2,
+   "max_keep": 1,
+   "qualified": false,
+   "mean_keep": 1.0
+  },
+  {
+   "comp": "31",
+   "name": "野兽-召唤",
+   "n": 1,
+   "qual": 0,
+   "keep_sum": 2,
+   "max_keep": 2,
+   "qualified": false,
+   "mean_keep": 2.0
+  }
+ ]
+}
