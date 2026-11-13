@@ -516,3 +516,10 @@ python scripts/point_report.py --help
   - `keep>=1 & any`：9/25 PASS（含 comp24/25/17/20/01/08/07/28/05）。
   严格 keep3+benefit 仍 0。当前建议 interim acceptance：**keep>=2 + (benefit|amp) + N>=20 + qual>=12**，
   它在 B2 25 套上可执行但不等于全部学会；后续仍需单套课程。
+- **放宽 acceptance 对照**：keep>=2 + (benefit|amp)、N>=20、qual>=12：
+  - 300M final（31 套）：2/31
+  - B2 640 局（25 套）：2/25（comp24/25）
+  - comp24 3M 课程（25 套）：0/25
+  - comp24 strong 1M（31 套）：0/31
+  说明：3M 课程反而损失了 B2 下 comp24 的部分成型；放宽口径后仍不是“全学会”，但可用于
+  识别 partial 套（comp24/25）。
