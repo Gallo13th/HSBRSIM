@@ -467,3 +467,7 @@ python scripts/point_report.py --help
   因此当前快照能记录 board/hand/tier/action，但 **shop_seen 仍不可用**；需要后续在
   recruit/shop 阶段单独采样，不能把空 shop 解释为“目标卡 0 出现”。代码已支持可选 shop 覆盖，
   默认不改变训练。
+- Phase B shop 采样二次尝试：新增 `comp_review.shops`（每次决策前若 `game.view` 有 shop 就记录
+  turn/shop/gold），`b15_comp_review` 优先用它算 shop_seen。2 局 smoke 中 learned policy 在该
+  决策点仍未出现非空 shop（shops=0），因此仍无法证明目标卡出现率；这是采集窗口问题，
+  不是“目标卡不存在”。下一步需要专门的 recruit/shop 采样钩子或引擎侧 shop offer 日志。

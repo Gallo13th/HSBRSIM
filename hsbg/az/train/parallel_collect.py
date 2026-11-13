@@ -242,6 +242,14 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                                 _shop_pre = None
                             _snap_pre = _comp_review_snapshot(
                                 _pj_pre, turn=int(game.turn), shop=_shop_pre)
+                            if _snap_pre.get("shop"):
+                                review.setdefault("shops", [])
+                                if len(review["shops"]) < 400:
+                                    review["shops"].append({
+                                        "turn": int(_snap_pre["turn"]),
+                                        "shop": list(_snap_pre["shop"]),
+                                        "gold": int(_snap_pre["gold"]),
+                                    })
                             _t_pre = int(_snap_pre["turn"])
                             if (_t_pre in _COMP_REVIEW_TURNS
                                     and str(_t_pre) not in review["snapshots"]):

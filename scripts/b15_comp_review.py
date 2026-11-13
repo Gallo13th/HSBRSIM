@@ -197,11 +197,19 @@ def review_game(spec: CompPlanSpec, g: Dict[str, Any]) -> Optional[Dict[str, Any
     comp = spec.comps.get(cid) or {}
     keep_set = set(comp.get("keep", set())) - set(comp.get("econ", set()))
     seen = total = 0
-    for s in snaps.values():
-        shop = board_codes(s.get("shop") or [])
-        if shop:
-            total += len(shop)
-            seen += sum(1 for c in shop if c in keep_set)
+    shops = cr.get("shops") or []
+    if shops:
+        for s in shops:
+            shop = board_codes(s.get("shop") or [])
+            if shop:
+                total += len(shop)
+                seen += sum(1 for c in shop if c in keep_set)
+    else:
+        for s in snaps.values():
+            shop = board_codes(s.get("shop") or [])
+            if shop:
+                total += len(shop)
+                seen += sum(1 for c in shop if c in keep_set)
     best["shop_seen"] = int(seen)
     best["shop_slots"] = int(total)
     best["shop_seen_rate"] = round(seen / total, 4) if total else 0.0
