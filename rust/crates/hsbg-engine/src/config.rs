@@ -214,6 +214,10 @@ pub struct RulesConfig {
     /// lobby whose survivors can't field a minion never ends (found by fuzzing).
     #[serde(default = "max_turns")]
     pub max_turns: u32,
+    /// When > 0, if only one player remains before this turn, keep playing with the most
+    /// recently eliminated player's final warband as the ghost until this turn (B15).
+    #[serde(default)]
+    pub continue_until_turn: u32,
     /// The upper bound of the entries of `turn_action_caps`. On its own it caps nothing
     /// (the game has no limit on the number of operations).
     #[serde(default = "max_actions")]
@@ -321,6 +325,7 @@ impl Default for RulesConfig {
             turn_action_caps: Vec::new(),
             freeze_presses_per_turn: freeze_presses(),
             max_turns: max_turns(),
+            continue_until_turn: 0,
             record_log: false,
         }
     }

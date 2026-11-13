@@ -1017,7 +1017,10 @@ impl Game {
             }
         }
         self.eliminate_dead();
-        if self.alive_count() <= 1 {
+        let _continue_ghost = self.cfg.continue_until_turn > 0
+            && self.turn < self.cfg.continue_until_turn
+            && self.eliminated.last().is_some();
+        if self.alive_count() <= 1 && !_continue_ghost {
             for p in self.players.iter_mut() {
                 if p.alive {
                     p.placement = 1;
@@ -1087,7 +1090,10 @@ impl Game {
             return;
         }
         self.eliminate_dead();
-        if self.alive_count() <= 1 {
+        let _continue_ghost = self.cfg.continue_until_turn > 0
+            && self.turn < self.cfg.continue_until_turn
+            && self.eliminated.last().is_some();
+        if self.alive_count() <= 1 && !_continue_ghost {
             for p in self.players.iter_mut() {
                 if p.alive {
                     p.placement = 1;

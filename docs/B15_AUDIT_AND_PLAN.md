@@ -527,3 +527,11 @@ python scripts/point_report.py --help
   --accept-mode/--accept-min-qual/--judge`；不再硬编码 current spec；输出新增
   `keep>=2&(benefit|amp)` 列和 relaxed 判定。12 局 smoke（B2 spec）正确显示 25 套/relaxed 0/25；
   后续 B2 课程评估统一用该口径。默认 strict 行为保留，避免误改旧报告。
+- **低压力 bot-only + continue-until-t15 训练模式**：
+  - 引擎新增 `continue_until_turn`：只剩 1 名玩家且 turn < N 时，不立刻 GameOver，用最近淘汰者
+    （即第二名）的 last_board 作为 ghost 继续；`max_turns` 仍可设 15 收尾。Rust 22 lib tests 全绿。
+  - Python `game_rules` 支持 `HSBRSIM_CONTINUE_UNTIL_TURN` / `HSBRSIM_MAX_TURNS`；launcher
+    支持 `TERMINAL_STRENGTH_COEF` / `RANK_UTILITY_COEF`。
+  - 首个 1M：`runs/b15_lowpressure_1m`，bot-only（HB seats=0）、soft comp W1.0、B2 spec25、
+    continue/max turn15、rank_util=0、terminal_strength=.5、late_growth=.5；final human panel
+    rank **5.948**/top4 **19.8%**（比 300M 6.073/19.8 rank 略好）；bot-only t15 W-off 进行中。

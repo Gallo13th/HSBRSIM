@@ -223,7 +223,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --ramp-survive-threshold 0.25 --ramp-tier4-threshold 0.3
   --ramp-delay-decisions 2M --ramp-max-forced-per-game 12.0 --ramp-start-decisions "$RAMP_START"
   --shaping-coef 0.0 --shaping-w-str 1.0 --shaping-w-tier 0.5 --shaping-mode sigma
-  --rank-utility-coef 1.0 --terminal-strength-coef 0.0
+  --rank-utility-coef "${RANK_UTILITY_COEF:-1.0}" --terminal-strength-coef "${TERMINAL_STRENGTH_COEF:-0.0}"
   --shaping-tier-bonus 0,0,20,60,150,400,900
   --forced-upgrade "$FORCED_UPGRADE" --forced-upgrade-margin "$FORCED_UPGRADE_MARGIN" \
   --forced-upgrade-max-tier "$FORCED_UPGRADE_MAX_TIER" \

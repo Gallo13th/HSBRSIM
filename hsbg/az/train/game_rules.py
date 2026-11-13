@@ -63,4 +63,16 @@ def game_config_json() -> str | None:
     bt = banned_trinkets()
     if bt:
         cfg["banned_trinkets"] = bt
+    try:
+        cut = int(os.environ.get("HSBRSIM_CONTINUE_UNTIL_TURN", "0") or 0)
+    except ValueError:
+        cut = 0
+    if cut > 0:
+        cfg["continue_until_turn"] = cut
+    try:
+        mt = int(os.environ.get("HSBRSIM_MAX_TURNS", "0") or 0)
+    except ValueError:
+        mt = 0
+    if mt > 0:
+        cfg["max_turns"] = mt
     return json.dumps(cfg) if cfg else None
