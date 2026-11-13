@@ -463,3 +463,7 @@ python scripts/point_report.py --help
   新增 `HSBRSIM_COMP_REVIEW_DUMP=<dir>`，每个 collect batch 把 games_meta 落盘为
   `games_meta_<ms>.jsonl`；`b15_comp_review` 支持 JSONL 输入。2 局 smoke：370 decisions、
   games_meta 2 局可复盘、replay 索引正常。默认关闭，不影响训练。
+- Phase B 复盘 smoke 发现：`player_json`/`game.view` 在动作决策点 shop 仍为空（不在招募可见窗口），
+  因此当前快照能记录 board/hand/tier/action，但 **shop_seen 仍不可用**；需要后续在
+  recruit/shop 阶段单独采样，不能把空 shop 解释为“目标卡 0 出现”。代码已支持可选 shop 覆盖，
+  默认不改变训练。

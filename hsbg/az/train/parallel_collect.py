@@ -119,7 +119,8 @@ def _comp_keep_count(pj: Dict[str, Any], keep: Any) -> int:
     return out
 
 
-def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None) -> Dict[str, Any]:
+def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None,
+                          shop: Any = None) -> Dict[str, Any]:
     """把 player_json 压缩成复盘快照（不含对手信息）。"""
     def _cards(xs: Any) -> List[int]:
         out: List[int] = []
@@ -141,7 +142,7 @@ def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None) -> Dic
         "gold": int(pj.get("gold") or 0),
         "board": _cards(pj.get("board")),
         "hand": _cards(pj.get("hand")),
-        "shop": _cards(pj.get("shop")),
+        "shop": _cards(shop if shop is not None else pj.get("shop")),
         "strength": float(__import__("math").log1p(sum(
             int(m.get("atk") or 0) + int(m.get("hp") or 0)
             for m in (pj.get("board") or []) if isinstance(m, dict)))),
@@ -230,6 +231,23 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                             _before_r = json.loads(game.player_json(int(p)))
                         except BaseException:  # noqa: BLE001
                             _before_r = None
+                    if review is not None:
+                        try:
+                            _pj_pre = json.loads(game.player_json(int(p)))
+                            _shop_pre = None
+                            try:
+                                _view_pre = json.loads(game.view(int(p)))
+                                _shop_pre = (_view_pre.get("me") or {}).get("shop")
+                            except BaseException:  # noqa: BLE001
+                                _shop_pre = None
+                            _snap_pre = _comp_review_snapshot(
+                                _pj_pre, turn=int(game.turn), shop=_shop_pre)
+                            _t_pre = int(_snap_pre["turn"])
+                            if (_t_pre in _COMP_REVIEW_TURNS
+                                    and str(_t_pre) not in review["snapshots"]):
+                                review["snapshots"][str(_t_pre)] = _snap_pre
+                        except BaseException:  # noqa: BLE001
+                            pass
                     game.step(int(p), action)
                     if _before_r is not None and _step_coef > 0.0:
                         try:
@@ -271,8 +289,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                             _pj_r = json.loads(game.player_json(int(p)))
                             _snap = _comp_review_snapshot(_pj_r, turn=int(game.turn))
                             _t = int(_snap["turn"])
-                            if _t in _COMP_REVIEW_TURNS and str(_t) not in review["snapshots"]:
-                                review["snapshots"][str(_t)] = _snap
                             if len(review["actions"]) < 4000:
                                 review["actions"].append({
                                     "turn": _t, "a": int(action),
