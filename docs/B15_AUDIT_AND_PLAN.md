@@ -452,3 +452,10 @@ python scripts/point_report.py --help
   增量给 dense bonus）；1,0xx,xxx decisions；final human rank **5.917**/top4 **15.6%**、
   strength501.5；W-off 320 局整体 rank3.469/top4 80.6%；comp24 **n=52、keep3=1、benefit=0、
   qualified=0**。dense step reward 仍未把 benefit 拉起来；不再继续同方向盲试。
+- **Phase C action-level candidate rerank（eval 试点）**：`PPOSelfPlayPolicy` 新增
+  `HSBRSIM_COMP_RERANK_K`（默认 0）：对 top-k 合法动作 clone state 后 step，用 comp head
+  预测 keep3+benefit+0.5*amp 重排；仅 eval，默认训练路径不变。300M checkpoint W-off：
+  12 局 comp24 n=4、keep3=0；96 局 comp24 **n=20**、keep3=1、benefit=0、qualified=0，
+  整体 rank3.740/top4 71.9%。候选 rerank 仍未把 benefit 拉起来；说明即使动作级搜索，
+  comp head 的终局预测也不足以形成真阵容（或预测/动作空间不匹配）。下一步转 acceptance/
+  卡池可达性审计，不再继续同方向盲训。

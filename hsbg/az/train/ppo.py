@@ -4179,6 +4179,61 @@ class PPOSelfPlayPolicy(Policy):
                          "logprob": float(logprob), "value": float(value),
                          "forced": bool(forced)})
 
+    def _comp_rerank(self, game: Any, seat: int, f: Any, c: Any, mask: Any,
+                     base_action: int) -> int:
+        """Phase C：对 top-k 候选动作做一次局面预测重排（eval 专用）。
+
+        仅在 HSBRSIM_COMP_RERANK_K>0 时启用；用 comp head 预测
+        keep3+benefit+0.5*amp 作为候选分数。默认关闭，训练路径不变。
+        """
+        try:
+            k = int(os.environ.get("HSBRSIM_COMP_RERANK_K", "0") or 0)
+            if k <= 0 or self.eval_fn is None or self._cplan is None:
+                return int(base_action)
+            model = getattr(self.eval_fn, "model", None)
+            if model is None:
+                return int(base_action)
+            logits, _v = self.eval_fn.logits(f, c, mask)
+            legal = np.flatnonzero(np.asarray(mask, dtype=bool))
+            if legal.size == 0:
+                return int(base_action)
+            order = legal[np.argsort(np.asarray(logits)[legal])[-max(1, k):]]
+            cands = [int(base_action)] + [int(x) for x in order]
+            from .common import load_engine  # noqa: PLC0415
+            from .entity_model import forward_comp_model  # noqa: PLC0415
+            torch = self.eval_fn.torch
+            E = load_engine()
+            state = game.state_json()
+            dev = self.eval_fn.device
+
+            def _score(cand: int) -> float:
+                g2 = E.Game.from_json(state)
+                g2.step(int(seat), int(cand))
+                if g2.is_over():
+                    return -1e9
+                f2, c2, m2 = self._observe(g2, int(seat))
+                x = torch.from_numpy(np.ascontiguousarray(
+                    self.eval_fn._normalize(np.atleast_2d(f2)))).to(dev)
+                cc = torch.from_numpy(np.ascontiguousarray(
+                    np.atleast_2d(np.asarray(c2, dtype=np.int64)))).to(dev)
+                mm = torch.from_numpy(np.ascontiguousarray(
+                    np.atleast_2d(np.asarray(m2, dtype=bool)))).to(dev)
+                with torch.no_grad():
+                    _cl, pred = forward_comp_model(model, x, cc, mm)
+                if pred is None:
+                    return -1e9
+                p = torch.sigmoid(pred.reshape(1, -1)).cpu().numpy()[0]
+                return float(p[0] + p[1] + (0.5 * p[2] if p.size > 2 else 0.0))
+
+            best, best_s = int(base_action), _score(int(base_action))
+            for cand in cands:
+                s = _score(cand)
+                if s > best_s:
+                    best, best_s = int(cand), s
+            return best
+        except BaseException:  # noqa: BLE001 - eval 优化失败就回退原动作
+            return int(base_action)
+
     def decide(self, game: Any, seat: int) -> Decision:
         seat = int(seat)
         f, c, mask = self._observe(game, seat)
@@ -4219,6 +4274,8 @@ class PPOSelfPlayPolicy(Policy):
                     a, lp, value = self.eval_fn.act(f, c, mask,
                                                     float(self.config.temperature), seed,
                                                     bias=abias)
+            if int(os.environ.get("HSBRSIM_COMP_RERANK_K", "0") or 0) > 0:
+                a = self._comp_rerank(game, seat, f, c, mask, int(a))
             # 搜索作为行为策略（默认关闭）：fast-act 路径同样在采样后混合
             mix = None
             if (self._mix is not None and self._mix.enabled and not guard_forced
