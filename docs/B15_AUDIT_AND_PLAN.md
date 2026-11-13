@@ -506,3 +506,6 @@ python scripts/point_report.py --help
   spec25/target-only W1.0/keep.5/final.2/aux.2/step.05，forced tier5，3 human/p0.5/p50；
   3,042,378 decisions；final human panel rank **6.073**/top4 **13.5%**、strength402.5；
   W-off 320 局（B2 spec）进行中。更长课程没有改善 final human，待 W-off 结果。
+- **B2-课程 comp24 3M W-off（B2 spec，tier5，320 局）**：整体 rank3.400/top4 80.6%、
+  t5 89.2%、survive12 79.7%；comp24 **n=49、keep3=1、benefit=0、qualified=0**；
+  18/25 套样本<20。3M 更长 target 课程仍未产生合格 comp24；继续同方向无依据。
