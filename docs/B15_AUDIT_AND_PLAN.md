@@ -523,3 +523,7 @@ python scripts/point_report.py --help
   - comp24 strong 1M（31 套）：0/31
   说明：3M 课程反而损失了 B2 下 comp24 的部分成型；放宽口径后仍不是“全学会”，但可用于
   识别 partial 套（comp24/25）。
+- **acceptance 统一进 eval**：`b15_comp_eval_human.py` 新增 `--spec/--accept-min-keep/
+  --accept-mode/--accept-min-qual/--judge`；不再硬编码 current spec；输出新增
+  `keep>=2&(benefit|amp)` 列和 relaxed 判定。12 局 smoke（B2 spec）正确显示 25 套/relaxed 0/25；
+  后续 B2 课程评估统一用该口径。默认 strict 行为保留，避免误改旧报告。
