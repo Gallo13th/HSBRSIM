@@ -502,3 +502,7 @@ python scripts/point_report.py --help
   selector 目标 **24 龙-希望信使**（n=194、near .227、mean .267、coverage_gap .5）。
   产物 `artifacts/b15_curriculum/b2_25_review.{json,md}`、`b2_25_replay.json`。
   后续 B2 单套课程从 comp24 开始，仍按 N=20 验收。
+- **B2-课程 comp24 3M**：`runs/b15_b2course_24_3m`，从 comp24 strong 1M checkpoint 继续，
+  spec25/target-only W1.0/keep.5/final.2/aux.2/step.05，forced tier5，3 human/p0.5/p50；
+  3,042,378 decisions；final human panel rank **6.073**/top4 **13.5%**、strength402.5；
+  W-off 320 局（B2 spec）进行中。更长课程没有改善 final human，待 W-off 结果。
