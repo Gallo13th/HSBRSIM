@@ -442,3 +442,8 @@ python scripts/point_report.py --help
   整体 rank3.43/top4 82.0%、t5 92.9%、survive12 79.3%。两套 dry-run 均未把 near 变 true：
   低权重 target-only 1M 不足以学会；全局 rank 也下降。下一步需 action-level 或更强 target 课程，
   并补足每套 N=20 采样（comp20 只有 15）。
+- **Phase C comp24 强 target-only 1M**：`runs/b15_phasec_24_strong_1m`（W=1.0/keep=.5/final=.2/
+  aux=.2）1,005,798 decisions；final human rank **5.760**/top4 **22.9%**（比 300M 的 6.073/19.8
+  好），W-off 320 局整体 rank3.472/top4 80.3%；但 comp24 n=53、keep3=0、benefit=0、
+  comp24 qualified=0，全局仅 1 套偶然合格。结论：更强 target 改善了通用 rank，但仍不能把
+  comp24 变成 keep3+benefit；单套弱/强 target-only 1M 都不够，需 action-level rerank 或改 acceptance。
