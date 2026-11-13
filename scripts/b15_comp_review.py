@@ -296,7 +296,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     reviews: List[Dict[str, Any]] = []
     for path in args.input:
         try:
-            obj = json.load(open(path, encoding="utf-8"))
+            if str(path).endswith(".jsonl"):
+                obj = [json.loads(line) for line in open(path, encoding="utf-8")
+                       if line.strip()]
+            else:
+                obj = json.load(open(path, encoding="utf-8"))
         except Exception as exc:  # noqa: BLE001
             print(f"[phase-a] skip {path}: {exc}", file=sys.stderr)
             continue

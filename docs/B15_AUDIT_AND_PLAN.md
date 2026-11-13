@@ -459,3 +459,7 @@ python scripts/point_report.py --help
   整体 rank3.740/top4 71.9%。候选 rerank 仍未把 benefit 拉起来；说明即使动作级搜索，
   comp head 的终局预测也不足以形成真阵容（或预测/动作空间不匹配）。下一步转 acceptance/
   卡池可达性审计，不再继续同方向盲训。
+- **Phase B 持久化修复**：发现 comp_review 只存在 `meta`，而训练 JSONL 会 strip `games_meta`；
+  新增 `HSBRSIM_COMP_REVIEW_DUMP=<dir>`，每个 collect batch 把 games_meta 落盘为
+  `games_meta_<ms>.jsonl`；`b15_comp_review` 支持 JSONL 输入。2 局 smoke：370 decisions、
+  games_meta 2 局可复盘、replay 索引正常。默认关闭，不影响训练。

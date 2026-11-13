@@ -550,6 +550,17 @@ def collect_ppo_batch_parallel(model: Any, config: Optional[CollectConfig] = Non
     batch.meta.update({"collect_seconds": time.time() - t0,
                        "collect": {k: v for k, v in meta_out.items()
                                    if k != "games_meta"}})
+    # Phase B：comp_review 数据默认只存在 meta 里，训练日志会 strip；需要显式落盘。
+    _dump = os.environ.get("HSBRSIM_COMP_REVIEW_DUMP", "").strip()
+    if _dump and meta_out.get("games_meta"):
+        try:
+            os.makedirs(_dump, exist_ok=True)
+            _p = os.path.join(_dump, f"games_meta_{int(time.time() * 1000)}.jsonl")
+            with open(_p, "w", encoding="utf-8") as _f:
+                for _m in meta_out["games_meta"]:
+                    _f.write(json.dumps(_m, ensure_ascii=False, default=str) + "\n")
+        except BaseException:  # noqa: BLE001
+            pass
     return batch, batch.meta
 
 
