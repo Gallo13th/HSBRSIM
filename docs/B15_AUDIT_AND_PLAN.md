@@ -480,3 +480,8 @@ python scripts/point_report.py --help
   top4 73.0%、t5 97.1%；comp03 n=4、keep3=0；comp15 n=1、keep3=0；comp29 无样本；
   qualified 仍 0。说明把上限从 5 放到 6 本身不够（策略仍不买/凑不齐），但 tier5 审计确认
   03/15/29 在 t5 物理不可达，B 方向仍需改 keep 集合或提高上限+更强目标动作。
+- **B 可达性校验工具**：`tools/check_comp_t5_reachability.py`；`--max-tier 5` 结果 **25/31 可达**：
+  03、11、15、16、23、29 不可达（03/15/29 keep<=t5 不足 3；11/16/23 beneficiary card 在 tier6）；
+  `--max-tier 6` 结果 **31/31 可达**。因此 B 的最小修法是：**要么允许 tier6，要么排除/替换这 6 套**；
+  仅改 keep 集合不足，因为 11/16/23 的 beneficiary 卡本身在 tier6。当前 tier6 对照 eval 仍 0 合格，
+  说明可达性修完后还需要动作/课程信号，但先固定 spec 可达性是必要的。
