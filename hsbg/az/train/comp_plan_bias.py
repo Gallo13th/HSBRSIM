@@ -226,6 +226,14 @@ class CompPlanBias:
             try:
                 self.spec = CompPlanSpec(
                     spec_path or str(getattr(cfg, "comp_plan_spec", "") or ""))
+                # Phase C：单套课程只保留目标 comp，其它 30 套不进 soft bias。
+                _only = os.environ.get("HSBRSIM_COMP_PLAN_ONLY", "").strip()
+                if _only and self.spec is not None:
+                    if _only in self.spec.comps:
+                        self.spec.comps = {_only: self.spec.comps[_only]}
+                    else:
+                        self.enabled = False
+                        self.spec = None
             except Exception:  # noqa: BLE001 - 规格缺失就整体关闭（不中断训练）
                 self.enabled = False
                 self.spec = None

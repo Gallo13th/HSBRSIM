@@ -428,3 +428,12 @@ python scripts/point_report.py --help
   （near 0.187、mean 0.247、coverage_gap 0.5）。产物
   `artifacts/b15_curriculum/phase_b_final300.{json,md}` 与 `replay_index_final300.json`。
   注：这是终局盘面 dry-run；真正的 t5/8/12/15+ledger 数据需 Phase C 采集。
+- **Phase C dry-run 开始**：`comp_plan_bias` 新增 `HSBRSIM_COMP_PLAN_ONLY=<id>`，只保留目标套
+  （默认不设置=31 套旧行为；测试 target-only 通过）。两套 1M：
+  - comp24 龙-希望信使：从 300M + trainer，target_w=.25/keep=.1/final=.05/aux=.1，
+    forced upgrade，3 human/p0.5/p50；1,011,210 decisions；final human panel rank6.135/top4 13.5%；
+    W-off 320 局：comp24 n=48、keep3=1、benefit=0、qualified=0；整体 rank3.6/top4 75.3%、t5 86.3%。
+  - comp20 野猪人-抉择：同配置 1,043,525 decisions；final human rank6.156/top4 16.7%；
+    W-off 256 局待完成。
+  结论：低权重 target-only 1M 没有把 near 变成 true，且全局 rank 下降；需考虑更像 action-level
+  rerank/更强 target 课程，不能把 1M 当作学会。

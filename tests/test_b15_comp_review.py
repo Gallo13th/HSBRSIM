@@ -108,3 +108,14 @@ def test_snapshot_schema():
     })
     assert s["turn"] == 8 and s["tier"] == 5
     assert s["board"] == [896] and s["hand"] == [2598] and s["shop"] == [3427]
+
+
+def test_target_only_filter(monkeypatch):
+    from hsbg.az.train.ppo import CollectConfig
+    from hsbg.az.train.comp_plan_bias import CompPlanBias
+    monkeypatch.setenv("HSBRSIM_COMP_PLAN_ONLY", "24")
+    cp = CompPlanBias(CollectConfig(comp_plan_w=1.0,
+                                    comp_plan_spec=os.path.join(
+                                        ROOT, "data", "comp_bias_current.json")))
+    assert cp.spec is not None
+    assert list(cp.spec.comps) == ["24"]
