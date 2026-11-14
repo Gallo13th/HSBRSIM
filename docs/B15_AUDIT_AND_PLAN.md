@@ -540,3 +540,9 @@ python scripts/point_report.py --help
   death_turn_p50 15；但 relaxed keep2+(benefit|amp) **0/25**，keep2 仅 42/320，
   k2ba 24；说明 low-pressure 目标成功（几乎都活到 15/第一），但阵容仍未学出；
   需要在这种低压力下加入目标 comp 的逐决策/动作信号，或重新设计 reward 权重。
+- **低压力 300M 启动（reward 偏强度）**：从 `b15_lowpressure_1m` 续训 `runs/b15_lowpressure_300m`：
+  bot-only（HB seats=0）、soft comp W1.0/B2 spec25、continue/max turn15、forced tier5；
+  `RANK_UTILITY_COEF=0`（rank 不作为 reward，仅保留 critic 辅助头）、
+  `TERMINAL_STRENGTH_COEF=2.0`、`LATE_GROWTH_COEF=1.0`、late alive bonus、step reward .05；
+  `STOP=300M`、max updates=10000、minutes=1500。启动 0.25M 时 5.5k dec/s、aux .515。
+  30 分钟汇报已恢复（schedule-eef0...）。
