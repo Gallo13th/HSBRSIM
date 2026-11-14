@@ -563,3 +563,9 @@ python scripts/point_report.py --help
   strength p50 **663.0**（50M 621→60M 663）；relaxed keep≥2+(benefit|amp) **1/25 PASS**：
   **comp24 龙-希望信使 n=57、qual=17、mean_keep1.42、max keep4**。这是低压力课程第一次
   出现可验收的 partial comp；其余 24 套仍未过。继续 300M 预算观察是否扩散。
+- **低压力 300M 完成（final）**：`runs/b15_lowpressure_300m` 300,059,105 decisions，
+  elapsed 79428s，illegal=0；final human 96 rank **5.781**/top4 **17.7%**（panel 6.032/16.8）。
+  final t15 bot-only W-off 320 局：rank1.541/top4 98.4%、t5 99.3%、survive12 99.1%、
+  strength p50 **630.0**；relaxed keep≥2+(benefit|amp) **0/25**（comp24 n58 qual9，
+  差 3 个 qual）。历程峰值：250M 2/25（comp17+comp24），60–240M 多次 1/25（comp24）；
+  说明强度/课程能产生间歇 partial comp，但不能在 300M 内稳定扩散。300M 后无训练，定时任务暂停。
