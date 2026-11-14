@@ -546,3 +546,6 @@ python scripts/point_report.py --help
   `TERMINAL_STRENGTH_COEF=2.0`、`LATE_GROWTH_COEF=1.0`、late alive bonus、step reward .05；
   `STOP=300M`、max updates=10000、minutes=1500。启动 0.25M 时 5.5k dec/s、aux .515。
   30 分钟汇报已恢复（schedule-eef0...）。
+- **低压力 300M 10M t15 W-off（320 局）**：rank1.625/top4 99.1%、survive12 99.4%、
+  death_turn_p50 15、strength p50 604.5；relaxed keep≥2+(benefit|amp) **0/25**。
+  低压力/15 回合目标稳定达成，但 comp 结构仍未出现；继续 300M 预算观察。
