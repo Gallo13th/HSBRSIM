@@ -549,3 +549,6 @@ python scripts/point_report.py --help
 - **低压力 300M 10M t15 W-off（320 局）**：rank1.625/top4 99.1%、survive12 99.4%、
   death_turn_p50 15、strength p50 604.5；relaxed keep≥2+(benefit|amp) **0/25**。
   低压力/15 回合目标稳定达成，但 comp 结构仍未出现；继续 300M 预算观察。
+- **低压力 300M 20M t15 W-off（319 局）**：rank1.643/top4 99.06%、t5 99.3%、
+  survive12 99.7%、strength p50 604.0；relaxed keep≥2+(benefit|amp) **0/25**。
+  20M 仍只有低压力/强度，没有 comp 结构；继续预算观察。
