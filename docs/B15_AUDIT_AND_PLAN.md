@@ -556,3 +556,6 @@ python scripts/point_report.py --help
   survive12 99.7%、strength p50 **671.0**（20M 604→30M 671，强度在增长）；
   relaxed keep≥2+(benefit|amp) 仍 **0/25**。低压力下强度奖励有效，但 comp 结构仍未出现；
   继续预算观察强度是否转化为目标卡组合。
+- **低压力 300M 50M t15 W-off（320 局）**：rank1.613/top4 99.7%、t5 99.3%、
+  survive12 99.4%、strength p50 **621.0**（30M 671→50M 621，回落）；relaxed **0/25**。
+  50M human eval 5.917/11.5%。强度奖励没有持续转化为更高 t15 强度/comp；继续预算但记录。
