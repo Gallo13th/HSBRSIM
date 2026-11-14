@@ -552,3 +552,7 @@ python scripts/point_report.py --help
 - **低压力 300M 20M t15 W-off（319 局）**：rank1.643/top4 99.06%、t5 99.3%、
   survive12 99.7%、strength p50 604.0；relaxed keep≥2+(benefit|amp) **0/25**。
   20M 仍只有低压力/强度，没有 comp 结构；继续预算观察。
+- **低压力 300M 30M t15 W-off（320 局）**：rank1.494/top4 100%、t5 99.6%、
+  survive12 99.7%、strength p50 **671.0**（20M 604→30M 671，强度在增长）；
+  relaxed keep≥2+(benefit|amp) 仍 **0/25**。低压力下强度奖励有效，但 comp 结构仍未出现；
+  继续预算观察强度是否转化为目标卡组合。
