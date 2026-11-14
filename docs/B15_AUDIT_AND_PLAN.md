@@ -559,3 +559,7 @@ python scripts/point_report.py --help
 - **低压力 300M 50M t15 W-off（320 局）**：rank1.613/top4 99.7%、t5 99.3%、
   survive12 99.4%、strength p50 **621.0**（30M 671→50M 621，回落）；relaxed **0/25**。
   50M human eval 5.917/11.5%。强度奖励没有持续转化为更高 t15 强度/comp；继续预算但记录。
+- **低压力 300M 60M t15 W-off（320 局）**：rank1.534/top4 99.4%、t5/survive 100%、
+  strength p50 **663.0**（50M 621→60M 663）；relaxed keep≥2+(benefit|amp) **1/25 PASS**：
+  **comp24 龙-希望信使 n=57、qual=17、mean_keep1.42、max keep4**。这是低压力课程第一次
+  出现可验收的 partial comp；其余 24 套仍未过。继续 300M 预算观察是否扩散。
