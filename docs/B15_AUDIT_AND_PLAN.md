@@ -585,3 +585,7 @@ python scripts/point_report.py --help
   的 `grant_trinket` 路径未检查。已把 ban 移入 `trinket_eligible`，重编译引擎；32 局 smoke
   3037=0；clean 320 局 max **4,407**、median 824.5、p90 1,689、≥10k 0，comp **0/25**。
   此前 13k 仍是加重护手（Orb 获取），不是 comp；25k 与 13k 只是获取回合/叠层不同。
+- **B15 v2 启动（2026-11-15 19:24）**：`runs/b15_lowpressure_300m_v2`，从 final 300M
+  checkpoint 续训（fresh optimizer），固定 ban `BG36_MagicItem_414`；LR **6e-6**（min ratio 0.8），
+  KL anchor β **0.3 → 0.3**（iterations 100000，不衰减）；其余同低压力配方（W1/keep0.2/t15/
+  bot-only/rank0/strength2/growth1）。首 5 iter ~6.0k dec/s，illegal=0，anchor_coef=0.3。

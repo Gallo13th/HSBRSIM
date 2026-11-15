@@ -114,6 +114,9 @@ COMP_AUX_COEF="${COMP_AUX_COEF:-0}"
 FORCED_UPGRADE_MAX_TIER="${FORCED_UPGRADE_MAX_TIER:-5}"
 FORCED_UPGRADE_MARGIN="${FORCED_UPGRADE_MARGIN:-0}"
 TARGET_KL="${TARGET_KL:-0.02}"
+ANCHOR_BETA="${ANCHOR_BETA:-0.1}"
+ANCHOR_ITERATIONS="${ANCHOR_ITERATIONS:-100000}"
+ANCHOR_BETA_TAIL="${ANCHOR_BETA_TAIL:-0.1}"
 ENTROPY_COEF="${ENTROPY_COEF:-0.001}"
 MAX_GRAD_NORM="${MAX_GRAD_NORM:-1.0}"
 # per-episode 长强加权（B06）：none=关闭（默认，逐位等价旧行为）；adv=缩放 advantage
@@ -267,7 +270,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --records-dtype fp32 --ipc-mode shm --ipc-shm-slots 2 --collect-sha 0
   --pipeline 1 --pipeline-guard warn --keep-versions 3
   --snapshot-every "$SNAPSHOT_EVERY" --keep-snapshots "$KEEP_SNAPSHOTS"
-  --anchor-beta 0.1 --anchor-iterations 100000 --anchor-beta-tail 0.1
+  --anchor-beta "$ANCHOR_BETA" --anchor-iterations "$ANCHOR_ITERATIONS" --anchor-beta-tail "$ANCHOR_BETA_TAIL"
   --eval-every-decisions 10000000 --eval-first-decisions "$EVAL_FIRST_DECISIONS" \
   --eval-games 96 --eval-seats 8
   --eval-seed-base 420000 --eval-async 1 --eval-device "$EVAL_DEVICE"
