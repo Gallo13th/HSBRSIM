@@ -569,3 +569,7 @@ python scripts/point_report.py --help
   strength p50 **630.0**；relaxed keep≥2+(benefit|amp) **0/25**（comp24 n58 qual9，
   差 3 个 qual）。历程峰值：250M 2/25（comp17+comp24），60–240M 多次 1/25（comp24）；
   说明强度/课程能产生间歇 partial comp，但不能在 300M 内稳定扩散。300M 后无训练，定时任务暂停。
+- **终局阵容可视化**：`scripts/b15_lineup_viz.py` 生成低压力 300M final W-off 的
+  `lineups_lp300m_strength.png`（按强度 top10）与 `lineups_lp300m_comp.png`（按 comp 接近度 top10），
+  含 strength 分布、keep 分布、strength-vs-keep；高强局 keep0/1，comp-near 局 keep2/3 但
+  benefit/payoff 不成立。
