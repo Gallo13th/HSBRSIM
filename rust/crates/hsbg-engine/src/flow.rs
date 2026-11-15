@@ -763,6 +763,16 @@ impl Game {
         {
             return false;
         }
+        // 全局 ban 必须覆盖所有获取路径（普通报价、随机 Orb、发现/替换等），
+        // 否则 `BG36_MagicItem_414` 会通过 Orb 绕过只过滤 offer 的旧逻辑。
+        if self
+            .cfg
+            .banned_trinkets
+            .iter()
+            .any(|x| x == &db().get(t).id)
+        {
+            return false;
+        }
         script(t)
             .and_then(|s| s.offer_ok)
             .is_none_or(|ok| ok(self, p))

@@ -579,3 +579,9 @@ python scripts/point_report.py --help
   的指纹，不是 comp。修正 eval 默认 ban 后，final 320 局 max 从 25,242 降到 **13,329**，
   median 828.5、p90 1,674；comp24 反而 **1/25 PASS**（不再 0/25）。此前 high-strength 图表和
   final 0/25 结论受此污染，已生成 ban 后的正确图表/HTML/CSV。
+- **13k 高强的真正来源：Orb of the Unknown 绕过 offer-only ban**。即使设置
+  `HSBRSIM_BAN_TRINKETS=BG36_MagicItem_414`，`lp300m_ban_trinket320` 的 top 盘面仍带
+  trinket 3037（加重护手），因为旧 ban 只过滤 `offer_trinkets`，而 `Orb of the Unknown`
+  的 `grant_trinket` 路径未检查。已把 ban 移入 `trinket_eligible`，重编译引擎；32 局 smoke
+  3037=0；clean 320 局 max **4,407**、median 824.5、p90 1,689、≥10k 0，comp **0/25**。
+  此前 13k 仍是加重护手（Orb 获取），不是 comp；25k 与 13k 只是获取回合/叠层不同。
