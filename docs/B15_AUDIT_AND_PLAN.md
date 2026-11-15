@@ -573,3 +573,9 @@ python scripts/point_report.py --help
   `lineups_lp300m_strength.png`（按强度 top10）与 `lineups_lp300m_comp.png`（按 comp 接近度 top10），
   含 strength 分布、keep 分布、strength-vs-keep；高强局 keep0/1，comp-near 局 keep2/3 但
   benefit/payoff 不成立。
+- **重大 eval bug：加重护手未在 W-off eval 中 ban**。训练 launcher 默认 ban `BG36_MagicItem_414`
+  （Weighted Gauntlet），但 `b15_comp_eval_human` 未传 `HSBRSIM_BAN_TRINKETS`，导致 eval 允许该
+  trinket；25,242 的 top 盘面 7 个随从全 ~3,585/3,591，正好是 +7/+7 每回合翻倍（7*2^9=3584）
+  的指纹，不是 comp。修正 eval 默认 ban 后，final 320 局 max 从 25,242 降到 **13,329**，
+  median 828.5、p90 1,674；comp24 反而 **1/25 PASS**（不再 0/25）。此前 high-strength 图表和
+  final 0/25 结论受此污染，已生成 ban 后的正确图表/HTML/CSV。

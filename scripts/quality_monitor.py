@@ -427,6 +427,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                           "casts_on_carrier_turn": 0,
                           "board_start": [str(m.get("card")) for m in (pj.get("board") or [])],
                           "board_detail": _board_detail(pj),
+                          "trinkets": pj.get("trinkets") or [],
                           "board_end": None})
         acted = False
         for p in range(8):
@@ -1177,6 +1178,7 @@ def main() -> int:
                 "strength": _last.get("strength"),
                 "board": list(_last.get("board_end") or []),
                 "board_detail": list(_last.get("board_end_detail") or []),
+                "trinkets": _last.get("trinkets") or [],
             })
         out["boards"] = _boards
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)

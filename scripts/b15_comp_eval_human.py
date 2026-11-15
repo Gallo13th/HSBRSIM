@@ -62,6 +62,8 @@ def main() -> int:
                     default="benefit_or_amp")
     ap.add_argument("--accept-min-qual", type=int, default=12)
     ap.add_argument("--judge", choices=("strict", "relaxed"), default="strict")
+    ap.add_argument("--ban-trinkets", default=os.environ.get(
+        "HSBRSIM_BAN_TRINKETS", "BG36_MagicItem_414"))
     args = ap.parse_args()
     qout = os.path.join("runs", "b15_human_eval", args.tag + ".json")
     os.makedirs(os.path.dirname(qout), exist_ok=True)
@@ -70,6 +72,7 @@ def main() -> int:
     env["HSBRSIM_COMP_PLAN_KEEP_W"] = str(float(args.keep_w))
     env["HSBRSIM_COMP_PLAN_MODE"] = str(args.mode)
     env["HSBRSIM_COMP_PLAN_SPEC"] = args.spec
+    env["HSBRSIM_BAN_TRINKETS"] = str(args.ban_trinkets or "")
     # W-off 只关 comp 偏置；强制升本规则是训练/部署的一部分，默认保留。
     env.setdefault("HSBRSIM_FORCE_UPGRADE", "1")
     env.setdefault("HSBRSIM_FORCE_UPGRADE_MAX_TIER", "5")
