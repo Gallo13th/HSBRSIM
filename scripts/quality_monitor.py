@@ -208,6 +208,21 @@ def _board_stats(pj: dict) -> dict:
     return {"strength": strength, "count": len(board)}
 
 
+def _board_detail(pj: dict) -> list[dict]:
+    """盘面卡片明细；名称/种族由离线 viz 补。"""
+    out = []
+    for m in (pj.get("board") or []):
+        out.append({
+            "card": int(m.get("card") or 0),
+            "atk": int(m.get("atk") or 0),
+            "hp": int(m.get("hp") or 0),
+            "tier": int(m.get("tier") or 0),
+            "golden": bool(m.get("golden", False)),
+            "id": str(m.get("id") or ""),
+        })
+    return out
+
+
 def _board_sig(game, seat: int = 0) -> list[str]:
     """棋盘卡牌序列（**顺序敏感**）：换位的净效果就看这个签名是否变化。"""
     pj = json.loads(game.player_json(int(seat)))
@@ -411,6 +426,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                           "shop_carrier_ids": shop_carriers,
                           "casts_on_carrier_turn": 0,
                           "board_start": [str(m.get("card")) for m in (pj.get("board") or [])],
+                          "board_detail": _board_detail(pj),
                           "board_end": None})
         acted = False
         for p in range(8):
@@ -548,6 +564,8 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                 game.step(0, a)
                 # 只取「learner 行动后、战斗前」的盘面，避免战斗死亡污染净盘面判定
                 turns[-1]["board_end"] = _board_sig(game)
+                turns[-1]["board_end_detail"] = _board_detail(
+                    json.loads(game.player_json(0)))
             else:
                 game.bot_play(p)
         if not acted and not game.is_over():
@@ -1158,6 +1176,7 @@ def main() -> int:
                 "tier": _last.get("tier"),
                 "strength": _last.get("strength"),
                 "board": list(_last.get("board_end") or []),
+                "board_detail": list(_last.get("board_end_detail") or []),
             })
         out["boards"] = _boards
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)

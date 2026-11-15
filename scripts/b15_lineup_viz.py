@@ -32,19 +32,24 @@ def _font(size: int = 11):
     return fm.FontProperties(size=size)
 
 
-def _names(board: List[Any]) -> List[str]:
+def _cards(board: List[Any], detail: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     out = []
-    for x in board:
-        if isinstance(x, dict):
-            c = x.get("card", x.get("cid"))
-        else:
-            c = x
+    for i, x in enumerate(board):
+        c = x.get("card", x.get("cid")) if isinstance(x, dict) else x
         try:
             c = int(c)
         except (TypeError, ValueError):
             c = 0
         meta = CL.CAT.get(c) or {}
-        out.append(str(meta.get("name_zh") or c))
+        d = detail[i] if i < len(detail) else {}
+        out.append({
+            "card": c,
+            "name": str(meta.get("name_zh") or c),
+            "atk": int(d.get("atk") or 0),
+            "hp": int(d.get("hp") or 0),
+            "tier": int(d.get("tier") or 0),
+            "golden": bool(d.get("golden") or False),
+        })
     return out
 
 
@@ -72,7 +77,7 @@ def main() -> int:
             "keep": int(m.get("keep_hits", 0)),
             "benefit": bool(m.get("benefit_ok")),
             "amp": bool(m.get("amp")),
-            "names": _names(b.get("board") or []),
+            "cards": _cards(b.get("board") or [], b.get("board_detail") or []),
         })
     ss = np.asarray([r["strength"] for r in rows], dtype=float)
     keeps = np.asarray([r["keep"] for r in rows], dtype=int)
@@ -152,9 +157,11 @@ def main() -> int:
         a.text(0.04, 0.90, f"keep={r['keep']}  benefit={r['benefit']}  amp={r['amp']}  "
                           f"place={r['placement']} turn={r['turn']}",
                 transform=a.transAxes, color="#ffd166", fontproperties=_font(8.5))
-        for j, name in enumerate(r["names"][:7]):
-            a.text(0.04, 0.77 - j * 0.11, f"{j+1}. {name}", transform=a.transAxes,
-                   color="#dbe7f7", fontproperties=_font(9.5))
+        for j, cd in enumerate(r["cards"][:7]):
+            col = "#ffd166" if cd["golden"] else "#dbe7f7"
+            a.text(0.04, 0.77 - j * 0.105,
+                   f"{j+1}. {cd['name']}  {cd['atk']}/{cd['hp']}",
+                   transform=a.transAxes, color=col, fontproperties=_font(8.8))
 
     fig.text(0.5, 0.005,
              "strength = 整场 7 格 Σ(atk+hp)，不是单随从；death_strength_p50 只统计死亡/失败盘面，不是全体终局。",
