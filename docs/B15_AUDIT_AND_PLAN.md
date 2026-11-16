@@ -593,3 +593,8 @@ python scripts/point_report.py --help
 - **v2 暂停**：244,343,077 decisions（约 244M），最新 model/trainer 12:16；用户要求暂停，未完成 300M。
 - **Astra/DeepSeek 两轮终审**：设计/实现已完成，但 Astra 两轮均 **FAIL**（BC、split 泄漏、guard、strict payoff、gate、free/ban、BC 回滚、版本冲突等），未启动课程训练。
 - **capture pilot**：320 游戏采集到 8 条 capture，`clean_verified=False`、`replay_ready=0`；真实 mask/state replay 仍不足，不能训练。
+- **2026-11-16 继续修复结果**：capture 数量问题已修到 320（`artifacts/b15_replay_v4/validate.json`：
+  320/320 episodes/groups 通过引擎校验，ban_hits=0）；但 **strict_success=0 / replay_ready=0**。
+  目标 comp24 capture（soft W2/keep0.5）64 局仅 19 条通过引擎校验、0 strict success；
+  `COMP_PLAN_MODE=must` capture 启动即 actor exit=1（未产生数据）。
+  Astra V3 仍 FAIL；未启动课程训练。
