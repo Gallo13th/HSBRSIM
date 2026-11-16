@@ -2,14 +2,14 @@
 
 > 目标：在 AutoTavern 的 Rust 引擎 `hsbg_engine` 上训练 AlphaZero 风格智能体：
 > **不完全信息 MCTS + 8 座自对弈 + PPO**。
-> 唯一数据基线：官方 **37.0.0.255790**（`data/` + `data/p2/` + `rust/.../data/cards.json`）。
+> 唯一数据基线：官方 **37.0.2.256589**（2026-11-16 用户授权，替换历史 37.0.0.255790；`data/` + `data/p2/` + `rust/.../data/cards.json`）。
 > 唯一搜索/训练栈：`hsbg/az`。不要重新引入其它引擎、其它搜索或其它训练路线。
 
 ## 1. 目录
 
 ```text
 rust/                    # 唯一主引擎：hsbg_engine（AutoTavern TavernGym fork，MIT）
-data/                    # 37.0.0.255790 官方派生数据
+data/                    # 37.0.2.256589 官方派生数据（2026-11-16 授权）
 data/p2/                 # AutoTavern schema cards_37.json / MANIFEST
 hsbg/env/                # action_space_std（245+29）/ obs_std（3227+124）
 hsbg/az/                 # 唯一搜索/自对弈/训练栈（search/belief/puct/env_api + train/）

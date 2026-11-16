@@ -589,3 +589,7 @@ python scripts/point_report.py --help
   checkpoint 续训（fresh optimizer），固定 ban `BG36_MagicItem_414`；LR **6e-6**（min ratio 0.8），
   KL anchor β **0.3 → 0.3**（iterations 100000，不衰减）；其余同低压力配方（W1/keep0.2/t15/
   bot-only/rank0/strength2/growth1）。首 5 iter ~6.0k dec/s，illegal=0，anchor_coef=0.3。
+- **2026-11-16 14:32 用户决策**：版本基线锁定实际 `37.0.2.256589`；下一步先补采 clean replay。AGENTS 已更新授权。
+- **v2 暂停**：244,343,077 decisions（约 244M），最新 model/trainer 12:16；用户要求暂停，未完成 300M。
+- **Astra/DeepSeek 两轮终审**：设计/实现已完成，但 Astra 两轮均 **FAIL**（BC、split 泄漏、guard、strict payoff、gate、free/ban、BC 回滚、版本冲突等），未启动课程训练。
+- **capture pilot**：320 游戏采集到 8 条 capture，`clean_verified=False`、`replay_ready=0`；真实 mask/state replay 仍不足，不能训练。
