@@ -598,3 +598,9 @@ python scripts/point_report.py --help
   目标 comp24 capture（soft W2/keep0.5）64 局仅 19 条通过引擎校验、0 strict success；
   `COMP_PLAN_MODE=must` capture 启动即 actor exit=1（未产生数据）。
   Astra V3 仍 FAIL；未启动课程训练。
+- **一周前 best ckpt 搜索（2026-11-09/10）**：最好 human rank 为 `runs/az_stage300m_b13/eval/ckpt_080005726.pt`
+  （80M，5.5104 / top4 0.2083）；次优 `az_stage300m_b12/eval/ckpt_040016216.pt`（5.5729）。
+- **B13-80M A bias 复测**：free_base 96 局 rank2.0208/top4.9688，free_upbias w0.5
+  rank1.8854/top4 1.0；但两者 `upgrades_total=162` 完全相同、`upgrade_bias_meta=None`，
+  A3 upgrade_gain=0.0000、A4 tier3@t12=-0.0312 → **bias 在 eval 中实际未生效**，不是
+  checkpoint 差异；rollback 无法证明 A 失败/success。需先修 eval 的 upgrade bias 激活。
