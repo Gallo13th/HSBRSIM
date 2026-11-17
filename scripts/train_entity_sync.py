@@ -1065,7 +1065,7 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
                     if float(hero_power_w) > 0.0:
                         delta[_i] += float(hero_power_w)
                         _ch["buf"] += float(hero_power_w)
-                elif _k8 == "upgrade" and float(early_upgrade_w) > 0.0 and 2.0 <= _tt <= 5.0:
+                elif _k8 == "upgrade" and float(early_upgrade_w) > 0.0 and 2.0 <= _tt <= 8.0:
                     _ch["early_upg"] = _ch.get("early_upg", 0) + 1
                     delta[_i] += float(early_upgrade_w)
                     _ch["buf"] += float(early_upgrade_w)

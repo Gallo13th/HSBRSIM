@@ -75,6 +75,7 @@ LAM="${LAM:-0.995}"
 TIER_COEF="${TIER_COEF:-0.0}"
 LATE_GROWTH_COEF="${LATE_GROWTH_COEF:-0.0}"
 EARLY_UPGRADE_REWARD="${EARLY_UPGRADE_REWARD:-0.0}"
+UPGRADE_REWARD="${UPGRADE_REWARD:-0.0}"
 TARGET_REWARD_COEF="${TARGET_REWARD_COEF:-0.0}"
 TARGET_REWARD_COMP="${TARGET_REWARD_COMP:-}"
 TARGET_REWARD_CAP="${TARGET_REWARD_CAP:-0.6}"
@@ -322,7 +323,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --eval-panel human --eval-human-quantile auto --eval-human-baseline-bot 0
   --value-warmup-iters 5 --value-warmup-lr 0.001
   --value-warmup-minibatch 1024 --value-warmup-every 100
-  --upgrade-reward 0.0 --win-only-reward 0.0 --strength-reward-coef 0.0
+  --upgrade-reward "$UPGRADE_REWARD" --win-only-reward 0.0 --strength-reward-coef 0.0
   --golden-reward 0.0 --golden-t5-reward 0.0 --amp-board-reward 0.0
   --engine-board-reward 0.0 --survive-t12-reward 0.0 --t5plus-stat-reward 0.0
   --tier-timing-reward 0.0 --cheap-buy-penalty 0.0 --t5plus-buff-reward 0.0

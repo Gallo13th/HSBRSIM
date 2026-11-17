@@ -610,3 +610,7 @@ python scripts/point_report.py --help
   TARGET_REWARD_COEF=0.4/COMP=20，REPLAY_MANIFEST=v5/COMP=20/BC=0.001，
   LATE_GROWTH_COEF=0（避免与 target G 双计），ban BG36，bot-only t15，300M 目标。
   首 3 iter ~5.6k dec/s，illegal=0。
+- **2026-11-17 17:00 强化升本奖励训练**：`runs/b15_replay_comp20_upreward_300m`，从 B13-80M
+  重启；无 A（UPGRADE_BIAS_W=0）、FORCED_UPGRADE=0；`UPGRADE_REWARD=0.3` +
+  `EARLY_UPGRADE_REWARD=0.7`（turn2–8）；target comp20 0.4，replay BC 0.001；300M 预算。
+  首 4 iter ~6.3k dec/s，upgrade_hits≈687，illegal=0。
