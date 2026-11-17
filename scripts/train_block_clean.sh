@@ -74,6 +74,12 @@ CLIP="${CLIP:-0.2}"
 LAM="${LAM:-0.995}"
 TIER_COEF="${TIER_COEF:-0.0}"
 LATE_GROWTH_COEF="${LATE_GROWTH_COEF:-0.0}"
+EARLY_UPGRADE_REWARD="${EARLY_UPGRADE_REWARD:-0.0}"
+TARGET_REWARD_COEF="${TARGET_REWARD_COEF:-0.0}"
+TARGET_REWARD_COMP="${TARGET_REWARD_COMP:-}"
+TARGET_REWARD_CAP="${TARGET_REWARD_CAP:-0.6}"
+TARGET_REWARD_BASELINE_Q10="${TARGET_REWARD_BASELINE_Q10:-}"
+REPLAY_PREFERENCE_COEF="${REPLAY_PREFERENCE_COEF:-0.0}"
 LATE_GROWTH_MIN_TURN="${LATE_GROWTH_MIN_TURN:-15}"
 LATE_ALIVE_MIN_TURN="${LATE_ALIVE_MIN_TURN:-15}"
 LATE_ALIVE_BONUS="${LATE_ALIVE_BONUS:-0.0}"
@@ -111,6 +117,32 @@ COMP_PLAN_CYCLE_W="${COMP_PLAN_CYCLE_W:-0.8}"
 COMP_PLAN_KEEP_W="${COMP_PLAN_KEEP_W:-0}"
 COMP_FINAL_COEF="${COMP_FINAL_COEF:-0}"
 COMP_AUX_COEF="${COMP_AUX_COEF:-0}"
+# ── B15：升本 soft bias / replay 课程（空=不传；旧命令逐字不变）──
+UPGRADE_BIAS_W="${UPGRADE_BIAS_W:-}"
+UPGRADE_BIAS_B_MAX="${UPGRADE_BIAS_B_MAX:-}"
+UPGRADE_BIAS_BIAS_CAP="${UPGRADE_BIAS_BIAS_CAP:-}"
+UPGRADE_BIAS_TEMPO_CURVE="${UPGRADE_BIAS_TEMPO_CURVE:-}"
+UPGRADE_BIAS_HEALTH_FLOOR="${UPGRADE_BIAS_HEALTH_FLOOR:-}"
+UPGRADE_BIAS_HEALTH_FULL="${UPGRADE_BIAS_HEALTH_FULL:-}"
+UPGRADE_BIAS_RESERVE_GOLD="${UPGRADE_BIAS_RESERVE_GOLD:-}"
+UPGRADE_BIAS_TURN_MIN="${UPGRADE_BIAS_TURN_MIN:-}"
+UPGRADE_BIAS_LATE_TURN="${UPGRADE_BIAS_LATE_TURN:-}"
+UPGRADE_BIAS_MAX_TIER="${UPGRADE_BIAS_MAX_TIER:-}"
+UPGRADE_BIAS_DAMAGE_STOP="${UPGRADE_BIAS_DAMAGE_STOP:-}"
+REPLAY_MANIFEST="${REPLAY_MANIFEST:-}"
+REPLAY_BC_COEF="${REPLAY_BC_COEF:-}"
+REPLAY_AUX_COEF="${REPLAY_AUX_COEF:-}"
+REPLAY_TARGET_COMP="${REPLAY_TARGET_COMP:-}"
+REPLAY_MIN_QUALITY="${REPLAY_MIN_QUALITY:-}"
+CURRICULUM_STATE="${CURRICULUM_STATE:-}"
+COMP_PLAN_ONLY="${COMP_PLAN_ONLY:-}"
+CAPTURE_REPLAY_DIR="${CAPTURE_REPLAY_DIR:-}"
+MOVE_GUARD="${MOVE_GUARD:-1}"
+# 全 free 尾段：1=清掉所有 soft/guard/override（课程 progress>=0.75 时由 launcher 置 1）
+B15_FREE_TAIL="${B15_FREE_TAIL:-0}"
+# 固定必禁 ID（不可空；不允许继承空值绕过）
+BAN_TRINKETS_REQUIRED="BG36_MagicItem_414"
+BAN_TRINKETS="${BAN_TRINKETS-${HSBRSIM_BAN_TRINKETS-$BAN_TRINKETS_REQUIRED}}"
 FORCED_UPGRADE_MAX_TIER="${FORCED_UPGRADE_MAX_TIER:-5}"
 FORCED_UPGRADE_MARGIN="${FORCED_UPGRADE_MARGIN:-0}"
 TARGET_KL="${TARGET_KL:-0.02}"
@@ -173,6 +205,18 @@ if [ -n "$TS" ]; then
   [ -f "$TS" ] || die "TS 不存在: $TS（精确续训必须同时给 --checkpoint 与 --trainer-state）"
 fi
 [ -f scripts/train_entity_sync.py ] || die "缺 scripts/train_entity_sync.py"
+# ── B15 协议：ban fail-fast + free 尾段（不再硬编码 move_guard=1）──
+case ",$BAN_TRINKETS," in
+  *",$BAN_TRINKETS_REQUIRED,"*) : ;;
+  *) die "BAN_TRINKETS=$BAN_TRINKETS 缺少固定必禁 $BAN_TRINKETS_REQUIRED（空值也拒绝）" ;;
+esac
+export HSBRSIM_BAN_TRINKETS="$BAN_TRINKETS"
+if [ "$B15_FREE_TAIL" = "1" ]; then
+  FORCED_UPGRADE=0; COMP_BUY_BIAS=0; COMP_PLAN_W=0; COMP_PLAN_KEEP_W=0
+  COMP_PLAN_MODE=soft; UPGRADE_BIAS_W=0; UPGRADE_BIAS_TEMPO_CURVE=""
+  MOVE_GUARD=0; HB_SEATS=0; HB_P=0; SCRIPT_SEATS=0; FROZEN_SEATS=0
+  say "[free-tail] 全 free：forced/comp_buy/comp_plan/upgrade_bias/move_guard/human/script/frozen = 0"
+fi
 [ -f scripts/eval_panel.sh ] || die "缺 scripts/eval_panel.sh"
 [ "$STOP_DECISIONS" -ge 1000000 ] 2>/dev/null || die "STOP_DECISIONS 非法: $STOP_DECISIONS"
 
@@ -205,7 +249,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --minutes "$MINUTES" --seed "$SEED" --stop-at-decisions "$STOP_DECISIONS"
   --out "$OUT" --iterations 8000 --games "$GAMES"
   --arch entity --d-model 0 --n-layers 0 --n-heads 0
-  --move-head-split 0 --move-guard 1 --move-cap 3 --move-repeat-limit 2
+  --move-head-split 0 --move-guard "$MOVE_GUARD" --move-cap 3 --move-repeat-limit 2
   --archetype-bias-coef 0.0 --archetype-min-prob 0.6 --archetype-cache 0
   --sims 0 --determinizations 1 --opponent bot --behavior net
   --behavior-mix-eps 0.0 --behavior-mix-when carrier_or_spell
@@ -285,7 +329,9 @@ CMD=("$PY" scripts/train_entity_sync.py
   --tier-mix-reward 0.0 --lowtier-stat-penalty 0.0
   --tier-upgrade-discount-scope all --tier-upgrade-discount 0
   --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --late-alive-min-turn "$LATE_ALIVE_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
-  --early-upgrade-reward 0.0 --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
+  --early-upgrade-reward "$EARLY_UPGRADE_REWARD" --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
+  --target-reward-coef "$TARGET_REWARD_COEF" --target-reward-comp "$TARGET_REWARD_COMP" --target-reward-cap "$TARGET_REWARD_CAP"
+  --replay-preference-coef "$REPLAY_PREFERENCE_COEF"
   --chain-reward 0.0 --scaling-value-reward 0.0
   --scaling-value-model data/scaling_value/logit.npz
   --final-3500-reward 0.0 --final-20k-reward 0.0 --roll-bonus-t8t9 0.0
@@ -305,6 +351,35 @@ CMD=("$PY" scripts/train_entity_sync.py
   --dyn-curriculum 0 --dyn-start-seats 2 --dyn-max-seats 5 --dyn-p 0.75
   --script-seats "$SCRIPT_SEATS" --script-comps "$SCRIPT_COMPS"
   --dyn-threshold 0.1 --dyn-hold-decisions 10000000.0 --dyn-quality-games 96)
+
+# ── B15 soft upgrade bias / replay 课程（空=不传，保证旧命令逐字不变）──
+if [ -n "$UPGRADE_BIAS_W" ]; then
+  CMD+=(--upgrade-bias-w "$UPGRADE_BIAS_W")
+fi
+if [ -n "$UPGRADE_BIAS_B_MAX" ]; then CMD+=(--upgrade-bias-b-max "$UPGRADE_BIAS_B_MAX"); fi
+if [ -n "$UPGRADE_BIAS_BIAS_CAP" ]; then CMD+=(--upgrade-bias-bias-cap "$UPGRADE_BIAS_BIAS_CAP"); fi
+if [ -n "$UPGRADE_BIAS_TEMPO_CURVE" ]; then CMD+=(--upgrade-bias-tempo-curve "$UPGRADE_BIAS_TEMPO_CURVE"); fi
+if [ -n "$UPGRADE_BIAS_HEALTH_FLOOR" ]; then CMD+=(--upgrade-bias-health-floor "$UPGRADE_BIAS_HEALTH_FLOOR"); fi
+if [ -n "$UPGRADE_BIAS_HEALTH_FULL" ]; then CMD+=(--upgrade-bias-health-full "$UPGRADE_BIAS_HEALTH_FULL"); fi
+if [ -n "$UPGRADE_BIAS_RESERVE_GOLD" ]; then CMD+=(--upgrade-bias-reserve-gold "$UPGRADE_BIAS_RESERVE_GOLD"); fi
+if [ -n "$UPGRADE_BIAS_TURN_MIN" ]; then CMD+=(--upgrade-bias-turn-min "$UPGRADE_BIAS_TURN_MIN"); fi
+if [ -n "$UPGRADE_BIAS_LATE_TURN" ]; then CMD+=(--upgrade-bias-late-turn "$UPGRADE_BIAS_LATE_TURN"); fi
+if [ -n "$UPGRADE_BIAS_MAX_TIER" ]; then CMD+=(--upgrade-bias-max-tier "$UPGRADE_BIAS_MAX_TIER"); fi
+if [ -n "$UPGRADE_BIAS_DAMAGE_STOP" ]; then CMD+=(--upgrade-bias-damage-stop "$UPGRADE_BIAS_DAMAGE_STOP"); fi
+if [ -n "$REPLAY_MANIFEST" ]; then CMD+=(--replay-manifest "$REPLAY_MANIFEST"); fi
+if [ -n "$REPLAY_BC_COEF" ]; then CMD+=(--replay-bc-coef "$REPLAY_BC_COEF"); fi
+if [ -n "$REPLAY_AUX_COEF" ]; then CMD+=(--replay-aux-coef "$REPLAY_AUX_COEF"); fi
+if [ -n "$REPLAY_TARGET_COMP" ]; then CMD+=(--replay-target-comp "$REPLAY_TARGET_COMP"); fi
+if [ -n "$REPLAY_MIN_QUALITY" ]; then CMD+=(--replay-min-quality "$REPLAY_MIN_QUALITY"); fi
+if [ -n "$CURRICULUM_STATE" ]; then CMD+=(--curriculum-state "$CURRICULUM_STATE"); fi
+# ONLY=当前 comp 只影响训练采集（不进入评测评分器）；空=不设置
+if [ -n "$COMP_PLAN_ONLY" ]; then
+  export HSBRSIM_COMP_PLAN_ONLY="$COMP_PLAN_ONLY"
+  CMD+=(--comp-plan-only "$COMP_PLAN_ONLY")
+else
+  unset HSBRSIM_COMP_PLAN_ONLY || true
+fi
+if [ -n "$CAPTURE_REPLAY_DIR" ]; then CMD+=(--capture-replay-dir "$CAPTURE_REPLAY_DIR"); fi
 
 # 人类盘面课程 ramp（空 -> 不加参数；非空才覆盖 sample 的按回合曲线）
 if [ -n "$HB_RAMP" ]; then

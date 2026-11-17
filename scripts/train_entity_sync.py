@@ -96,6 +96,21 @@ from hsbg.az.train.dpo_upgrade import (  # noqa: E402
     dpo_pair_loss,
     load_upgrade_samples,
 )
+from hsbg.az.train.comp_replay import (  # noqa: E402
+    ReplayBCConfig,
+    ReplayDataset,
+    ReplaySampler,
+    replay_bc_step,
+    target_replay_bc_step,
+)
+from hsbg.az.train.target_samples import (  # noqa: E402
+    TargetSampleDataset,
+    TargetSampleSampler,
+)
+from hsbg.az.train.comp_curriculum import (  # noqa: E402
+    CurriculumState,
+    RollbackSnapshot,
+)
 from scripts.async_eval import (AsyncEvalRunner, build_c0_cmd,  # noqa: E402
                                 build_human_cmd, panels_from_spec,
                                 parse_panel_result, write_json_atomic)
@@ -209,6 +224,39 @@ def _atomic_torch_save(obj: Any, path: str) -> None:
     tmp = path + ".tmp"
     torch.save(obj, tmp)
     os.replace(tmp, path)
+
+
+def _model_grad_norm(model: Any) -> float:
+    """当前参数梯度的 L2 范数（用于 replay BC 的相对梯度上限）。"""
+    try:
+        import math as _math
+        s = 0.0
+        for p in model.parameters():
+            g = getattr(p, "grad", None)
+            if g is not None:
+                s += float(g.detach().float().pow(2).sum().cpu())
+        return _math.sqrt(max(s, 0.0))
+    except BaseException:  # noqa: BLE001 - 诊断失败不能影响训练
+        return 0.0
+
+
+def _param_snapshot(model: Any) -> Dict[str, Any]:
+    return {n: p.detach().clone() for n, p in model.named_parameters()
+            if p.requires_grad}
+
+
+def _param_update_norm(model: Any, snap: Dict[str, Any]) -> float:
+    """本步**参数更新量** L2（不是梯度范数；用于真实的 10% 预算校验）。"""
+    try:
+        import math as _math
+        s = 0.0
+        for n, p in model.named_parameters():
+            if n in snap:
+                d = (p.detach().float() - snap[n].float()).reshape(-1)
+                s += float(d.pow(2).sum().cpu())
+        return _math.sqrt(max(s, 0.0))
+    except BaseException:  # noqa: BLE001
+        return 0.0
 
 
 def _net_size_kwargs(args: Any) -> Dict[str, int]:
@@ -1983,8 +2031,9 @@ def main() -> int:
                     help="1=强制升本：买得起「升级+最便宜商品」时只允许升级（默认 0）")
     ap.add_argument("--forced-upgrade-margin", type=float, default=0.0,
                     help="强制升本的额外金币余量（默认 0=严格大于）")
-    ap.add_argument("--comp-buy-bias", type=float, default=0.0,
-                    help="B11 复利买卡偏置：1=商店出现核心卡时屏蔽其它购买（0=关闭）")
+    ap.add_argument("--comp-buy-bias", type=float, default=None,
+                    help="B11 复利买卡偏置：1=强制；0=显式关闭（压过 env）；"
+                         "缺省=按 HSBRSIM_COMP_BUY_BIAS（旧行为）")
     ap.add_argument("--comp-buy-include", default="MULT,GROW",
                     help="参与买卡规则的目标类别（逗号分隔；默认 MULT,GROW）")
     ap.add_argument("--comp-buy-mult-force-health", type=float, default=15.0,
@@ -2045,8 +2094,79 @@ def main() -> int:
                          "bonus=coef*(0.4*keep3+0.4*benefit_ok+0.2*amp)")
     ap.add_argument("--comp-aux-coef", type=float, default=0.0,
                     help="B15 阶段2 阵容完成度 aux head 系数；0=关闭（默认）")
+    # ── B15 V2 终局阵容匹配 reward（默认 0=关闭、逐位等价）──
+    ap.add_argument("--target-reward-coef", type=float, default=0.0,
+                    help="r_match = λ·M·S·G·F 的 λ（上限 0.8；0=关闭）")
+    ap.add_argument("--target-reward-cap", type=float, default=0.6,
+                    help="单局 r_match 上限（设计固定 0.6，不得超过）")
+    ap.add_argument("--target-reward-comp", default="",
+                    help="必须等于 curriculum active comp（禁止 best-of-25）")
+    ap.add_argument("--target-reward-baseline-q10", type=float, default=None,
+                    help="冻结 clean 基线 t15 强度 q10（F 项；缺省=不启用）")
+    ap.add_argument("--target-reward-baseline-sha", default="",
+                    help="冻结基线产物 sha（写进 reward_components 供离线复算）")
+    ap.add_argument("--replay-preference-coef", type=float, default=0.0,
+                    help="成对偏好损失 λ_pref（上限 0.001；0=关闭）")
+    ap.add_argument("--replay-samples-mode", default="auto",
+                    choices=["auto", "target", "raw"],
+                    help="目标条件样本装载方式：auto=manifest.samples.comp==active "
+                         "时用 samples.jsonl+shard（不读 29GB）；raw=旧 ReplayDataset")
+    ap.add_argument("--replay-sample-batch-size", type=int, default=128,
+                    help="目标样本 batch 大小（受 50/30/20 与 ≤15%/≤30% 配额约束）")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
+    # ── B15 升本 soft bias（默认 None=未显式设置，由 env/默认解析；0=显式关闭）──
+    ap.add_argument("--upgrade-bias-w", type=float, default=None,
+                    help="升本 soft bias 总强度；0=关闭（默认）。env: HSBRSIM_UPGRADE_BIAS_W")
+    ap.add_argument("--upgrade-bias-b-max", type=float, default=None,
+                    help="单项绝对封顶（默认 1.5）")
+    ap.add_argument("--upgrade-bias-bias-cap", type=float, default=None,
+                    help="与其它 soft bias 合成后的同动作绝对封顶（默认 2.0）")
+    ap.add_argument("--upgrade-bias-health-floor", type=float, default=None,
+                    help="H 的血量下限（默认 18）")
+    ap.add_argument("--upgrade-bias-health-full", type=float, default=None,
+                    help="H 的血量满额（默认 30）")
+    ap.add_argument("--upgrade-bias-reserve-gold", type=int, default=None,
+                    help="升级后至少保留的金币（默认 3）")
+    ap.add_argument("--upgrade-bias-turn-min", type=int, default=None,
+                    help="最早鼓励回合（默认 2）")
+    ap.add_argument("--upgrade-bias-late-turn", type=int, default=None,
+                    help="最晚鼓励回合（默认 12）")
+    ap.add_argument("--upgrade-bias-max-tier", type=int, default=None,
+                    help="只停额外 bias 的本数上限（默认 5；不屏蔽自然升 6）")
+    ap.add_argument("--upgrade-bias-min-board-early", type=int, default=None,
+                    help="turn<=4 最少盘面实体数（默认 2）")
+    ap.add_argument("--upgrade-bias-min-board-late", type=int, default=None,
+                    help="turn>=5 最少盘面实体数（默认 4）")
+    ap.add_argument("--upgrade-bias-damage-stop", type=float, default=None,
+                    help="上次可见受伤 >= 该值关闭（默认 8）")
+    ap.add_argument("--upgrade-bias-tempo-low", type=float, default=None,
+                    help="tempo ratio 下限（默认 0.85）")
+    ap.add_argument("--upgrade-bias-tempo-full", type=float, default=None,
+                    help="tempo ratio 满额（默认 1.10）")
+    ap.add_argument("--upgrade-bias-max-success-per-turn", type=int, default=None,
+                    help="每回合真实升级次数上限（默认 1）")
+    ap.add_argument("--upgrade-bias-tempo-curve", default=None,
+                    help="turn/tier q50 参考曲线 JSON；缺失则组件保守返回 missing")
+    # ── B15 replay 课程（默认空/0 -> 不加载、不新增 loss）──
+    ap.add_argument("--replay-manifest", default="",
+                    help="replay manifest（comp_replay v1）；空=关闭 replay BC")
+    ap.add_argument("--replay-bc-coef", type=float, default=0.0,
+                    help="历史 replay masked BC 独立步系数（0=关闭；建议 0.001）")
+    ap.add_argument("--replay-aux-coef", type=float, default=0.0,
+                    help="replay aux 标签系数（MVP 预留；0=关闭）")
+    ap.add_argument("--replay-target-comp", default="",
+                    help="课程当前 active comp id；空=不按 comp 过滤")
+    ap.add_argument("--replay-min-quality", default="executed_verified",
+                    help="进 BC 的最低证据等级（默认 executed_verified）")
+    ap.add_argument("--curriculum-state", default="",
+                    help="课程状态机 JSON（记录 active/gate/回退）；空=不启用")
+    ap.add_argument("--rollback-on-start", type=int, default=0, choices=[0, 1],
+                    help="1=即使 last_gate 未失败也恢复 rollback 快照（默认只在 gate 失败时）")
+    ap.add_argument("--comp-plan-only", default="",
+                    help="训练采集期只允许当前 comp（评测不继承）；空=全量")
+    ap.add_argument("--capture-replay-dir", default="",
+                    help="真实 pre/apply/post replay capture 输出目录；空=关闭")
     ap.add_argument("--tier-spread", type=int, default=0, choices=[0, 1],
                     help="1=未达标惩罚均分到该回合全部 decision（默认 0=只在回合首条）")
     ap.add_argument("--tier-target-coef", type=float, default=0.0,
@@ -2458,6 +2578,8 @@ def main() -> int:
     ap.add_argument("--trainer-state", default="")
     ap.add_argument("--out", default="runs/az_entity_sync")
     args = ap.parse_args()
+    if getattr(args, "comp_plan_only", ""):
+        os.environ["HSBRSIM_COMP_PLAN_ONLY"] = str(args.comp_plan_only)
     _gb = str(getattr(args, "gold_bonus_turn", "") or "").strip()
     if _gb:
         os.environ["HSBG_GOLD_BONUS_TURNS"] = _gb
@@ -3264,6 +3386,11 @@ def main() -> int:
         target_kl=float(args.target_kl),
         rank_utility_coef=float(args.rank_utility_coef),
         terminal_strength_coef=float(args.terminal_strength_coef),
+        target_reward_coef=float(getattr(args, "target_reward_coef", 0.0) or 0.0),
+        target_reward_cap=float(getattr(args, "target_reward_cap", 0.6) or 0.6),
+        target_reward_comp=str(getattr(args, "target_reward_comp", "") or ""),
+        target_reward_baseline_q10=getattr(args, "target_reward_baseline_q10", None),
+        target_reward_baseline_sha=str(getattr(args, "target_reward_baseline_sha", "") or ""),
         adv_estimator=str(args.adv_estimator),
         power_alpha=float(args.power_alpha),
         power_kappa=float(args.power_kappa),
@@ -3374,6 +3501,150 @@ def main() -> int:
     # 场面题池注入（CLI 已预加载/打印；未启用时为 None，trainer 不会自己加载）
     if _board_enabled and problem_pool is not None and not args.trainer_state:
         trainer.set_problem_pool(problem_pool)
+
+    # ── B15 replay 课程 BC（独立采样/独立梯度预算；默认空/0 -> 整段不执行）──
+    replay_ds: Optional[ReplayDataset] = None
+    target_ds: Optional[TargetSampleDataset] = None
+    target_sampler: Optional[TargetSampleSampler] = None
+    replay_cfg: Optional[ReplayBCConfig] = None
+    replay_sampler: Optional[ReplaySampler] = None
+    curriculum: Optional[CurriculumState] = None
+    _active_comp = str(getattr(args, "replay_target_comp", "") or "")
+    replay_rng = np.random.default_rng(
+        [int(args.seed), 0xBC15, int(getattr(args, "replay_bc_coef", 0) * 1e6)])
+    _cur_path = str(getattr(args, "curriculum_state", "") or "")
+    if _cur_path:
+        if not os.path.isfile(_cur_path):
+            raise ValueError(f"--curriculum-state 不存在: {_cur_path}")
+        curriculum = CurriculumState.load(_cur_path)
+        # B2：target_comp 必须与课程 active 强绑定；未知/错 target 不训练
+        if _active_comp and str(curriculum.active_comp or "") != str(_active_comp):
+            raise ValueError(
+                f"--replay-target-comp={_active_comp!r} 与 curriculum.active_comp="
+                f"{curriculum.active_comp!r} 不一致（拒绝错 comp 数据/预算）")
+        if not _active_comp:
+            _active_comp = str(curriculum.active_comp or "")
+        if not _active_comp:
+            raise ValueError("curriculum 没有 active_comp；replay 训练必须有唯一 active")
+        if _active_comp in [str(x) for x in curriculum.mastered]:
+            raise ValueError(f"active_comp={_active_comp} 已 mastered；不能继续本套训练")
+        if str(curriculum.state) not in ("active_bootstrap", "active_mixed",
+                                         "active_free_consolidate"):
+            raise ValueError(
+                f"curriculum state={curriculum.state!r} 不是 active_*；"
+                "失败/未 ready 必须停在数据修复")
+        if float(curriculum.comp_decisions) >= float(curriculum.max_decisions()):
+            raise ValueError(
+                f"本套 comp_decisions={curriculum.comp_decisions} 已达上限 "
+                f"{curriculum.max_decisions()}；冻结 active，不再训练")
+        # 回退只在**gate 失败**生命周期触发；入口见 snapshot 就无条件回滚会吞掉
+        # 正常续训（B2）。允许 Lead 显式 --rollback-on-start 覆盖。
+        _snap_dir = str((curriculum.rollback or {}).get("snapshot_dir", "") or "")
+        _last_gate = dict(curriculum.last_gate or {})
+        _gate_failed = bool(_last_gate) and not bool(
+            _last_gate.get("all_pass", False))
+        if (curriculum.rollback and not _snap_dir
+                and bool(getattr(args, "rollback_on_start", False))):
+            raise ValueError(
+                "curriculum.rollback 只有路径、没有 snapshot_dir：回退必须真正恢复 "
+                "model/optimizer/RNG/课程状态（拒绝只写路径）")
+        if _snap_dir and (_gate_failed or bool(
+                getattr(args, "rollback_on_start", False))):
+            _snap = RollbackSnapshot.load(_snap_dir)
+            _restored = _snap.restore(model=model, optimizer=trainer.optimizer,
+                                      rng=trainer.rng, curriculum=curriculum)
+            print(f"[rollback] restored model/optimizer/RNG/curriculum from "
+                  f"{_snap_dir}: state={_restored['state']} "
+                  f"active={_restored['active_comp']}", flush=True)
+        elif _snap_dir:
+            print("[rollback] 快照存在但 last_gate 未失败；本次续训不自动回滚 "
+                  "（需要时加 --rollback-on-start 1）", flush=True)
+    _rep_coef = float(getattr(args, "replay_bc_coef", 0.0) or 0.0)
+    if _rep_coef > 0.0:
+        _rep_manifest = str(getattr(args, "replay_manifest", "") or "")
+        if not _rep_manifest:
+            raise ValueError("--replay-bc-coef>0 但未提供 --replay-manifest")
+        if not _cur_path:
+            # 没有课程状态就无法约束 active/target/预算；不允许裸 replay BC
+            raise ValueError(
+                "--replay-bc-coef>0 必须同时提供 --curriculum-state"
+                "（active/target/预算强绑定）")
+        if not _active_comp:
+            raise ValueError("replay BC 需要唯一 --replay-target-comp/active_comp")
+        replay_cfg = ReplayBCConfig(
+            coef=_rep_coef,
+            min_quality=str(getattr(args, "replay_min_quality",
+                                    "executed_verified") or "executed_verified"))
+        replay_cfg.validate()
+        # B15 V2：优先目标条件样本（只读 samples.jsonl + shard，不碰 29GB replay）；
+        # auto 模式下 manifest.samples.comp==active 即走 target 路径。
+        from hsbg.az.train.comp_replay import load_manifest  # noqa: PLC0415
+        _man = load_manifest(_rep_manifest)
+        _sb = dict(_man.get("samples") or {})
+        _mode = str(getattr(args, "replay_samples_mode", "auto") or "auto")
+        _use_target = bool(
+            _mode == "target" or
+            (_mode == "auto" and _sb.get("comp")
+             and str(_sb.get("comp")) == str(_active_comp)
+             and str(_sb.get("file", "") or "")))
+        if _mode == "auto" and _sb.get("comp") and not _use_target:
+            # 不允许 auto 静默退回旧 loader（会全量读 29 GB，且 strict 过滤）
+            raise ValueError(
+                f"manifest.samples.comp={_sb.get('comp')!r} != active="
+                f"{_active_comp!r}；请为 active comp 重建 samples，"
+                "或显式 --replay-samples-mode raw（不推荐）")
+        if _use_target:
+            target_ds = TargetSampleDataset.from_manifest(
+                _rep_manifest, comp=_active_comp, split="train",
+                require_admissible=True)
+            target_sampler = TargetSampleSampler()
+            _q = target_sampler.quotas(
+                target_ds.samples,
+                int(getattr(args, "replay_sample_batch_size", 128) or 128),
+                active_comp=_active_comp,
+                mastered=(list(curriculum.mastered) if curriculum else ()))
+            print(f"[replay] mode=target manifest={_rep_manifest} "
+                  f"samples={len(target_ds)} "
+                  f"executed={len(target_ds.executed())} "
+                  f"preference={len(target_ds.preferences())} "
+                  f"coef={_rep_coef:g} pref_coef="
+                  f"{float(getattr(args, 'replay_preference_coef', 0.0) or 0.0):g} "
+                  f"active_comp={_active_comp!r} quotas="
+                  f"{json.dumps(_q, ensure_ascii=False)} "
+                  f"provenance_verified="
+                  f"{bool((target_ds.meta or {}).get('provenance_verified'))}",
+                  flush=True)
+        else:
+            # 旧路径：训练只收 split=train；target_comp 真过滤；完整 validator。
+            try:
+                import hsbg_engine as _re_engine  # type: ignore  # noqa: PLC0415
+            except Exception:  # noqa: BLE001
+                _re_engine = None
+            replay_ds = ReplayDataset.from_manifest(
+                _rep_manifest, split="train",
+                min_quality=str(replay_cfg.min_quality),
+                target_comp=_active_comp,
+                allow_feasible_seed=True,
+                require_success=False,
+                mastered=(list(curriculum.mastered) if curriculum else ()),
+                engine=_re_engine)
+            replay_sampler = ReplaySampler()
+            print(f"[replay] mode=raw manifest={_rep_manifest} "
+                  f"samples={len(replay_ds)} episodes={len(replay_ds.episodes)} "
+                  f"coef={_rep_coef:g} active_comp={_active_comp!r} "
+                  f"summary={json.dumps(replay_ds.summary(), ensure_ascii=False)}",
+                  flush=True)
+    _aux_coef = float(getattr(args, "replay_aux_coef", 0.0) or 0.0)
+    if _aux_coef != 0.0:
+        # MVP 没有接 aux 头：不允许“接受但不产生梯度”的假实现。
+        raise ValueError(
+            "--replay-aux-coef 非零但 MVP 尚未接入 aux 头；"
+            "请显式设 0（不支持的非零 aux fail-fast）")
+    if (replay_ds is not None or target_ds is not None) and \
+            getattr(trainer, "anchor_model", None) is None:
+        # BC 后的 anchor/KL 约束需要课程起点策略；即使 anchor_beta=0 也冻结一份。
+        trainer.set_anchor()
+        print("[replay] anchor_model 已冻结（BC 后 KL 超限将回滚该步）", flush=True)
 
     # ---- 日志：history.jsonl 追加（兼容旧 history.json）----
     history: List[Dict[str, Any]] = []
@@ -3798,6 +4069,11 @@ def main() -> int:
         if int(args.dyn_curriculum) > 0:
             _hb_seats = int(_dyn["seats"])
             _hb_p = float(args.dyn_p)
+        if (float(getattr(args, "target_reward_coef", 0.0) or 0.0) > 0.0
+                and float(getattr(args, "late_growth_coef", 0.0) or 0.0) > 0.0):
+            raise SystemExit(
+                "[train][error] target_reward(G) 与 late_growth_coef 不能同时开启"
+                "（双重计数；设计 §6.2 配置层 fail-fast）")
         c_cfg = CollectConfig(
             games=int(args.games), seed=int(args.seed) + idx * 1000,
             opponent=str(args.opponent), behavior=str(args.behavior),
@@ -3849,7 +4125,8 @@ def main() -> int:
             # 等级进度奖励（默认 coef=0 -> 零影响）
             forced_upgrade=bool(int(args.forced_upgrade)),
             forced_upgrade_max_tier=int(getattr(args, "forced_upgrade_max_tier", 5)),
-            comp_buy_bias=float(getattr(args, "comp_buy_bias", 0.0) or 0.0),
+            comp_buy_bias=(None if getattr(args, "comp_buy_bias", None) is None
+                           else float(args.comp_buy_bias)),
             comp_buy_include=str(getattr(args, "comp_buy_include", "MULT,GROW") or ""),
             comp_buy_mult_force_health=float(getattr(args, "comp_buy_mult_force_health", 15.0)),
             comp_buy_mult_force_turn=int(getattr(args, "comp_buy_mult_force_turn", 12)),
@@ -3881,8 +4158,36 @@ def main() -> int:
             comp_plan_amp_w=float(getattr(args, "comp_plan_amp_w", 0.5) or 0.0),
             comp_plan_cycle_w=float(getattr(args, "comp_plan_cycle_w", 0.8) or 0.0),
             comp_plan_keep_w=float(getattr(args, "comp_plan_keep_w", 0.0) or 0.0),
+            # B15 升本 soft bias（None=未显式设置 -> env/默认；0=显式关闭）
+            upgrade_bias_w=getattr(args, "upgrade_bias_w", None),
+            upgrade_bias_b_max=getattr(args, "upgrade_bias_b_max", None),
+            upgrade_bias_bias_cap=getattr(args, "upgrade_bias_bias_cap", None),
+            upgrade_bias_health_floor=getattr(args, "upgrade_bias_health_floor", None),
+            upgrade_bias_health_full=getattr(args, "upgrade_bias_health_full", None),
+            upgrade_bias_reserve_gold=getattr(args, "upgrade_bias_reserve_gold", None),
+            upgrade_bias_turn_min=getattr(args, "upgrade_bias_turn_min", None),
+            upgrade_bias_late_turn=getattr(args, "upgrade_bias_late_turn", None),
+            upgrade_bias_max_tier=getattr(args, "upgrade_bias_max_tier", None),
+            upgrade_bias_min_board_early=getattr(
+                args, "upgrade_bias_min_board_early", None),
+            upgrade_bias_min_board_late=getattr(
+                args, "upgrade_bias_min_board_late", None),
+            upgrade_bias_damage_stop=getattr(args, "upgrade_bias_damage_stop", None),
+            upgrade_bias_tempo_low=getattr(args, "upgrade_bias_tempo_low", None),
+            upgrade_bias_tempo_full=getattr(args, "upgrade_bias_tempo_full", None),
+            upgrade_bias_max_success_per_turn=getattr(
+                args, "upgrade_bias_max_success_per_turn", None),
+            upgrade_bias_tempo_curve=getattr(args, "upgrade_bias_tempo_curve", None),
+            capture_replay_dir=str(getattr(args, "capture_replay_dir", "") or ""),
             comp_final_coef=float(getattr(args, "comp_final_coef", 0.0) or 0.0),
             comp_aux_coef=float(getattr(args, "comp_aux_coef", 0.0) or 0.0),
+            target_reward_coef=float(getattr(args, "target_reward_coef", 0.0) or 0.0),
+            target_reward_cap=float(getattr(args, "target_reward_cap", 0.6) or 0.6),
+            target_reward_comp=str(getattr(args, "target_reward_comp", "") or ""),
+            target_reward_baseline_q10=getattr(
+                args, "target_reward_baseline_q10", None),
+            target_reward_baseline_sha=str(
+                getattr(args, "target_reward_baseline_sha", "") or ""),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),
@@ -3909,6 +4214,21 @@ def main() -> int:
             game_weight_beta=float(args.game_weight_beta),
             game_weight_floor=float(args.game_weight_floor),
             game_weight_cap=float(args.game_weight_cap))
+        # B8：按本套进度实时解析采集期 upgrade/comp 配置（不是启动时算一次）。
+        # free 尾段（>=75%）必须真的把 soft/guard/override 全部清零。
+        if curriculum is not None:
+            _prog_cfg = float(curriculum.progress())
+            _w_cfg = float(CurriculumState.upgrade_bias_w(_prog_cfg))
+            if curriculum.free_tail():
+                _w_cfg = 0.0
+                c_cfg.comp_plan_w = 0.0
+                c_cfg.comp_plan_keep_w = 0.0
+                c_cfg.comp_buy_bias = 0.0
+                c_cfg.forced_upgrade = False
+                c_cfg.move_guard = False
+            c_cfg.upgrade_bias_w = _w_cfg
+            _curr_cfg["resolved_upgrade_bias_w"] = _w_cfg
+            _curr_cfg["resolved_free_tail"] = bool(curriculum.free_tail())
         t_c = time.time()
         if pool is not None:
             batch, collect_meta = pool.collect(
@@ -4011,6 +4331,11 @@ def main() -> int:
             if float(args.stop_at_decisions) > 0 and cum_decisions >= float(args.stop_at_decisions):
                 print(f"[loop] decisions {cum_decisions} >= {int(args.stop_at_decisions)}; stop",
                       flush=True)
+                break
+            if curriculum is not None and float(curriculum.comp_decisions) >= float(
+                    curriculum.max_decisions()):
+                print(f"[loop] comp_decisions {curriculum.comp_decisions} 达本套上限 "
+                      f"{curriculum.max_decisions()}；冻结 active，停更", flush=True)
                 break
             if last_len > 0 and (deadline - time.time()) < max(60.0, last_len):
                 print("[loop] remaining time < last iteration; stop", flush=True)
@@ -4242,7 +4567,78 @@ def main() -> int:
                     _prev = _st[_k]
                 _parts.append(f"pre_update={_tl['t_ppo_start'] - _prev:.3f}")
                 print(f"[stages] iter {i} " + " ".join(_parts), flush=True)
+            _ppo_param_before = (_param_snapshot(model)
+                                 if (replay_ds is not None or target_ds is not None)
+                                 else None)
             stats = trainer.update(batch)
+            # B15 replay BC：独立优化步（默认关闭 -> 不执行；真实参数更新量 <= PPO 10%）
+            if (replay_ds is not None or target_ds is not None) and \
+                    replay_cfg is not None:
+                _ppo_gn = _model_grad_norm(model)
+                _ppo_un = (_param_update_norm(model, _ppo_param_before)
+                           if _ppo_param_before is not None else 0.0)
+                # B8：anchor KL 必须用**传入的模型**（anchor_model）前向；旧 lambda
+                # 忽略 _m 导致两次都是 current model、KL 恒 0，无法证明 anchor 约束。
+                _rfwd = (lambda _m, _x, _c, _mk:
+                         forward_model(_m, _x, _c, _mk))
+                _n_dec = int(np.asarray(batch.actions).size)
+                if curriculum is not None:
+                    _prog = curriculum.progress()   # 本套进度，不是全局 cum
+                else:
+                    _stop = (float(args.stop_at_decisions)
+                             if float(args.stop_at_decisions) > 0 else 3.0e7)
+                    _prog = min(1.0, float(cum_decisions) / max(_stop, 1.0))
+                _rs = None
+                if target_ds is not None:
+                    _rs = target_replay_bc_step(
+                        model, target_ds, trainer.optimizer, replay_rng,
+                        config=replay_cfg, ppo_grad_norm=_ppo_gn,
+                        ppo_update_norm=_ppo_un, forward=_rfwd,
+                        preference_coef=float(
+                            getattr(args, "replay_preference_coef", 0.0) or 0.0),
+                        batch_size=int(
+                            getattr(args, "replay_sample_batch_size", 128) or 128),
+                        progress=_prog, sampler=target_sampler,
+                        active_comp=_active_comp,
+                        mastered=(list(curriculum.mastered) if curriculum else ()),
+                        anchor_model=getattr(trainer, "anchor_model", None))
+                else:
+                    _rs = replay_bc_step(
+                        model, replay_ds, trainer.optimizer, replay_rng,
+                        config=replay_cfg, ppo_grad_norm=_ppo_gn,
+                        ppo_update_norm=_ppo_un, forward=_rfwd,
+                        progress=_prog, sampler=replay_sampler,
+                        active_comp=_active_comp,
+                        mastered=(list(curriculum.mastered) if curriculum else ()),
+                        anchor_model=getattr(trainer, "anchor_model", None))
+                _nan_keys = ("replay_bc_loss", "replay_bc_update_norm",
+                             "replay_bc_anchor_kl")
+                if any(isinstance(_rs.get(k), float) and not np.isfinite(_rs[k])
+                       for k in _nan_keys):
+                    raise ValueError(
+                        f"replay BC 产生 NaN/Inf：{ {k: _rs.get(k) for k in _nan_keys} }")
+                stats.update(_rs)
+                stats["replay_target_comp"] = str(_active_comp)
+                stats["replay_mode"] = ("target" if target_ds is not None else "raw")
+                stats["replay_progress"] = float(_prog)
+                stats["replay_ppo_update_norm"] = float(_ppo_un)
+                stats["curriculum_state"] = str(_cur_path)
+                if curriculum is not None:
+                    curriculum.add_decisions(float(_n_dec))
+                    stats["replay_comp_decisions"] = float(curriculum.comp_decisions)
+                    try:
+                        curriculum.save(_cur_path)
+                    except OSError as exc:  # noqa: BLE001
+                        stats["curriculum_save_error"] = str(exc)
+            if curriculum is not None and replay_ds is None \
+                    and target_ds is None:
+                # 即使本块未启用 replay BC，课程预算/进度也必须累计（B8）
+                curriculum.add_decisions(float(len(batch.actions)))
+                stats["replay_comp_decisions"] = float(curriculum.comp_decisions)
+                try:
+                    curriculum.save(_cur_path)
+                except OSError as exc:  # noqa: BLE001
+                    stats["curriculum_save_error"] = str(exc)
             if _rw is not None:
                 stats["custom_rewards"] = dict(_rw)
             if _vwarm is not None:

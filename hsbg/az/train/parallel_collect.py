@@ -87,6 +87,45 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
                     pass
     except BaseException:  # noqa: BLE001 - 目标/reward 不可得不挂
         pass
+
+
+def _attach_target_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
+                                recs: List[Dict[str, Any]], *,
+                                turn_terminal: int = 0,
+                                s8: Optional[float] = None,
+                                s15: Optional[float] = None,
+                                truncated: bool = False) -> Optional[Dict[str, Any]]:
+    """B15 V2：final-lineup match reward（默认关闭 -> 立即返回 None、逐位等价）。
+
+    失败必须**抛错**（r_match 非有限 / comp 不在 spec）：不允许静默把 NaN 变 0。
+    """
+    coef = float(getattr(cfg, "target_reward_coef", 0.0) or 0.0)
+    if coef <= 0.0 or not recs:
+        return None
+    from .target_reward import apply_target_reward  # 惰性：默认关闭零开销
+
+    cp = getattr(policy, "_cplan", None)
+    spec = getattr(cp, "spec", None)
+    comp_id = str(getattr(cfg, "target_reward_comp", "") or "")
+    if spec is None:
+        # W=0 时 CompPlanBias 不构造 spec；target reward 仍需要 comp 定义。
+        from .comp_plan_bias import CompPlanSpec
+        spec = CompPlanSpec(str(getattr(cfg, "comp_plan_spec", "") or ""))
+    comp = (getattr(spec, "comps", {}) or {}).get(comp_id)
+    if comp is None:
+        raise ValueError(f"target_reward_comp={comp_id!r} 不在 comp plan spec")
+    board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
+             if int(m.get("card") or 0) > 0]
+    return apply_target_reward(
+        recs, board_codes=board, comp=comp, spec=spec,
+        health=pj.get("health"), turn_terminal=int(turn_terminal),
+        truncated=bool(truncated), s8=s8, s15=s15,
+        baseline_q10=getattr(cfg, "target_reward_baseline_q10", None),
+        baseline_sha=str(getattr(cfg, "target_reward_baseline_sha", "") or ""),
+        coef=coef,
+        cap=float(getattr(cfg, "target_reward_cap", 0.6) or 0.6))
+
+
 from .process_value import consume_count, process_target
 from hsbg.env import obs_std as _OBS
 
@@ -204,6 +243,7 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
         phi_prev = 0.0
         steps = 0
         s_at_t15: Optional[float] = None   # B13：首次 turn>=15 时的盘面强度（成长斜率用）
+        s_at_t8: Optional[float] = None    # B15 V2：首次 turn>=8 的盘面强度（G 因子用）
         while not game.is_over() and steps < int(cfg.max_steps):
             acted = False
             for p in range(N_PLAYERS):
@@ -218,6 +258,7 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                         if rec_prev is not None:
                             shaper.attach(policy.records, rec_prev, policy.game_id,
                                           phi_prev, phi_now)
+                    _turn_pre = int(game.turn)
                     dec = policy.decide(game, int(p))
                     mask = mask_from_bytes(game.legal_mask(int(p)))
                     action = int(dec.action)
@@ -257,6 +298,14 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                         except BaseException:  # noqa: BLE001
                             pass
                     game.step(int(p), action)
+                    try:
+                        _note = getattr(policy, "note_execution", None)
+                        if _note is not None:
+                            _note(action, seat=int(p), turn=_turn_pre,
+                                  accepted=True, game=game,
+                                  game_id=int(policy.game_id))
+                    except BaseException:  # noqa: BLE001 - 诊断不影响采集
+                        pass
                     if _before_r is not None and _step_coef > 0.0:
                         try:
                             _cp = getattr(policy, "_cplan", None)
@@ -322,6 +371,16 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                                     for m in (_pj15.get("board") or []))))
                         except BaseException:  # noqa: BLE001
                             pass
+                    if (s_at_t8 is None
+                            and float(getattr(cfg, "target_reward_coef", 0.0) or 0.0) > 0.0):
+                        try:
+                            if int(json.loads(game.player_json(int(p))).get("turn") or 0) >= 8:
+                                _pj8 = json.loads(game.player_json(int(cfg.learner_seat)))
+                                s_at_t8 = float(sum(
+                                    int(m.get("atk") or 0) + int(m.get("hp") or 0)
+                                    for m in (_pj8.get("board") or [])))
+                        except BaseException:  # noqa: BLE001
+                            pass
                 elif gamemode == "weak":
                     game.step(int(p), _weak_bot_action(game, int(p), weak_rng))
                 else:
@@ -332,6 +391,17 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                     break
             if not acted:
                 break
+        try:
+            _fin = getattr(policy, "finalize_capture", None)
+            if _fin is not None:
+                _rank = (int(list(game.placements())[int(cfg.learner_seat)])
+                         if game.is_over() else 0)
+                _fin(game, int(cfg.learner_seat), rank=_rank,
+                     terminated=bool(game.is_over()),
+                     truncated=bool(not game.is_over()),
+                     game_id=int(policy.game_id))
+        except BaseException:  # noqa: BLE001 - capture 失败不影响训练
+            pass
         if shaper.enabled and rec_prev is not None:
             # 局末/截断：Φ(terminal)=0（有限时域目标；保证 F 望远镜求和）。
             shaper.attach(policy.records, rec_prev, policy.game_id, phi_prev, 0.0)
@@ -386,6 +456,11 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                     _r["game_turns"] = int(_gt)
                     _r["game_bot_strength"] = float(_gs)
             _attach_comp_final_bonus(policy, cfg, _pj or {}, policy.records)
+            _attach_target_match_reward(
+                policy, cfg, _pj or {}, policy.records,
+                turn_terminal=int(game.turn), s8=s_at_t8,
+                s15=(float(np.expm1(s_at_t15)) if s_at_t15 is not None else None),
+                truncated=False)
             records.extend(policy.records)
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
                     "steps": int(steps), "decisions": int(decisions),
@@ -426,6 +501,11 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
+    # B15 升本 soft bias 统计（默认关闭 -> 空 dict，不新增键）。
+    meta.update(policy.upgrade_bias_meta())
+    _cm = policy.capture_meta()
+    if _cm:
+        meta["capture"] = {**_cm, "requested_games": 1}
     if review is not None and not truncated:
         try:
             review["final"] = _comp_review_snapshot(
@@ -520,6 +600,30 @@ def collect_ppo_records_parallel(
     meta_out.update(aggregate_archetype_bias(games_meta))
     # 31 套攻略规格偏置（self-play 逐局路径同样回传；默认关闭 -> 空 dict）
     meta_out.update(aggregate_comp_plan(games_meta))
+    _caps = [dict(m.get("capture") or {}) for m in games_meta
+             if m.get("capture")]
+    if _caps:
+        _cagg = {
+            "requested_games": int(cfg.games),
+            "n_episodes": int(sum(int(c.get("n_episodes", 0) or 0) for c in _caps)),
+            "n_steps": int(sum(int(c.get("n_steps", 0) or 0) for c in _caps)),
+            "n_finalize_missing": int(sum(
+                int(c.get("n_finalize_missing", 0) or 0) for c in _caps)),
+            "n_action_mismatch": int(sum(
+                int(c.get("n_action_mismatch", 0) or 0) for c in _caps)),
+            "events_hook": bool(any(bool(c.get("events_hook")) for c in _caps)),
+        }
+        _cagg["complete"] = bool(
+            _cagg["n_episodes"] == int(cfg.games)
+            and _cagg["n_finalize_missing"] == 0)
+        meta_out["capture"] = _cagg
+        if (str(getattr(cfg, "capture_replay_dir", "") or "").strip()
+                and not _cagg["complete"]):
+            raise RuntimeError(
+                "replay capture 不完整（fail-closed）：requested="
+                f"{int(cfg.games)} episodes={_cagg['n_episodes']} "
+                f"finalize_missing={_cagg['n_finalize_missing']}；"
+                "不能把少写/漏写的 capture 当成真实局数")
     return records, meta_out
 
 
@@ -707,6 +811,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "rec_start": 0,
             # B13/B14：首次 turn>=15 的盘面强度（final_growth 的基线）
             "s_at_t15": None,
+            "s_at_t8": None,
             # 回合末快照镜像：当前 turn 记作「已处理」→ 只在**新**回合注入
             "mirror_turn": int(g0.turn),
             "mirror_rng": __import__("random").Random(int(cfg.seed) + int(seed) + gi * 31),
@@ -1122,12 +1227,32 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                                             tier_deltas[k])
                 # spread 模式：登记本条 decision，供回合结束时均分惩罚
                 st["tier_target"].note_decision(int(st["rec_start"]), st.get("tt_turn"))
+            _turn_pre = int(g.turn)
             mask = mask_from_bytes(g.legal_mask(seat))
             a = int(dec.action)
             if not (0 <= a < N_ACTIONS and bool(mask[a])):
                 st["illegal"] += 1
                 a = int(np.flatnonzero(mask)[0]) if mask.any() else 0
             g.step(seat, a)
+            try:
+                _note = getattr(policy, "note_execution", None)
+                if _note is not None:
+                    # B4：必须传本行 gid；decide_batch 后 policy.game_id 是批次最后一行
+                    _note(a, seat=int(seat), turn=_turn_pre, accepted=True,
+                          game=g, game_id=int(st["gid"]))
+            except BaseException:  # noqa: BLE001 - 诊断不影响采集
+                pass
+            # B15 V2：记录首次 turn>=8 的盘面强度（G 因子；每局一次）
+            if (st.get("s_at_t8") is None
+                    and float(getattr(cfg, "target_reward_coef", 0.0) or 0.0) > 0.0):
+                try:
+                    if int(_turn_pre) >= 8:
+                        _pj8 = json.loads(g.player_json(seat))
+                        st["s_at_t8"] = float(sum(
+                            int(m.get("atk") or 0) + int(m.get("hp") or 0)
+                            for m in (_pj8.get("board") or [])))
+                except BaseException:  # noqa: BLE001
+                    pass
             # B14：记录首次 turn>=15 的盘面强度（final_growth 用；每局一次）
             if st.get("s_at_t15") is None:
                 try:
@@ -1223,6 +1348,20 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                 _r["game_turns"] = int(_gt)
                 _r["game_bot_strength"] = float(_gs)
         _attach_comp_final_bonus(policy, cfg, _pj or {}, recs)
+        _attach_target_match_reward(
+            policy, cfg, _pj or {}, recs,
+            turn_terminal=int(g.turn), s8=st.get("s_at_t8"),
+            s15=(float(np.expm1(_fs)) if _fs is not None else None),
+            truncated=bool(not g.is_over()))
+        try:
+            _fin = getattr(policy, "finalize_capture", None)
+            if _fin is not None:
+                _fin(g, int(seat), rank=int(rank or 0),
+                     terminated=bool(g.is_over()),
+                     truncated=bool(not g.is_over()),
+                     game_id=int(st["gid"]))
+        except BaseException:  # noqa: BLE001
+            pass
         records.extend(recs)
         illegal += int(st["illegal"])
         truncated += int(st["truncated"])
@@ -1308,6 +1447,21 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
+    # B15 升本 soft bias 统计（默认关闭 -> 空 dict，不新增键）。
+    meta.update(policy.upgrade_bias_meta())
+    _cm = policy.capture_meta()
+    if _cm:
+        _cagg = {**_cm, "requested_games": int(n)}
+        _cagg["complete"] = bool(
+            int(_cagg.get("n_episodes", 0)) == int(n)
+            and int(_cagg.get("n_finalize_missing", 0)) == 0)
+        meta["capture"] = _cagg
+        if (str(getattr(cfg, "capture_replay_dir", "") or "").strip()
+                and not _cagg["complete"]):
+            raise RuntimeError(
+                "replay capture 不完整（fail-closed）：requested="
+                f"{int(n)} episodes={int(_cagg.get('n_episodes', 0))} "
+                f"finalize_missing={int(_cagg.get('n_finalize_missing', 0))}")
     # 搜索行为混合统计（默认关闭 -> 空 dict，不新增键；见 docs/BEHAVIOR_MIX_PPO.md）。
     _bm = policy.behavior_mix_meta()
     if _bm:

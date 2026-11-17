@@ -62,6 +62,7 @@ from .common import (
     to_jsonable,
     utility_from_rank,
 )
+from hsbg.env.action_space_std import A_UPGRADE
 from .policies import Decision, Policy
 from .bc_aux import (
     DEFAULT_BC_SAMPLES_PATH,
@@ -95,6 +96,9 @@ from .process_value import process_value_loss
 from .forced_upgrade import ForcedUpgradeGuard
 from .comp_buy import CompBuyBias
 from .comp_plan_bias import CompPlanBias
+from .upgrade_action_bias import (UpgradeActionBias, clamp_total_bias,
+                                  resolve_upgrade_bias_config)
+from .replay_capture import ReplayCapture
 from .process_value import consume_count as _consume_count
 from .process_value import process_target as _process_target
 from .curriculum import apply_turn_gold as _apply_turn_gold
@@ -443,7 +447,8 @@ class CollectConfig:
     forced_upgrade_margin: float = 0.0
     #: **复利买卡偏置**（B11）：商店里出现 `data/comp_cards.json` 的目标卡时，屏蔽其它购买
     #: （并禁止卖掉已上场核心），让轨迹里充满"买到核心之后怎么滚"的数据。0=关闭。
-    comp_buy_bias: float = 0.0
+    #: B15：None=未显式设置（允许 env fallback）；显式 0 压过 HSBRSIM_COMP_BUY_BIAS。
+    comp_buy_bias: Optional[float] = None
     #: 目标卡规格文件（默认 data/comp_cards.json）
     comp_cards: str = ""
     #: 条件式买卡规则参数（B11 v2）：同一张核心卡最多囤几张、血量下限、开局血量门槛、后期回合
@@ -492,11 +497,42 @@ class CollectConfig:
     comp_final_coef: float = 0.0
     #: B15 阶段2 阵容完成度 aux head（keep3/benefit_ok/amp/growth）系数
     comp_aux_coef: float = 0.0
+    #: ── B15 V2 终局阵容匹配 reward（r_match = λ·M·S·G·F；默认 0=关闭、逐位等价）──
+    #: λ 上限 0.8、cap 上限 0.6；只在最后一帧注入，靠 GAE 反传（不做 per-buy 奖励）。
+    target_reward_coef: float = 0.0
+    target_reward_cap: float = 0.6
+    #: 必须等于 curriculum.active（单 active comp，禁止 best-of-25 跨套漂移）
+    target_reward_comp: str = ""
+    #: 冻结 clean 基线 t15 强度 q10（None=不启用 F 项，只记 baseline_missing）
+    target_reward_baseline_q10: Optional[float] = None
+    #: 冻结基线产物 sha（写进 reward_components，便于离线复算审计）
+    target_reward_baseline_sha: str = ""
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12
     #: 强制升本的**上限本数**：当前 tier >= 该值后不再强制（默认 5；<=0 = 不限）
     forced_upgrade_max_tier: int = 5
+    #: ── B15 升本 soft bias（默认 None=未显式设置 -> 由 env/默认解析；0=显式关闭）──
+    #: ``--upgrade-bias-w`` / ``HSBRSIM_UPGRADE_BIAS_W``；w=0 时逐位等价旧路径。
+    upgrade_bias_w: Optional[float] = None
+    upgrade_bias_b_max: Optional[float] = None
+    upgrade_bias_bias_cap: Optional[float] = None
+    upgrade_bias_health_floor: Optional[float] = None
+    upgrade_bias_health_full: Optional[float] = None
+    upgrade_bias_reserve_gold: Optional[float] = None
+    upgrade_bias_turn_min: Optional[float] = None
+    upgrade_bias_late_turn: Optional[float] = None
+    upgrade_bias_max_tier: Optional[float] = None
+    upgrade_bias_min_board_early: Optional[float] = None
+    upgrade_bias_min_board_late: Optional[float] = None
+    upgrade_bias_damage_stop: Optional[float] = None
+    upgrade_bias_tempo_low: Optional[float] = None
+    upgrade_bias_tempo_full: Optional[float] = None
+    upgrade_bias_max_success_per_turn: Optional[float] = None
+    #: turn/tier q50 参考曲线（JSON；缺失 -> 组件保守返回 missing_tempo_curve）
+    upgrade_bias_tempo_curve: Optional[str] = None
+    #: B15 真实 replay capture 输出目录；空=关闭（默认，逐位等价旧路径）
+    capture_replay_dir: str = ""
     tier_spread: bool = False
     tier_target_coef: float = 0.0
     #: 未达标惩罚（乘 coef；默认 0.02 ≈ 名次效用全距 2.0 的 1%）。
@@ -1122,6 +1158,12 @@ class PPOConfig:
     #: 终局强度奖励系数（默认 0 = 关闭）：末步额外加 ``coef·L(Σ_末决策)``。
     #: 与 ``rank_utility_coef`` 一起构成「0.7·强度 + 0.3·名次」的目标奖励。
     terminal_strength_coef: float = 0.0
+    #: B15 目标阵容终局匹配 reward（默认关闭；comp 必须显式给出）。
+    target_reward_coef: float = 0.0
+    target_reward_cap: float = 0.6
+    target_reward_comp: str = ""
+    target_reward_baseline_q10: Optional[float] = None
+    target_reward_baseline_sha: str = ""
 
     entropy_coef: float = 0.01
     value_coef: float = 0.5
@@ -1380,6 +1422,17 @@ class PPOConfig:
         if float(self.bc_card_weight) < 0.0:
             raise ValueError(
                 f"bc_card_weight 必须 >= 0，得到 {self.bc_card_weight!r}")
+        # B15 V2 终局匹配 reward（默认关闭）：构造期校验 λ/cap/comp 与旧公式互斥
+        from hsbg.az.train.target_reward import validate_config as _tr_validate  # noqa: PLC0415
+        _tr_validate(self.target_reward_coef, self.target_reward_cap)
+        if float(self.target_reward_coef) > 0.0:
+            if not str(self.target_reward_comp or "").strip():
+                raise ValueError(
+                    "target_reward_coef>0 必须给 target_reward_comp（active comp）")
+            if float(getattr(self, "comp_final_coef", 0.0) or 0.0) > 0.0:
+                raise ValueError(
+                    "target_reward_coef 与旧 comp_final_coef 不能同时开启"
+                    "（旧 best-of-25 公式在 V2 课程弃用）")
         # upgrade DPO（默认关闭）：构造期校验系数/β/批量/周期
         if not math.isfinite(float(self.dpo_coef)) or float(self.dpo_coef) < 0.0:
             raise ValueError(f"dpo_coef 必须 >= 0，得到 {self.dpo_coef!r}")
@@ -1439,7 +1492,9 @@ BATCH_FIELDS: Tuple[str, ...] = (
 BATCH_OPTIONAL_FIELDS: Tuple[str, ...] = (
     SEQ_TARGET_KEY, "teacher_action", "process_target",
     #: 搜索行为混合（μ=(1−ε)π+ε·π_search）的 logprob：存在才写/读 npz。
-    "behavior_logprobs", "pi_logprobs")
+    "behavior_logprobs", "pi_logprobs",
+    #: collect 侧加性 logits bias（B15 升本 soft bias 等）：存在才写/读 npz。
+    "behavior_bias")
 
 
 @dataclass
@@ -1487,6 +1542,9 @@ class PPOBatch:
     behavior_logprobs: Optional[np.ndarray] = None
     #: 同一动作在 π（采集策略）下的 logprob f32[n]；KL/approx_kl 口径用。None = 未启用。
     pi_logprobs: Optional[np.ndarray] = None
+    #: collect 侧加性 logits bias f32[n,245]（B15 升本 soft bias 及合成 soft 项）。
+    #: 存在时 PPO 用**同一冻结向量**重算 μ_θ（ratio 分子/分母同口径）；None = 未启用。
+    behavior_bias: Optional[np.ndarray] = None
     #: 该局**终局盘面强度** log1p(Σatk+hp) f32[n]（B10 的"上限"辅助头目标 0）；
     #: 同一局所有决策共享同一个值。None = 未启用（默认）
     final_strength: Optional[np.ndarray] = None
@@ -1511,6 +1569,8 @@ class PPOBatch:
             self.teacher_action = np.asarray(self.teacher_action, dtype=np.int16).reshape(-1)
         if self.process_target is not None:
             self.process_target = np.asarray(self.process_target, dtype=np.float32)
+        if self.behavior_bias is not None:
+            self.behavior_bias = np.asarray(self.behavior_bias, dtype=np.float32)
         if self.final_strength is not None:
             self.final_strength = np.asarray(
                 self.final_strength, dtype=np.float32).reshape(-1)
@@ -1612,6 +1672,12 @@ class PPOBatch:
                 errs.append(f"pi_logprobs: len {pl.size} != {n}")
             elif not np.isfinite(pl).all():
                 errs.append("pi_logprobs 含 NaN/Inf")
+        if self.behavior_bias is not None:
+            bb = np.asarray(self.behavior_bias)
+            if tuple(bb.shape) != (n, N_ACTIONS):
+                errs.append(f"behavior_bias: shape {tuple(bb.shape)} != {(n, N_ACTIONS)}")
+            elif not np.isfinite(bb).all():
+                errs.append("behavior_bias 含 NaN/Inf")
         if not np.isfinite(self.features).all():
             errs.append("features 含 NaN/Inf")
         if not np.isfinite(self.rewards).all() or not np.isfinite(self.values).all():
@@ -1934,6 +2000,18 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
         pi_logprobs = np.asarray(
             [float(r.get("logp_pi", r["old_logprob"])) for r in recs], dtype=np.float32)
         merged_meta["behavior_mix"] = True
+    # B15 collect 侧加性 bias：记录里有 bias_total 才产出（默认 None -> 字段集合不变）
+    behavior_bias = None
+    if any("bias_total" in r for r in recs):
+        behavior_bias = np.zeros((n, N_ACTIONS), dtype=np.float32)
+        for i, r in enumerate(recs):
+            bt = r.get("bias_total")
+            if bt is None:
+                continue
+            arr = np.asarray(bt, dtype=np.float32).reshape(-1)
+            if arr.size == N_ACTIONS:
+                behavior_bias[i] = arr
+        merged_meta["collect_bias"] = True
     if str(game_weight_mode) != "none":
         _w, _wstats = _episode_advantage_weights(
             game_ids, seats, turns, _gstrength,
@@ -1949,6 +2027,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
         episode_ids=episode_ids, forced=forced, seq_target=seq_target,
         teacher_action=teacher_action, process_target=process_target,
         behavior_logprobs=behavior_logprobs, pi_logprobs=pi_logprobs,
+        behavior_bias=behavior_bias,
         final_strength=(
             np.asarray([float(r.get("final_strength", 0.0) or 0.0) for r in recs],
                        dtype=np.float32)
@@ -2721,6 +2800,16 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
         scalar_value = scalar_value.float()
     logp = masked_log_softmax_torch(logits, m)
     action_logp = logp.gather(1, actions.unsqueeze(1)).squeeze(1)
+    # 裸 π_θ 的动作 logprob（KL/approx_kl 口径；默认与 action_logp 相同）
+    action_logp_raw = action_logp
+    # ── B15 collect 侧加性 bias：分子必须用**同一冻结向量**重算 μ_θ ──
+    # 默认 ``behavior_bias is None`` -> 整段不执行，逐位等于旧路径。
+    _bb_np = getattr(batch, "behavior_bias", None)
+    if _bb_np is not None:
+        _bb_t = torch.from_numpy(np.ascontiguousarray(
+            np.asarray(_bb_np)[idx].astype(np.float32))).to(dev)
+        logp_behavior = masked_log_softmax_torch(logits + _bb_t, m)
+        action_logp = logp_behavior.gather(1, actions.unsqueeze(1)).squeeze(1)
     # ── 行为策略是 μ=(1−ε)π+ε·π_search 时，ratio 的分母必须是 μ 的 logprob ──
     # 用 π_old 作分母会得到 E_{a~μ}[(π/π_old)Â] ≠ E_{a~π}[Â]（docs/SEARCH_DISTILL_THEORY §4.5）。
     # 默认 ``behavior_logprobs is None`` → 逐位等于旧路径（分母 = old_logprobs）。
@@ -3092,7 +3181,7 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
         kl_all = (probs * (safe_logp - a_safe)).sum(dim=-1)
         anchor_kl = (kl_all * valid).sum() / valid.sum().clamp_min(1.0)
         total = total + beta * anchor_kl
-    approx_kl = ((kl_logp - action_logp) * valid).sum() / valid.sum().clamp_min(1.0)
+    approx_kl = ((kl_logp - action_logp_raw) * valid).sum() / valid.sum().clamp_min(1.0)
     illegal_prob_max = (probs * (~m).to(probs.dtype)).max()
     result = {
         "total": total,
@@ -3942,6 +4031,43 @@ class PPOSelfPlayPolicy(Policy):
                 self._cplan = CompPlanBias(self.config)
             except Exception:  # noqa: BLE001 - 规格异常不阻断训练，退回旧路径
                 self._cplan = None
+        # B15 升本 soft bias（默认 w=0 -> 不构造对象、零开销；见 upgrade_action_bias.py）
+        self._ubias = None
+        try:
+            _ub_cfg = resolve_upgrade_bias_config(self.config)
+        except ValueError as exc:
+            # 配置非法属于 fail-fast：不能静默把新课程退回硬 force/旧路径
+            raise ValueError(f"upgrade_bias 配置非法: {exc}") from exc
+        if float(_ub_cfg.w) > 0.0:
+            self._ubias = UpgradeActionBias(_ub_cfg)
+            # 设计 §2：soft 升本 bias 与硬 mask 规则不能同时开启（配置冲突 fail-fast）
+            if self._fguard is not None and self._fguard.enabled:
+                raise ValueError(
+                    "upgrade_bias_w>0 但仍启用了 forced_upgrade 硬强制；"
+                    "新课程必须显式 --forced-upgrade 0 / HSBRSIM_FORCE_UPGRADE=0")
+            if self._cguard is not None and self._cguard.enabled:
+                raise ValueError(
+                    "upgrade_bias_w>0 但仍启用了 comp_buy_bias 硬改写；"
+                    "新课程必须 --comp-buy-bias 0")
+            if (self._cplan is not None and self._cplan.enabled
+                    and str(self._cplan.mode) != "soft"):
+                raise ValueError(
+                    "upgrade_bias_w>0 时 comp_plan 只允许 soft（must 会硬改 mask）")
+        # B15 真实 replay capture（默认空 -> 不构造、不写文件）
+        self._capture = None
+        _cap_dir = str(getattr(self.config, "capture_replay_dir", "") or "").strip()
+        if _cap_dir:
+            from .version_lock import (build_version_block,
+                                       RUNTIME_BASELINE)  # noqa: PLC0415
+            _vb = build_version_block()
+            self._capture = ReplayCapture(
+                _cap_dir, run_id=os.environ.get("HSBRSIM_RUN_ID", "capture"),
+                split=os.environ.get("HSBRSIM_REPLAY_SPLIT", "train"),
+                build_number=str(_vb.get("actual_game_version")
+                                 or RUNTIME_BASELINE),
+                rules_hash=str(_vb.get("rules_hash", "") or ""),
+                ban_ids=[x for x in os.environ.get(
+                    "HSBRSIM_BAN_TRINKETS", "").split(",") if x.strip()])
         self._guard = (MoveGuard(cap=int(getattr(self.config, "move_cap",
                                                  DEFAULT_MOVE_CAP)),
                                  repeat_limit=int(getattr(
@@ -3988,6 +4114,9 @@ class PPOSelfPlayPolicy(Policy):
             self._guard.clear_state()
         if self._abias is not None:
             self._abias.clear_state()
+        if self._ubias is not None:
+            # 每局/每次采集起点清历史；key 本身含 game_id/seat，跨座不共享
+            self._ubias.reset()
 
     def move_guard_meta(self) -> Dict[str, Any]:
         """守卫统计（默认关闭 -> ``{}``，不新增 meta 键）。"""
@@ -4011,6 +4140,54 @@ class PPOSelfPlayPolicy(Policy):
         if self._cplan is None:
             return {}
         return self._cplan.stats()
+
+    def upgrade_bias_meta(self) -> Dict[str, Any]:
+        """B15 升本 soft bias 统计（默认关闭 -> ``{}``，不新增 meta 键）。"""
+        if self._ubias is None:
+            return {}
+        return self._ubias.stats()
+
+    def capture_meta(self) -> Dict[str, Any]:
+        """B15 replay capture 完整性统计（默认关闭 -> ``{}``）。"""
+        if self._capture is None:
+            return {}
+        return self._capture.meta()
+
+    def note_execution(self, action: Any, *, seat: int = 0,
+                       turn: Optional[int] = None,
+                       accepted: bool = True, game: Any = None,
+                       game_id: Optional[int] = None) -> None:
+        """引擎**真正接受并执行**动作后的 hook（由 collect 在 ``game.step`` 后调用）。
+
+        ``game_id`` 必须由调用方按**本行**传入（lockstep 下 ``self.game_id`` 只是
+        批次最后一行）；否则 replay capture 会把其它局的 post 写到错误 episode（B4）。
+        """
+        if not bool(accepted):
+            return
+        gid = int(self.game_id if game_id is None else game_id)
+        if self._guard is not None:
+            self._guard.note_action(action, game_id=gid, seat=int(seat),
+                                    turn=turn)
+        if self._abias is not None:
+            self._abias.note_action(action, game_id=gid, seat=int(seat))
+        if self._ubias is not None:
+            self._ubias.note_execution(action, game_id=gid,
+                                       seat=int(seat), turn=turn, accepted=True)
+        if self._capture is not None and game is not None:
+            self._capture.post_step(game, int(seat), int(action), accepted=True,
+                                    game_id=gid)
+
+    def finalize_capture(self, game: Any, seat: int, *, rank: int = 0,
+                         terminated: bool = True, truncated: bool = False,
+                         game_id: Optional[int] = None) -> None:
+        """局末落盘一条真实 replay（默认关闭 -> no-op）。"""
+        if self._capture is None:
+            return
+        self._capture.finalize(game, int(seat), rank=int(rank or 0),
+                               terminated=bool(terminated),
+                               truncated=bool(truncated),
+                               game_id=int(self.game_id if game_id is None
+                                           else game_id))
 
     def reseed(self, seed: int) -> None:
         """每局固定 RNG：并行/串行都按 seed+game_id 重建，保证可复现。"""
@@ -4087,6 +4264,24 @@ class PPOSelfPlayPolicy(Policy):
                                                game_id=self.game_id, seat=seat)
         return f, c, mask
 
+    def _merge_upgrade_bias(self, abias: Any, f: Any, c: Any, mask: Any,
+                            seat: int):
+        """把 B15 升本 soft bias 合进已有 soft bias。
+
+        返回 ``(abias, bias_rec)``：``bias_rec`` 是**实际加到 logits 上的总 bias**
+        （含 comp/archetype 等已有 soft 项），供 PPO 用同一冻结向量重算 μ。
+        默认 ``self._ubias is None`` -> 原样返回 ``(abias, None)``，逐位等价。
+        """
+        if self._ubias is None:
+            return abias, None
+        res = self._ubias.bias(f, c, mask, game_id=self.game_id, seat=seat)
+        if res.bias is not None and float(res.b) > 0.0:
+            abias = (res.bias if abias is None
+                     else (np.asarray(abias, np.float32).reshape(-1) + res.bias))
+        if abias is not None:
+            abias = clamp_total_bias(abias, cap=float(self._ubias.config.bias_cap))
+        return abias, abias
+
     def _turn_is_forced(self, game: Any, seat: int, mask: Any) -> bool:
         """本次决策是否会被「回合动作数上限」强制 EndTurn（与 ``_finish`` 同一判据）。
 
@@ -4105,6 +4300,8 @@ class PPOSelfPlayPolicy(Policy):
                 guard_forced: bool = False,
                 logp_mu: Optional[float] = None,
                 logp_pi: Optional[float] = None,
+                bias_total: Optional[np.ndarray] = None,
+                logp_raw: Optional[float] = None,
                 action_source: str = "pi") -> Decision:
         """收尾：回合守卫 → 写 record → 构造 Decision（decide/decide_batch 共用）。
 
@@ -4136,14 +4333,13 @@ class PPOSelfPlayPolicy(Policy):
             action, logprob = 0, 0.0
             if forced_turn:
                 self.forced_actions += 1
-        if self._guard is not None:
-            # 记录「实际执行」的动作：EndTurn/其它动作只更新 last_action，
-            # Move 才计入本回合换位历史（供下一决策计算逆换位/重复/cap）。
-            self._guard.note_action(action, game_id=self.game_id,
-                                    seat=seat, turn=turn)
-        if self._abias is not None:
-            # 流派特征用的己方动作历史（只统计人类口径动作；机械动作不计）
-            self._abias.note_action(action, game_id=self.game_id, seat=seat)
+        # 真实执行计数移到 note_execution()：由调用方在 game.step() 成功后调用。
+        # 这里只写 record，不把“决定动作”当成已执行（B3）。
+        if self._capture is not None:
+            # pre-state 必须在 apply 前保存；post 由 note_execution 完成
+            self._capture.pre_step(game, int(seat), features=f, cards=c,
+                                   mask=mask, action=int(action), turn=turn,
+                                   game_id=self.game_id)
         rec: Dict[str, Any] = {
             "features": (f.astype(np.float32, copy=True)
                          if self.norm_mean is None else np.asarray(
@@ -4162,14 +4358,24 @@ class PPOSelfPlayPolicy(Policy):
             "forced": bool(forced),
         }
         if ((self._mix is not None and self._mix.enabled)
-                or int(getattr(self.config, "record_logp_mu", 0) or 0) > 0):
+                or int(getattr(self.config, "record_logp_mu", 0) or 0) > 0
+                or bias_total is not None):
             # 搜索行为混合 / collect 侧采样 bias：μ 的 logprob（ratio 分母）与 π 的 logprob（KL 口径）。
             # 未混合/搜索失败的决策两者都等于按 π 采样的 logprob。
             _lp_pi = float(logprob) if logp_pi is None else float(logp_pi)
+            if bias_total is not None and logp_raw is not None:
+                _lp_pi = float(logp_raw)
+            elif bias_total is not None and logp_pi is not None:
+                _lp_pi = float(logp_pi)
             _lp_mu = _lp_pi if logp_mu is None else float(logp_mu)
+            if bias_total is not None:
+                _lp_mu = float(logprob)
             rec["logp_pi"] = _lp_pi
             rec["logp_mu"] = _lp_mu
             rec["action_source"] = ("forced" if forced else str(action_source))
+        if bias_total is not None:
+            # 冻结的加性 bias（含 comp/archetype 等已有 soft 项）：PPO 分子用同一向量
+            rec["bias_total"] = np.asarray(bias_total, dtype=np.float32).reshape(-1)
         self.records.append(rec)
         if out_pi is None:
             out_pi = (target_pi if target_pi is not None
@@ -4256,6 +4462,8 @@ class PPOSelfPlayPolicy(Policy):
             _cp = self._cplan.bias(f, c, mask, game_id=self.game_id, seat=seat)
             if _cp is not None:
                 abias = _cp if abias is None else (np.asarray(abias, np.float32) + _cp)
+        # B15 升本 soft bias（默认 None -> 完全没这一支；不消耗 RNG）
+        abias, bias_rec = self._merge_upgrade_bias(abias, f, c, mask, seat)
         if self._can_fast_act():
             # worker 侧采样：省掉 prior 回传 + 调用方 numpy softmax/采样
             seed = int(self._rng.integers(0, 2 ** 63 - 1))
@@ -4265,7 +4473,8 @@ class PPOSelfPlayPolicy(Policy):
                 a, lp, value = self.eval_fn.act(f, c, mask,
                                                 float(self.config.temperature), seed)
             else:
-                if (int(getattr(self.config, "record_logp_mu", 0) or 0) > 0
+                if ((int(getattr(self.config, "record_logp_mu", 0) or 0) > 0
+                        or self._ubias is not None)
                         and hasattr(self.eval_fn, "act_mu_pi")):
                     a, lp, _pi_lp, value = self.eval_fn.act_mu_pi(
                         f, c, mask, float(self.config.temperature), seed, bias=abias)
@@ -4297,15 +4506,21 @@ class PPOSelfPlayPolicy(Policy):
                                 guard_forced=guard_forced,
                                 logp_mu=_lmu,
                                 logp_pi=_lpi,
+                                bias_total=(bias_rec if mix is None else None),
+                                logp_raw=(_lp_pi_ret if mix is None else None),
                                 action_source=(("search_mix" if mix.used_search
                                                 else "pi_mix") if mix is not None
                                                else "pi"))
 
         logits, value = self._net_predict(f, c, mask, seat)
+        logits_raw = np.asarray(logits, dtype=np.float32)
         if abias is not None:
             # 与 worker 侧同口径：logits + bias 后再 masked softmax / 温度
-            logits = np.asarray(logits, dtype=np.float32) + abias
+            logits = logits_raw + abias
         p_net = masked_probs_np(logits, mask, float(self.config.temperature))
+        # 裸 π0（无 bias）：KL/approx_kl 与升级概率诊断用（默认关闭 -> None）
+        p_raw = (masked_probs_np(logits_raw, mask, float(self.config.temperature))
+                 if self._ubias is not None else None)
         target_pi = self._run_search(game, seat, mask)
         behavior = str(self.config.behavior).strip().lower()
         if behavior == "net" or target_pi is None:
@@ -4326,6 +4541,14 @@ class PPOSelfPlayPolicy(Policy):
             if not bool(mask[action]):  # 数值兜底：只在合法动作上取 max
                 action = int(legal[int(np.argmax(mu64[legal]))])
             logprob = float(math.log(max(float(mu64[action]), LOGPROB_FLOOR)))
+        # 裸 π0 下该动作的 logprob（PPO 冻结 bias 后的 KL 口径；默认关闭 -> None）
+        logprob_raw = None
+        if p_raw is not None and legal.size:
+            logprob_raw = float(math.log(max(float(p_raw[action]), LOGPROB_FLOOR)))
+            if str(self.config.behavior).strip().lower() == "net":
+                self._ubias.note_probabilities(
+                    float(p_raw[A_UPGRADE]),
+                    float(mu[A_UPGRADE]) if np.asarray(mu).size > int(A_UPGRADE) else 0.0)
         # ── 搜索作为行为策略：以概率 ε 换成 μ=(1−ε)π+ε·π_search 采样 ──
         mix = None
         if (self._mix is not None and self._mix.enabled and not guard_forced
@@ -4342,6 +4565,8 @@ class PPOSelfPlayPolicy(Policy):
                             guard_forced=guard_forced,
                             logp_mu=(None if mix is None else mix.logp_mu),
                             logp_pi=(None if mix is None else mix.logp_pi),
+                            bias_total=(bias_rec if mix is None else None),
+                            logp_raw=(logprob_raw if mix is None else None),
                             action_source=(("search_mix" if mix.used_search
                                             else "pi_mix") if mix is not None
                                            else "pi"))
@@ -4385,7 +4610,9 @@ class PPOSelfPlayPolicy(Policy):
                 _cp = self._cplan.bias(f, c, mask, game_id=self.game_id, seat=s)
                 if _cp is not None:
                     abias = _cp if abias is None else (np.asarray(abias, np.float32) + _cp)
-            prepared.append((g, s, gid, f, c, mask, guard_forced, abias))
+            # B15 升本 soft bias（按行；默认 None -> 完全没这一支）
+            abias, bias_rec = self._merge_upgrade_bias(abias, f, c, mask, s)
+            prepared.append((g, s, gid, f, c, mask, guard_forced, abias, bias_rec))
         F = np.stack([p[3] for p in prepared]).astype(np.float32, copy=False)
         C = np.stack([p[4] for p in prepared]).astype(np.int64, copy=False)
         M = np.stack([p[5] for p in prepared]).astype(bool, copy=False)
@@ -4402,7 +4629,8 @@ class PPOSelfPlayPolicy(Policy):
             # 关闭时**不传** bias 关键字：兼容旧 eval_fn 签名（逐位等价旧路径）
             acts, lps, vals = self.eval_fn.act_batch(F, C, M,
                                                      float(self.config.temperature), seed)
-        elif (int(getattr(self.config, "record_logp_mu", 0) or 0) > 0
+        elif ((int(getattr(self.config, "record_logp_mu", 0) or 0) > 0
+               or self._ubias is not None)
                 and hasattr(self.eval_fn, "act_batch_mu_pi")):
             acts, lps, lps_pi, vals = self.eval_fn.act_batch_mu_pi(
                 F, C, M, float(self.config.temperature), seed, bias=B)
@@ -4410,7 +4638,7 @@ class PPOSelfPlayPolicy(Policy):
             acts, lps, vals = self.eval_fn.act_batch(F, C, M,
                                                      float(self.config.temperature), seed,
                                                      bias=B)
-        for i, (g, s, gid, f, c, mask, gf, _ab) in enumerate(prepared):
+        for i, (g, s, gid, f, c, mask, gf, _ab, _brec) in enumerate(prepared):
             if gid is not None:
                 self.game_id = int(gid)
             a_i, lp_i = int(acts[i]), float(lps[i])
@@ -4436,6 +4664,8 @@ class PPOSelfPlayPolicy(Policy):
                                     guard_forced=gf,
                                     logp_mu=_mu_fin,
                                     logp_pi=_pi_fin,
+                                    bias_total=(_brec if mix is None else None),
+                                    logp_raw=(_lpi_i if mix is None else None),
                                     action_source=(("search_mix"
                                                     if mix.used_search else "pi_mix")
                                                    if mix is not None else "pi")))
@@ -4552,6 +4782,17 @@ def pack_records_arrays(records: Sequence[Dict[str, Any]],
         out["pi_logprobs"] = np.asarray(
             [float(r.get("logp_pi", r["old_logprob"])) for r in records],
             dtype=np.float32)
+    if any("bias_total" in r for r in records):
+        # collect 侧加性 bias（B15 升本 soft bias）：PPO 用同一冻结向量重算 μ
+        bb = np.zeros((n, np.asarray(records[0]["mask"]).size), dtype=np.float32)
+        for _i, _r in enumerate(records):
+            _bt = _r.get("bias_total")
+            if _bt is None:
+                continue
+            _arr = np.asarray(_bt, dtype=np.float32).reshape(-1)
+            if _arr.size == bb.shape[1]:
+                bb[_i] = _arr
+        out["behavior_bias"] = bb
     if seq_aux:
         # 动作序列辅助标签：同一 (game_id, seat, turn) 的动作集合（向量化一次算完）
         out[SEQ_TARGET_KEY] = seq_targets_from_records(records)
@@ -4707,6 +4948,14 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
             floor=float(game_weight_floor), cap=float(game_weight_cap))
         advantages = (np.asarray(advantages, dtype=np.float32) * _w).astype(np.float32)
         merged_meta["game_weight"] = _wstats
+    # collect 侧加性 bias：有则透传（形状不符 -> None，退回无 bias 旧路径）
+    behavior_bias = None
+    _bb = t.get("behavior_bias")
+    if _bb is not None:
+        _bb_a = np.asarray(_bb, dtype=np.float32)
+        if tuple(_bb_a.shape) == (n, N_ACTIONS):
+            behavior_bias = _bb_a
+            merged_meta["collect_bias"] = True
     return PPOBatch(
         features=t["features"], cards=t["cards"], masks=t["masks"],
         actions=t["actions"], old_logprobs=t["old_logprobs"], values=values,
@@ -4720,6 +4969,7 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
         episode_ids=episode_ids, forced=t["forced"], seq_target=seq_target,
         teacher_action=teacher_action, process_target=process_target,
         behavior_logprobs=behavior_logprobs, pi_logprobs=pi_logprobs,
+        behavior_bias=behavior_bias,
         final_strength=(lambda fs: None if fs is None else
                         np.asarray(fs, dtype=np.float32).reshape(-1)
                         if np.asarray(fs).size == n else None)(
@@ -4789,8 +5039,14 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
     t0 = time.time()
     shaper = RewardShaper(cfg, gamma=gamma)
     tier_tracker = TierTargetTracker(cfg)
+    _tr_coef = 0.0
+    _tr_stats: Dict[str, Any] = {}
 
     if mode == "self":
+        if float(getattr(cfg, "target_reward_coef", 0.0) or 0.0) > 0.0:
+            raise ValueError(
+                "target_reward 只支持单 learner seat（opponent=bot|weak）；"
+                "self 模式请设 target_reward_coef=0")
         if shaper.enabled:
             raise ValueError(
                 "奖励塑形只支持 opponent=bot|weak（单 learner seat）；"
@@ -4833,6 +5089,10 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
         _teacher_on = bool(getattr(cfg, "teacher_bc", False))
         _process_on = bool(getattr(cfg, "process_value", False))
         _teacher = _ScalingTeacher() if _teacher_on else None
+        _tr_coef = float(getattr(cfg, "target_reward_coef", 0.0) or 0.0)
+        _tr_stats: Dict[str, Any] = {"games": 0, "reward_sum": 0.0,
+                                     "match_sum": 0.0, "early_death": 0,
+                                     "truncated_zero": 0}
         for gi in range(int(cfg.games)):
             gid = int(cfg.game_id_offset) + gi
             policy.game_id = gid
@@ -4848,6 +5108,7 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
             game_truncated = False
             rec_prev: Optional[int] = None
             phi_prev = 0.0
+            _s8_strength: Optional[float] = None
             _cur_turn = -1            # 经济课程：当前已应用金币倍数的回合
             _carry = 0                # 上一回合结束时 learner 的金币结余
             _consume_seen = 0         # consume 日志增量缓存
@@ -4883,6 +5144,15 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                             if rec_prev is not None:
                                 shaper.attach(policy.records, rec_prev, gid,
                                               phi_prev, phi_now)
+                        _turn_pre = int(game.turn)
+                        if _tr_coef > 0.0 and _s8_strength is None and _turn_pre >= 8:
+                            try:
+                                _pj8 = json.loads(game.player_json(int(p)))
+                                _s8_strength = float(sum(
+                                    int(m.get("atk") or 0) + int(m.get("hp") or 0)
+                                    for m in (_pj8.get("board") or [])))
+                            except BaseException:  # noqa: BLE001 - 缺帧 -> G=1 并记录
+                                _s8_strength = None
                         dec = policy.decide(game, int(p))
                         _rec = policy.records[-1]
                         if _teacher_on:
@@ -4895,6 +5165,14 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                             illegal += 1
                             action = int(np.flatnonzero(mask)[0]) if mask.any() else 0
                         game.step(int(p), action)
+                        try:
+                            _note = getattr(policy, "note_execution", None)
+                            if _note is not None:
+                                _note(action, seat=int(p), turn=_turn_pre,
+                                      accepted=True, game=game,
+                                      game_id=int(policy.game_id))
+                        except BaseException:  # noqa: BLE001
+                            pass
                         if _curr_mult != 1.0:
                             _carry = int(json.loads(game.player_json(int(p))).get(
                                 "gold") or 0)
@@ -4914,6 +5192,16 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                         break
                 if not acted:
                     break
+            try:
+                _fin = getattr(policy, "finalize_capture", None)
+                if _fin is not None:
+                    _rank = (int(list(game.placements())[int(cfg.learner_seat)])
+                             if game.is_over() else 0)
+                    _fin(game, int(cfg.learner_seat), rank=_rank,
+                         terminated=bool(game.is_over()),
+                         truncated=bool(not game.is_over()))
+            except BaseException:  # noqa: BLE001
+                pass
             if shaper.enabled and rec_prev is not None:
                 # 局末/截断：Φ(terminal)=0。
                 shaper.attach(policy.records, rec_prev, gid, phi_prev, 0.0)
@@ -4968,6 +5256,49 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                                     pass
                 except BaseException:  # noqa: BLE001 - 奖励不可得不挂
                     pass
+                # B15 V2：final-lineup match reward（单帧、只对 active comp）
+                if _tr_coef > 0.0 and policy.records:
+                    try:
+                        from hsbg.az.train.target_reward import (  # noqa: PLC0415
+                            apply_target_reward,
+                        )
+                        _tr_comp_id = str(getattr(cfg, "target_reward_comp", "") or "")
+                        _tr_cp = getattr(policy, "_cplan", None)
+                        _tr_spec = getattr(_tr_cp, "spec", None)
+                        _tr_comp = ((getattr(_tr_spec, "comps", {}) or {})
+                                    .get(_tr_comp_id))
+                        if _tr_comp is None:
+                            raise ValueError(
+                                f"target_reward_comp={_tr_comp_id!r} 不在 spec")
+                        _tr_board = [int(m.get("card") or 0) + 1
+                                     for m in (_pj.get("board") or [])
+                                     if int(m.get("card") or 0) > 0]
+                        _tr_s15 = float(sum(
+                            int(m.get("atk") or 0) + int(m.get("hp") or 0)
+                            for m in (_pj.get("board") or [])))
+                        _tr_health = float(_pj.get("health") or 0.0)
+                        _tr_res = apply_target_reward(
+                            policy.records, board_codes=_tr_board,
+                            comp=_tr_comp, spec=_tr_spec,
+                            health=_tr_health,
+                            turn_terminal=int(game.turn), truncated=False,
+                            s8=_s8_strength, s15=_tr_s15,
+                            baseline_q10=getattr(
+                                cfg, "target_reward_baseline_q10", None),
+                            baseline_sha=str(getattr(
+                                cfg, "target_reward_baseline_sha", "") or ""),
+                            coef=_tr_coef,
+                            cap=float(getattr(cfg, "target_reward_cap", 0.6)
+                                      or 0.6))
+                        if _tr_res is not None:
+                            _tr_stats["games"] += 1
+                            _tr_stats["reward_sum"] += float(_tr_res["r_match"])
+                            _tr_stats["match_sum"] += float(_tr_res["M"])
+                            if int(game.turn) < 10:
+                                _tr_stats["early_death"] += 1
+                    except BaseException as _tr_exc:  # noqa: BLE001
+                        raise RuntimeError(
+                            f"target reward 计算失败（fail-closed）: {_tr_exc}")
                 records.extend(policy.records)
             else:
                 truncated += 1
@@ -5022,6 +5353,18 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
     collect_meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     collect_meta.update(policy.comp_plan_meta())
+    # B15 升本 soft bias 统计（默认关闭 -> 空 dict，不新增键）。
+    collect_meta.update(policy.upgrade_bias_meta())
+    # B15 V2 target reward 统计（默认关闭 -> 空 dict，不新增键）。
+    if _tr_coef > 0.0:
+        _trn = max(1, int(_tr_stats.get("games", 0)))
+        collect_meta["target_reward"] = {
+            "coef": float(_tr_coef), "games": int(_tr_stats.get("games", 0)),
+            "mean_r_match": float(_tr_stats.get("reward_sum", 0.0)) / _trn,
+            "mean_M": float(_tr_stats.get("match_sum", 0.0)) / _trn,
+            "early_death_rate": (float(_tr_stats.get("early_death", 0)) / _trn),
+            "comp": str(getattr(cfg, "target_reward_comp", "") or ""),
+        }
     if not records:
         raise RuntimeError(
             f"采集失败：{truncated}/{len(games_meta)} 局在 max_steps={int(cfg.max_steps)} "

@@ -604,3 +604,9 @@ python scripts/point_report.py --help
   rank1.8854/top4 1.0；但两者 `upgrades_total=162` 完全相同、`upgrade_bias_meta=None`，
   A3 upgrade_gain=0.0000、A4 tier3@t12=-0.0312 → **bias 在 eval 中实际未生效**，不是
   checkpoint 差异；rollback 无法证明 A 失败/success。需先修 eval 的 upgrade bias 激活。
+- **2026-11-17 训练启动（无 A，B13-80M，早期升本奖励 + comp20 目标奖励）**：
+  `runs/b15_replay_comp20_300m_v7`，CK=B13-80M（5.5104），fresh optimizer，LR=3e-6，
+  forced_upgrade=0，UPGRADE_BIAS_W=0，EARLY_UPGRADE_REWARD=0.3，
+  TARGET_REWARD_COEF=0.4/COMP=20，REPLAY_MANIFEST=v5/COMP=20/BC=0.001，
+  LATE_GROWTH_COEF=0（避免与 target G 双计），ban BG36，bot-only t15，300M 目标。
+  首 3 iter ~5.6k dec/s，illegal=0。
