@@ -619,3 +619,8 @@ python scripts/point_report.py --help
   final t15 W-off 320 局 rank1.709/top4 99.1%、strength698、comp **1/25（comp24 n63 qual16）**；
   目标 comp20 **0/25**。upgrade_hits~1549、early_upg=0；说明强化升本能拉 strength/human，
   但没有转成目标 comp20；comp24 反而通过。
+- **2026-11-18 09:32 B15 1M 小模型干净训练启动**：由 16.4M B15 checkpoint 结构化截断初始化
+  （d_model128/n_layers4/heads4/ff512，1.064M params）；1 learner+7 bot PPO；rank 主奖励
+  （RANK_UTILITY_COEF=1.0，terminal/late=0）；tier 目标 7:4,8:4,9:5,10:5,11:5,12:6,13:6,
+  14:6,15:6，TIER_COEF=1.0 / penalty=.15 / spread=1；无 forced/A/comp/replay；ban BG36；
+  LR=1e-4，PROCESSES=32；首 3 iter ~12.4k dec/s，illegal=0。
