@@ -507,6 +507,12 @@ class CollectConfig:
     target_reward_baseline_q10: Optional[float] = None
     #: 冻结基线产物 sha（写进 reward_components，便于离线复算审计）
     target_reward_baseline_sha: str = ""
+    #: B15 V3 全套路终局匹配 reward（默认 0=关闭；与 target_reward 互斥）。
+    comp_match_coef: float = 0.0
+    comp_match_spec: str = "data/comp_bias_current_25.json"
+    comp_match_threshold: float = 0.35
+    comp_match_cap: float = 0.40
+    comp_match_alpha: float = 0.7
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12
@@ -1164,6 +1170,11 @@ class PPOConfig:
     target_reward_comp: str = ""
     target_reward_baseline_q10: Optional[float] = None
     target_reward_baseline_sha: str = ""
+    comp_match_coef: float = 0.0
+    comp_match_spec: str = "data/comp_bias_current_25.json"
+    comp_match_threshold: float = 0.35
+    comp_match_cap: float = 0.40
+    comp_match_alpha: float = 0.7
 
     entropy_coef: float = 0.01
     value_coef: float = 0.5
@@ -1433,6 +1444,21 @@ class PPOConfig:
                 raise ValueError(
                     "target_reward_coef 与旧 comp_final_coef 不能同时开启"
                     "（旧 best-of-25 公式在 V2 课程弃用）")
+        # B15 V3 全套路终局匹配 reward（默认关闭；与 target_reward 互斥）
+        from hsbg.az.train.comp_match_reward import SCHEMA as _cm_schema  # noqa: PLC0415
+        _cm_coef = float(getattr(self, "comp_match_coef", 0.0) or 0.0)
+        if not math.isfinite(_cm_coef) or _cm_coef < 0.0:
+            raise ValueError(f"comp_match_coef 必须 >= 0，得到 {_cm_coef!r}")
+        if _cm_coef > 0.0:
+            if float(getattr(self, "target_reward_coef", 0.0) or 0.0) > 0.0:
+                raise ValueError("comp_match_coef 与 target_reward_coef 不能同时开启")
+            if not str(getattr(self, "comp_match_spec", "") or "").strip():
+                raise ValueError("comp_match_coef>0 必须给 comp_match_spec")
+            _cm_thr = float(getattr(self, "comp_match_threshold", 0.35) or 0.35)
+            _cm_cap = float(getattr(self, "comp_match_cap", 0.40) or 0.40)
+            if not math.isfinite(_cm_thr) or not math.isfinite(_cm_cap) or _cm_cap <= 0.0:
+                raise ValueError("comp_match threshold/cap 必须有限且 cap>0")
+        self.comp_match_schema = str(_cm_schema)
         # upgrade DPO（默认关闭）：构造期校验系数/β/批量/周期
         if not math.isfinite(float(self.dpo_coef)) or float(self.dpo_coef) < 0.0:
             raise ValueError(f"dpo_coef 必须 >= 0，得到 {self.dpo_coef!r}")

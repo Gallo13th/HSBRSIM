@@ -89,6 +89,41 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
         pass
 
 
+_COMP_MATCH_SPEC_CACHE: Dict[str, Any] = {}
+
+
+def _attach_comp_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
+                              recs: List[Dict[str, Any]], *,
+                              turn_terminal: int = 0,
+                              truncated: bool = False) -> Optional[Dict[str, Any]]:
+    """B15 V3：全套路终局阵容匹配奖励（默认 coef=0 -> 立即返回 None）。"""
+    coef = float(getattr(cfg, "comp_match_coef", 0.0) or 0.0)
+    if coef <= 0.0 or not recs:
+        return None
+    from .comp_match_reward import apply_to_records, load_spec  # noqa: PLC0415
+
+    path = str(getattr(cfg, "comp_match_spec", "") or "")
+    if not path:
+        raise ValueError("comp_match_coef>0 但 comp_match_spec 为空")
+    spec = _COMP_MATCH_SPEC_CACHE.get(path)
+    if spec is None:
+        spec = load_spec(path)
+        _COMP_MATCH_SPEC_CACHE[path] = spec
+    board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
+             if int(m.get("card") or 0) > 0]
+    meta = apply_to_records(
+        recs, board=board, spec=spec, coef=coef,
+        threshold=float(getattr(cfg, "comp_match_threshold", 0.35)),
+        cap=float(getattr(cfg, "comp_match_cap", 0.40)),
+        turn=int(turn_terminal or 0),
+        survival_turn=15,
+        truncated=bool(truncated),
+        alpha=float(getattr(cfg, "comp_match_alpha", 0.7)))
+    if meta is not None:
+        recs[-1]["comp_match"] = dict(meta)
+    return meta
+
+
 def _attach_target_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
                                 recs: List[Dict[str, Any]], *,
                                 turn_terminal: int = 0,
@@ -1353,6 +1388,9 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             turn_terminal=int(g.turn), s8=st.get("s_at_t8"),
             s15=(float(np.expm1(_fs)) if _fs is not None else None),
             truncated=bool(not g.is_over()))
+        _attach_comp_match_reward(
+            policy, cfg, _pj or {}, recs,
+            turn_terminal=int(g.turn), truncated=bool(not g.is_over()))
         try:
             _fin = getattr(policy, "finalize_capture", None)
             if _fin is not None:

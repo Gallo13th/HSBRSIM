@@ -2105,6 +2105,16 @@ def main() -> int:
                     help="冻结 clean 基线 t15 强度 q10（F 项；缺省=不启用）")
     ap.add_argument("--target-reward-baseline-sha", default="",
                     help="冻结基线产物 sha（写进 reward_components 供离线复算）")
+    ap.add_argument("--comp-match-coef", type=float, default=0.0,
+                    help="B15 V3 全套路终局阵容匹配 reward 系数（0=关闭；与 target_reward 互斥）")
+    ap.add_argument("--comp-match-spec", default="data/comp_bias_current_25.json",
+                    help="全套路参考阵容 spec")
+    ap.add_argument("--comp-match-threshold", type=float, default=0.35,
+                    help="匹配分数基准线；M>threshold 奖，M<threshold 罚")
+    ap.add_argument("--comp-match-cap", type=float, default=0.40,
+                    help="单局 comp_match 奖励/罚分上限")
+    ap.add_argument("--comp-match-alpha", type=float, default=0.7,
+                    help="公用卡降权强度 alpha（0=不降权）")
     ap.add_argument("--replay-preference-coef", type=float, default=0.0,
                     help="成对偏好损失 λ_pref（上限 0.001；0=关闭）")
     ap.add_argument("--replay-samples-mode", default="auto",
@@ -3391,6 +3401,11 @@ def main() -> int:
         target_reward_comp=str(getattr(args, "target_reward_comp", "") or ""),
         target_reward_baseline_q10=getattr(args, "target_reward_baseline_q10", None),
         target_reward_baseline_sha=str(getattr(args, "target_reward_baseline_sha", "") or ""),
+        comp_match_coef=float(getattr(args, "comp_match_coef", 0.0) or 0.0),
+        comp_match_spec=str(getattr(args, "comp_match_spec", "data/comp_bias_current_25.json") or ""),
+        comp_match_threshold=float(getattr(args, "comp_match_threshold", 0.35) or 0.35),
+        comp_match_cap=float(getattr(args, "comp_match_cap", 0.40) or 0.40),
+        comp_match_alpha=float(getattr(args, "comp_match_alpha", 0.7) or 0.7),
         adv_estimator=str(args.adv_estimator),
         power_alpha=float(args.power_alpha),
         power_kappa=float(args.power_kappa),
@@ -4188,6 +4203,11 @@ def main() -> int:
                 args, "target_reward_baseline_q10", None),
             target_reward_baseline_sha=str(
                 getattr(args, "target_reward_baseline_sha", "") or ""),
+            comp_match_coef=float(getattr(args, "comp_match_coef", 0.0) or 0.0),
+            comp_match_spec=str(getattr(args, "comp_match_spec", "data/comp_bias_current_25.json") or ""),
+            comp_match_threshold=float(getattr(args, "comp_match_threshold", 0.35) or 0.35),
+            comp_match_cap=float(getattr(args, "comp_match_cap", 0.40) or 0.40),
+            comp_match_alpha=float(getattr(args, "comp_match_alpha", 0.7) or 0.7),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),

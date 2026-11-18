@@ -624,3 +624,7 @@ python scripts/point_report.py --help
   （RANK_UTILITY_COEF=1.0，terminal/late=0）；tier 目标 7:4,8:4,9:5,10:5,11:5,12:6,13:6,
   14:6,15:6，TIER_COEF=1.0 / penalty=.15 / spread=1；无 forced/A/comp/replay；ban BG36；
   LR=1e-4，PROCESSES=32；首 3 iter ~12.4k dec/s，illegal=0。
+- **2026-11-18 13:48 全套路 comp-match 奖励接入**：新增 `hsbg/az/train/comp_match_reward.py` 与
+  `docs/B15_COMP_MATCH_REWARD.md`；按 25 套终局 keep 阵容计算 cover/precision/F1 + beneficiary/amp，
+  公用卡 `w=1/(1+0.7*log1p(freq))` 降权；终局 `r=clip(0.3*S*(M-0.35),-0.4,0.4)`；
+  从 16M tier run 34M checkpoint/trainer 续训 `runs/b15_16m_tier_compmatch_300m`，默认关闭时逐位等价。

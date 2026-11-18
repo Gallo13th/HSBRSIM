@@ -79,6 +79,11 @@ UPGRADE_REWARD="${UPGRADE_REWARD:-0.0}"
 TARGET_REWARD_COEF="${TARGET_REWARD_COEF:-0.0}"
 TARGET_REWARD_COMP="${TARGET_REWARD_COMP:-}"
 TARGET_REWARD_CAP="${TARGET_REWARD_CAP:-0.6}"
+COMP_MATCH_COEF="${COMP_MATCH_COEF:-0.0}"
+COMP_MATCH_SPEC="${COMP_MATCH_SPEC:-data/comp_bias_current_25.json}"
+COMP_MATCH_THRESHOLD="${COMP_MATCH_THRESHOLD:-0.35}"
+COMP_MATCH_CAP="${COMP_MATCH_CAP:-0.40}"
+COMP_MATCH_ALPHA="${COMP_MATCH_ALPHA:-0.7}"
 TARGET_REWARD_BASELINE_Q10="${TARGET_REWARD_BASELINE_Q10:-}"
 REPLAY_PREFERENCE_COEF="${REPLAY_PREFERENCE_COEF:-0.0}"
 LATE_GROWTH_MIN_TURN="${LATE_GROWTH_MIN_TURN:-15}"
@@ -332,6 +337,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --late-alive-min-turn "$LATE_ALIVE_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
   --early-upgrade-reward "$EARLY_UPGRADE_REWARD" --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
   --target-reward-coef "$TARGET_REWARD_COEF" --target-reward-comp "$TARGET_REWARD_COMP" --target-reward-cap "$TARGET_REWARD_CAP"
+  --comp-match-coef "$COMP_MATCH_COEF" --comp-match-spec "$COMP_MATCH_SPEC" --comp-match-threshold "$COMP_MATCH_THRESHOLD" --comp-match-cap "$COMP_MATCH_CAP" --comp-match-alpha "$COMP_MATCH_ALPHA"
   --replay-preference-coef "$REPLAY_PREFERENCE_COEF"
   --chain-reward 0.0 --scaling-value-reward 0.0
   --scaling-value-model data/scaling_value/logit.npz
