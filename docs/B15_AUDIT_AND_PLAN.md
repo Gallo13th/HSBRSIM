@@ -614,3 +614,8 @@ python scripts/point_report.py --help
   重启；无 A（UPGRADE_BIAS_W=0）、FORCED_UPGRADE=0；`UPGRADE_REWARD=0.3` +
   `EARLY_UPGRADE_REWARD=0.7`（turn2–8）；target comp20 0.4，replay BC 0.001；300M 预算。
   首 4 iter ~6.3k dec/s，upgrade_hits≈687，illegal=0。
+- **2026-11-18 09:01 B15 comp20 强化升本奖励 300M 完成**：300,008,574 decisions，iters=4008；
+  final human 96 rank 5.677/ top4 22.9%、strength464.5、tier4+ 74%、survive12 26%；
+  final t15 W-off 320 局 rank1.709/top4 99.1%、strength698、comp **1/25（comp24 n63 qual16）**；
+  目标 comp20 **0/25**。upgrade_hits~1549、early_upg=0；说明强化升本能拉 strength/human，
+  但没有转成目标 comp20；comp24 反而通过。
