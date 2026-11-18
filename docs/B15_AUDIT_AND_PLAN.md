@@ -628,3 +628,7 @@ python scripts/point_report.py --help
   `docs/B15_COMP_MATCH_REWARD.md`；按 25 套终局 keep 阵容计算 cover/precision/F1 + beneficiary/amp，
   公用卡 `w=1/(1+0.7*log1p(freq))` 降权；终局 `r=clip(0.3*S*(M-0.35),-0.4,0.4)`；
   从 16M tier run 34M checkpoint/trainer 续训 `runs/b15_16m_tier_compmatch_300m`，默认关闭时逐位等价。
+- **2026-11-19 00:01 A-lite 50M 完成**：B13-80M 起点 + 人类盘面 + tier + comp20 稠密进度
+  （coef0.2，每回合 delta），50,038,269 decisions；final human 96 **5.542 / 18.75%**、
+  strength517、tier5@t15=0；与 B13 5.510/20.8 基本持平。tier hit 仍≈0（1/1554），
+  comp_progress 统计未回传；不能证明 comp 学习有效。结论：A-lite 未超过基础模型，失败。
