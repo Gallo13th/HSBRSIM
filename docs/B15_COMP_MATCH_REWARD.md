@@ -147,3 +147,16 @@ coef 初版 0.25 ~ 0.40
 - 训练中：`comp_match_applied` 与终局局数一致，`best_comp` 分布不塌缩到单套；
 - 评估：human 96 不退，bot win 不退，`M` 中位数上升；
 - 若 `M` 不升而 rank 下降，回退 coef。
+
+## 10. A-lite 实现（2026-11-18）
+
+没有完整人类动作数据，先实现最小 A：
+
+- 单目标 comp20；
+- 每回合开始计算 comp20 参考阵容的 weighted cover `M_t`；
+- 奖励 `0.2 * (M_t - M_{t-1})`，加到该回合第一条 decision；
+- 不启用 target reward / comp match terminal reward；
+- 训练仍用 1 learner + 7 人类盘面对手；tier 罚分保留；
+- 50M 诊断，先验证 human 是否恢复、comp20 覆盖是否上升。
+
+这是 A 的最小可证伪版本；完整 A（comp 条件输入 + HER）待此步验证后扩展。

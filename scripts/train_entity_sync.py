@@ -2115,6 +2115,14 @@ def main() -> int:
                     help="单局 comp_match 奖励/罚分上限")
     ap.add_argument("--comp-match-alpha", type=float, default=0.7,
                     help="公用卡降权强度 alpha（0=不降权）")
+    ap.add_argument("--comp-progress-coef", type=float, default=0.0,
+                    help="A-lite：单目标 comp 每回合稠密进度 reward 系数（0=关闭）")
+    ap.add_argument("--comp-progress-comp", default="",
+                    help="A-lite 目标 comp id/name（coef>0 时必填）")
+    ap.add_argument("--comp-progress-spec", default="data/comp_bias_current_25.json",
+                    help="A-lite 参考 comp spec")
+    ap.add_argument("--comp-progress-alpha", type=float, default=0.7,
+                    help="A-lite 公用卡降权 alpha")
     ap.add_argument("--replay-preference-coef", type=float, default=0.0,
                     help="成对偏好损失 λ_pref（上限 0.001；0=关闭）")
     ap.add_argument("--replay-samples-mode", default="auto",
@@ -3406,6 +3414,10 @@ def main() -> int:
         comp_match_threshold=float(getattr(args, "comp_match_threshold", 0.35) or 0.35),
         comp_match_cap=float(getattr(args, "comp_match_cap", 0.40) or 0.40),
         comp_match_alpha=float(getattr(args, "comp_match_alpha", 0.7) or 0.7),
+        comp_progress_coef=float(getattr(args, "comp_progress_coef", 0.0) or 0.0),
+        comp_progress_comp=str(getattr(args, "comp_progress_comp", "") or ""),
+        comp_progress_spec=str(getattr(args, "comp_progress_spec", "data/comp_bias_current_25.json") or ""),
+        comp_progress_alpha=float(getattr(args, "comp_progress_alpha", 0.7) or 0.7),
         adv_estimator=str(args.adv_estimator),
         power_alpha=float(args.power_alpha),
         power_kappa=float(args.power_kappa),
@@ -4208,6 +4220,10 @@ def main() -> int:
             comp_match_threshold=float(getattr(args, "comp_match_threshold", 0.35) or 0.35),
             comp_match_cap=float(getattr(args, "comp_match_cap", 0.40) or 0.40),
             comp_match_alpha=float(getattr(args, "comp_match_alpha", 0.7) or 0.7),
+            comp_progress_coef=float(getattr(args, "comp_progress_coef", 0.0) or 0.0),
+            comp_progress_comp=str(getattr(args, "comp_progress_comp", "") or ""),
+            comp_progress_spec=str(getattr(args, "comp_progress_spec", "data/comp_bias_current_25.json") or ""),
+            comp_progress_alpha=float(getattr(args, "comp_progress_alpha", 0.7) or 0.7),
             forced_upgrade_margin=float(args.forced_upgrade_margin),
             tier_target_coef=float(args.tier_target_coef),
             tier_spread=bool(int(args.tier_spread)),

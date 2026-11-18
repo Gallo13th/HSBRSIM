@@ -513,6 +513,11 @@ class CollectConfig:
     comp_match_threshold: float = 0.35
     comp_match_cap: float = 0.40
     comp_match_alpha: float = 0.7
+    #: B15 V4 A-lite：单目标 comp 的每回合稠密进度 reward（0=关闭）。
+    comp_progress_coef: float = 0.0
+    comp_progress_comp: str = ""
+    comp_progress_spec: str = "data/comp_bias_current_25.json"
+    comp_progress_alpha: float = 0.7
     #: 开局放大器软偏置门槛（血量 > X 且 回合 <= Y）
     comp_plan_amp_health: float = 15.0
     comp_plan_amp_turn: int = 12
@@ -1175,6 +1180,10 @@ class PPOConfig:
     comp_match_threshold: float = 0.35
     comp_match_cap: float = 0.40
     comp_match_alpha: float = 0.7
+    comp_progress_coef: float = 0.0
+    comp_progress_comp: str = ""
+    comp_progress_spec: str = "data/comp_bias_current_25.json"
+    comp_progress_alpha: float = 0.7
 
     entropy_coef: float = 0.01
     value_coef: float = 0.5
@@ -1459,6 +1468,14 @@ class PPOConfig:
             if not math.isfinite(_cm_thr) or not math.isfinite(_cm_cap) or _cm_cap <= 0.0:
                 raise ValueError("comp_match threshold/cap 必须有限且 cap>0")
         self.comp_match_schema = str(_cm_schema)
+        _cp_coef = float(getattr(self, "comp_progress_coef", 0.0) or 0.0)
+        if not math.isfinite(_cp_coef) or _cp_coef < 0.0:
+            raise ValueError(f"comp_progress_coef 必须 >= 0，得到 {_cp_coef!r}")
+        if _cp_coef > 0.0:
+            if not str(getattr(self, "comp_progress_comp", "") or "").strip():
+                raise ValueError("comp_progress_coef>0 必须给 comp_progress_comp")
+            if float(getattr(self, "target_reward_coef", 0.0) or 0.0) > 0.0:
+                raise ValueError("comp_progress_coef 与 target_reward_coef 不能同时开启")
         # upgrade DPO（默认关闭）：构造期校验系数/β/批量/周期
         if not math.isfinite(float(self.dpo_coef)) or float(self.dpo_coef) < 0.0:
             raise ValueError(f"dpo_coef 必须 >= 0，得到 {self.dpo_coef!r}")

@@ -90,6 +90,36 @@ def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
 
 
 _COMP_MATCH_SPEC_CACHE: Dict[str, Any] = {}
+_COMP_PROGRESS_CACHE: Dict[Any, Any] = {}
+
+
+def _comp_progress_score(cfg: Any, board: Sequence[int]) -> float:
+    """A-lite: single target comp weighted cover score (0..1)."""
+    key = (str(getattr(cfg, "comp_progress_spec", "") or ""),
+           str(getattr(cfg, "comp_progress_comp", "") or ""),
+           float(getattr(cfg, "comp_progress_alpha", 0.7) or 0.7))
+    from .comp_match_reward import card_weights, load_spec, match_comp  # noqa: PLC0415
+    hit = _COMP_PROGRESS_CACHE.get(key)
+    if hit is None:
+        spec = _COMP_MATCH_SPEC_CACHE.get(key[0])
+        if spec is None:
+            spec = load_spec(key[0])
+            _COMP_MATCH_SPEC_CACHE[key[0]] = spec
+        comps = spec.get("comps") or {}
+        comp = comps.get(key[1])
+        if comp is None:
+            for c in comps.values():
+                if str(c.get("name", "")) == key[1]:
+                    comp = c
+                    break
+        if comp is None:
+            raise ValueError(f"comp_progress_comp={key[1]!r} 不在 spec")
+        w = card_weights(spec, alpha=key[2])
+        hit = (spec, comp, w)
+        _COMP_PROGRESS_CACHE[key] = hit
+    spec, comp, w = hit
+    return float(match_comp(board, comp, spec, w)["score"])
+
 
 
 def _attach_comp_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
@@ -860,6 +890,11 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "human_stats": HumanBoardStats(),
             # 等级进度奖励状态机（每局独立；coef=0 时 disabled = 零开销）
             "tier_target": TierTargetTracker(cfg),
+            # A-lite：单目标 comp 的每回合稠密进度
+            "comp_progress_last": None,
+            "comp_progress_turn": -1,
+            "comp_progress_sum": 0.0,
+            "comp_progress_n": 0,
             # 经济课程：当前已应用金币倍数的回合 / 上一回合结束时的金币结余
             "curr_turn": -1,
             "curr_carry": 0,
@@ -883,6 +918,8 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             st["game"].set_record_log(True)
     rounds = 0
     tier_on = any(bool(st["tier_target"].enabled) for st in states)
+    _comp_progress_coef = float(getattr(cfg, "comp_progress_coef", 0.0) or 0.0)
+    _comp_progress_on = _comp_progress_coef > 0.0
     trajectory_p = max(0.0, min(1.0, float(trajectory_p)))
     lib_traj_used = 0
     if trajectory_pool is not None and trajectory_p > 0.0:
@@ -1262,6 +1299,29 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                                             tier_deltas[k])
                 # spread 模式：登记本条 decision，供回合结束时均分惩罚
                 st["tier_target"].note_decision(int(st["rec_start"]), st.get("tt_turn"))
+            if _comp_progress_on:
+                try:
+                    _t = int(g.turn)
+                    if _t != int(st.get("comp_progress_turn", -1)):
+                        _pj = json.loads(g.player_json(seat))
+                        _bd = [int(m.get("card") or 0) + 1
+                               for m in (_pj.get("board") or [])
+                               if int(m.get("card") or 0) > 0]
+                        _sc = _comp_progress_score(cfg, _bd)
+                        if st.get("comp_progress_last") is not None:
+                            _d = float(_comp_progress_coef) * (
+                                float(_sc) - float(st["comp_progress_last"]))
+                            policy.records[int(st["rec_start"])]["reward"] = (
+                                float(policy.records[int(st["rec_start"])].get(
+                                    "reward", 0.0)) + _d)
+                            st["comp_progress_sum"] = (
+                                float(st.get("comp_progress_sum", 0.0)) + _d)
+                            st["comp_progress_n"] = int(
+                                st.get("comp_progress_n", 0)) + 1
+                        st["comp_progress_last"] = float(_sc)
+                        st["comp_progress_turn"] = int(_t)
+                except BaseException as _exc:  # noqa: BLE001
+                    raise RuntimeError(f"comp_progress 失败: {_exc!r}") from _exc
             _turn_pre = int(g.turn)
             mask = mask_from_bytes(g.legal_mask(seat))
             a = int(dec.action)
@@ -1424,6 +1484,12 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "process_value": bool(getattr(cfg, "process_value", False)),
             "process_labels": int(sum(
                 int(st.get("process_labels", 0) or 0) for st in states)),
+            "comp_progress_on": bool(_comp_progress_on),
+            "comp_progress_coef": float(_comp_progress_coef),
+            "comp_progress_sum": float(sum(
+                float(st.get("comp_progress_sum", 0.0) or 0.0) for st in states)),
+            "comp_progress_steps": int(sum(
+                int(st.get("comp_progress_n", 0) or 0) for st in states)),
             "library_attempt": int(sum(st.get("lib_attempt", 0) for st in states)),
             "library_injected": int(sum(st.get("lib_injected", 0) for st in states)),
             "library_mismatch": int(sum(st.get("lib_mismatch", 0) for st in states)),
