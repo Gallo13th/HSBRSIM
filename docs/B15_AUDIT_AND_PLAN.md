@@ -653,3 +653,7 @@ python scripts/point_report.py --help
   hidden 节点暴露了未来结果，教师标签不可部署；CE 蒸馏因此崩坏（320 局 7.975/0%）。
   不再做 search CE。改为 B13-80M + 人类盘面 cap1.15（p75/full/5席）+ rank-only
   持续 PPO，无 tier/comp/A/search/replay/forced；`runs/b15_16m_cap_ppo_100m`，100M 诊断。
+- **2026-11-20 04:01 干净 PPO 100M 完成**：100,012,409 decisions，iters1572，5.45k dec/s；
+  final human96 4.896/37.5%；320 cap1.15 **5.031/36.6% / win7.81% / survive12 46.6%**；
+  B13 基线 5.091/30.9%。20M 峰值 4.913/39.1% 仍最好。持续 PPO 平台确认，
+  未超过 20M；建议保留 20M checkpoint。
