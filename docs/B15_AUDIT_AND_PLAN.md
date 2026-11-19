@@ -638,3 +638,7 @@ python scripts/point_report.py --help
   B13 96 局：uncapped 5.688/22.9%；cap1.15 无搜索 5.302/21.9%；
   **cap1.15 + search tier/health 4.8125/39.6%、win6.25%**。
   搜索配对 Δ vs uncapped -0.875（95% CI -1.30..-0.46），首次显著正向。
+- **2026-11-19 19:49 320 局确认**：cap1.15 无搜索 **5.091/30.9%**；cap1.15+search
+  tier/health **4.791/40.3%**；配对 Δrank=-0.300，95% CI [-0.588,-0.013]，
+  首个 320 局显著正向。搜索配置 turns1/topk8/pi_argmax/tier+.10/health+.05。
+  下一步见 `docs/B15_SEARCH_DISTILL_PLAN.md`：先做搜索蒸馏，不要直接 300M。
