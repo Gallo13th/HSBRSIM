@@ -642,3 +642,6 @@ python scripts/point_report.py --help
   tier/health **4.791/40.3%**；配对 Δrank=-0.300，95% CI [-0.588,-0.013]，
   首个 320 局显著正向。搜索配置 turns1/topk8/pi_argmax/tier+.10/health+.05。
   下一步见 `docs/B15_SEARCH_DISTILL_PLAN.md`：先做搜索蒸馏，不要直接 300M。
+- **2026-11-19 20:30 Phase A 启动**：新增 `scripts/b15_collect_search_labels.py`（搜索教师
+  π 采集）与 `scripts/b15_train_search_distill.py`（CE 蒸馏）；采集 1000 局 cap1.15
+  human 面板，目标约 2.5万触发标签；随后 3 epoch CE，产出 model.pt 做 320 评估。
