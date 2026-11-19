@@ -632,3 +632,9 @@ python scripts/point_report.py --help
   （coef0.2，每回合 delta），50,038,269 decisions；final human 96 **5.542 / 18.75%**、
   strength517、tier5@t15=0；与 B13 5.510/20.8 基本持平。tier hit 仍≈0（1/1554），
   comp_progress 统计未回传；不能证明 comp 学习有效。结论：A-lite 未超过基础模型，失败。
+- **2026-11-19 19:22 人类盘面身材封顶 + 搜索叶值修正**：
+  `human_board_pool` 支持 `HSBRSIM_HUMAN_BOARD_CAP_JSON` / `_FACTOR` / `_FLOOR`，
+  按 B13 `by_turn.ours_p90 * 1.15` 缩放人类随从 atk/hp（不换卡/不改关键词）。
+  B13 96 局：uncapped 5.688/22.9%；cap1.15 无搜索 5.302/21.9%；
+  **cap1.15 + search tier/health 4.8125/39.6%、win6.25%**。
+  搜索配对 Δ vs uncapped -0.875（95% CI -1.30..-0.46），首次显著正向。

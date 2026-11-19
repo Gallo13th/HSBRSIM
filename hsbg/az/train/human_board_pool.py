@@ -621,6 +621,62 @@ def random_seats(count: int, rng: Optional[random.Random] = None,
 FIDELITIES = ("board", "hand", "full")
 
 
+_CAP_TABLE_CACHE: Dict[str, Dict[int, float]] = {}
+
+
+def _load_cap_table(path: str) -> Dict[int, float]:
+    hit = _CAP_TABLE_CACHE.get(str(path))
+    if hit is not None:
+        return hit
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    src = raw.get("p90") if isinstance(raw, dict) else None
+    if not isinstance(src, dict):
+        src = raw if isinstance(raw, dict) else {}
+    out = {int(k): float(v) for k, v in src.items() if v is not None}
+    _CAP_TABLE_CACHE[str(path)] = out
+    return out
+
+
+def _cap_human_board(board: List[List[int]], payload: Optional[Dict[str, Any]],
+                     turn: int) -> Optional[Dict[str, float]]:
+    """Cap human minion stats to ``factor * model_p90[turn]``.
+
+    Env:
+      ``HSBRSIM_HUMAN_BOARD_CAP_JSON``   model p90 table
+      ``HSBRSIM_HUMAN_BOARD_CAP_FACTOR`` default 1.15
+      ``HSBRSIM_HUMAN_BOARD_CAP_FLOOR``  default 5.0
+
+    Only minion atk/hp are scaled; card ids/keywords/golden are unchanged.
+    Returns diagnostics ``{before, cap, after, scale}`` when scaling happened.
+    """
+    path = str(os.environ.get("HSBRSIM_HUMAN_BOARD_CAP_JSON", "") or "").strip()
+    if not path or not board:
+        return None
+    try:
+        factor = float(os.environ.get("HSBRSIM_HUMAN_BOARD_CAP_FACTOR", "1.15") or 1.15)
+        floor = float(os.environ.get("HSBRSIM_HUMAN_BOARD_CAP_FLOOR", "5.0") or 5.0)
+    except (TypeError, ValueError):
+        return None
+    table = _load_cap_table(path)
+    p90 = float(table.get(int(turn), 0.0) or 0.0)
+    cap = max(float(floor), p90 * max(0.0, factor))
+    before = float(sum(int(a) + int(h) for (_c, a, h) in board))
+    if before <= cap or before <= 0.0:
+        return {"before": before, "cap": cap, "after": before, "scale": 1.0}
+    scale = float(cap) / float(before)
+    for row in board:
+        row[1] = max(1, int(round(int(row[1]) * scale)))
+        row[2] = max(1, int(round(int(row[2]) * scale)))
+    if isinstance(payload, dict) and isinstance(payload.get("board"), list):
+        for m in payload["board"]:
+            if isinstance(m, dict):
+                m["atk"] = max(1, int(round(int(m.get("atk") or 1) * scale)))
+                m["hp"] = max(1, int(round(int(m.get("hp") or 1) * scale)))
+    after = float(sum(int(a) + int(h) for (_c, a, h) in board))
+    return {"before": before, "cap": cap, "after": after, "scale": scale}
+
+
 def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
                 seats_count: int = 2, p: float = 1.0,
                 rng: Optional[random.Random] = None, learner_seat: int = 0,
@@ -701,6 +757,7 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
         if not board:
             st.missing += 1
             continue
+        _cap = _cap_human_board(board, payload if fid != "board" else None, int(turn))
         tier = int(tier_of(int(turn))) if set_tier else None
         if tier is not None and not (1 <= tier <= 7):
             tier = None
