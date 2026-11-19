@@ -645,3 +645,7 @@ python scripts/point_report.py --help
 - **2026-11-19 20:30 Phase A 启动**：新增 `scripts/b15_collect_search_labels.py`（搜索教师
   π 采集）与 `scripts/b15_train_search_distill.py`（CE 蒸馏）；采集 1000 局 cap1.15
   human 面板，目标约 2.5万触发标签；随后 3 epoch CE，产出 model.pt 做 320 评估。
+- **2026-11-19 22:08 Phase A 搜索蒸馏失败**：采集 1000 局 / 24,062 条搜索触发标签，
+  3 epoch CE train1.405/val1.358；student（无搜索）human320 cap1.15 仅
+  **7.975 / 0% top4 / 0 win / survive12=0**，完全崩溃。原因：只在触发状态上全模型
+  fine-tune，缺少基础状态 replay/正则，发生灾难性遗忘；Phase A 失败，不进入 Phase B。
