@@ -649,3 +649,7 @@ python scripts/point_report.py --help
   3 epoch CE train1.405/val1.358；student（无搜索）human320 cap1.15 仅
   **7.975 / 0% top4 / 0 win / survive12=0**，完全崩溃。原因：只在触发状态上全模型
   fine-tune，缺少基础状态 replay/正则，发生灾难性遗忘；Phase A 失败，不进入 Phase B。
+- **2026-11-19 22:24 搜索泄漏结论 + 干净 PPO 启动**：搜索 rollouts 在 discover/随机目标等
+  hidden 节点暴露了未来结果，教师标签不可部署；CE 蒸馏因此崩坏（320 局 7.975/0%）。
+  不再做 search CE。改为 B13-80M + 人类盘面 cap1.15（p75/full/5席）+ rank-only
+  持续 PPO，无 tier/comp/A/search/replay/forced；`runs/b15_16m_cap_ppo_100m`，100M 诊断。
