@@ -680,3 +680,7 @@ python scripts/point_report.py --help
   32 actor OOM，16 actor 启动成功但 5+ 分钟无第一个 iteration/history，采集路径卡住；
   已终止。说明当前 `train_entity_sync` 的自博弈采集在本配置下不可用，需换 BatchEnv
   或 frozen-opponent league；不能作为“继续自博弈”的直接路径。
+- **2026-11-20 23:02 frozen-opponent league 300M 启动**：B15 20M 起点，16.4M，1 learner
+  + **2 席冻结 20M** + 5 人类盘面 cap1.15，rank-only，无 tier/comp/A/search/BC/forced；
+  `runs/b15_16m_frozen_league_300m_v3`；16 actors GPU5,6，learner7；首个 iter 99k，
+  2.27k dec/s，illegal0，frozen_decisions=4147。历史 B04 同思路在 157M 判无效，需 320 复核。
