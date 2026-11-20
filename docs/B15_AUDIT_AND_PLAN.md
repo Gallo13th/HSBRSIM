@@ -657,3 +657,8 @@ python scripts/point_report.py --help
   final human96 4.896/37.5%；320 cap1.15 **5.031/36.6% / win7.81% / survive12 46.6%**；
   B13 基线 5.091/30.9%。20M 峰值 4.913/39.1% 仍最好。持续 PPO 平台确认，
   未超过 20M；建议保留 20M checkpoint。
+- **2026-11-20 11:29 Firestone 1000 局 BC 数据集构建**：抓取 1000/1000（0 fail），
+  解析 998 局，298,866 actions，21,365 board rows；动作+index 拼成
+  `data/firestone_bc/bc_samples_firestone1000.jsonl.gz`（289,075 行）；经 MMR>=6000/
+  动作白名单过滤后 **195,077 samples**，9 类分布 sell 18.6%、reroll 14.4%、buy_minion
+  8.4%、play_spell 19.7%、play_minion 26.5%、upgrade 1.6%；card_valid 59.3%。
