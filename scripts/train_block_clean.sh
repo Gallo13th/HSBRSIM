@@ -36,6 +36,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+OPPONENT="${OPPONENT:-bot}"
+SIMS="${SIMS:-0}"
+DETERMINIZATIONS="${DETERMINIZATIONS:-1}"
+
 PY="${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}"
 
 CK="${CK:-runs/az_entity_s61/eval/ckpt_020026719.pt}"
@@ -261,7 +265,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --arch entity --d-model 0 --n-layers 0 --n-heads 0
   --move-head-split 0 --move-guard "$MOVE_GUARD" --move-cap 3 --move-repeat-limit 2
   --archetype-bias-coef 0.0 --archetype-min-prob 0.6 --archetype-cache 0
-  --sims 0 --determinizations 1 --opponent bot --behavior net
+  --sims "$SIMS" --determinizations "$DETERMINIZATIONS" --opponent "$OPPONENT" --behavior net
   --behavior-mix-eps 0.0 --behavior-mix-when carrier_or_spell
   --behavior-mix-max-per-turn 6 --behavior-mix-topk 8 --behavior-mix-turns 1
   --behavior-mix-max-ms 500.0 --behavior-mix-exact 1

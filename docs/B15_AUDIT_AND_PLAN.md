@@ -666,3 +666,8 @@ python scripts/point_report.py --help
   195k Firestone 样本；BC loss 9.94→4.57，moves/turn≈1.94（无 Move 爆炸）；
   human96 4.510/42.7%，human320 cap1.15 **4.869/38.1% / win8.1% / survive45%**；
   对比 20M 峰值 4.913/39.1% 基本持平（Δ-0.044，CI 跨0），BC 未带来提升。
+- **2026-11-20 20:20 有效搜索单座位闭环成功**：`scripts/b15_collect_search_single_seat.py`，
+  seat0=AZ PIMC（2 sims/1 det/rust），其余=引擎 bot；1000 局、1,005,345 decisions、
+  **23,416 条搜索样本**、22.34 ms/search、illegal=0、523s；数据
+  `runs/b15_search_single_seat_1000.npz`。证明 PIMC 数据路径可用；但 8 座全搜索
+  约 8x 每局决策，当前串行实现太慢，需非对称/批量自博弈。
