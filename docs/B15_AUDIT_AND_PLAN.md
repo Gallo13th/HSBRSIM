@@ -662,3 +662,7 @@ python scripts/point_report.py --help
   `data/firestone_bc/bc_samples_firestone1000.jsonl.gz`（289,075 行）；经 MMR>=6000/
   动作白名单过滤后 **195,077 samples**，9 类分布 sell 18.6%、reroll 14.4%、buy_minion
   8.4%、play_spell 19.7%、play_minion 26.5%、upgrade 1.6%；card_valid 59.3%。
+- **2026-11-20 12:40 Firestone BC 辅助 10M 完成**：从 20M checkpoint 起，BC_COEF=0.02，
+  195k Firestone 样本；BC loss 9.94→4.57，moves/turn≈1.94（无 Move 爆炸）；
+  human96 4.510/42.7%，human320 cap1.15 **4.869/38.1% / win8.1% / survive45%**；
+  对比 20M 峰值 4.913/39.1% 基本持平（Δ-0.044，CI 跨0），BC 未带来提升。
