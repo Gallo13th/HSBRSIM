@@ -671,3 +671,8 @@ python scripts/point_report.py --help
   **23,416 条搜索样本**、22.34 ms/search、illegal=0、523s；数据
   `runs/b15_search_single_seat_1000.npz`。证明 PIMC 数据路径可用；但 8 座全搜索
   约 8x 每局决策，当前串行实现太慢，需非对称/批量自博弈。
+- **2026-11-20 20:40 非对称搜索轮换测试**：`b15_collect_search_single_seat.py` 支持每局
+  轮换搜索座位，对手=引擎 bot；64 局、1,498 搜索样本、23.37 ms/决策、illegal=0，
+  但搜索座位 **mean rank=7.98**（几乎全第8）；8 局也是 8.0。说明当前 net 叶评估器
+  对引擎 bot 极弱，或搜索质量不足；搜索数据暂时不能当教师。冻结 net 对手 1 局 >5min，
+  不可批量。下一步需在 human-board cap 面板上评估搜索，而不是 bot 面板。
