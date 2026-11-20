@@ -39,6 +39,7 @@ cd "$ROOT"
 OPPONENT="${OPPONENT:-bot}"
 SIMS="${SIMS:-0}"
 DETERMINIZATIONS="${DETERMINIZATIONS:-1}"
+LOCKSTEP="${LOCKSTEP:-1}"
 
 PY="${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}"
 
@@ -303,7 +304,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --comp-aux-coef "$COMP_AUX_COEF"
   --tier-target-coef "$TIER_COEF" --tier-penalty "$TIER_PENALTY" --tier-bonus "$TIER_BONUS"
   --tier-target-table "$TIER_TABLE" --tier-spread "$TIER_SPREAD"
-  --library-p 0.0 --lockstep 1 --fast-act 1 --amp bf16
+  --library-p 0.0 --lockstep "$LOCKSTEP" --fast-act 1 --amp bf16
   --compile-train 1 --anchor-amp 1 --pi-coef 0.0
   --seq-coef 0.0 --seq-ramp-total-decisions 0.0
   --ceiling-aux-coef "${CEILING_AUX_COEF:-0}" \
