@@ -688,3 +688,7 @@ python scripts/point_report.py --help
   step_004101 续训；FROZEN_OPPONENT 换成 `ckpt_110023474.pt`，`ANCHOR_BETA=0`，
   其余不变；`runs/b15_16m_frozen_league_110_anchor0`，STOP=163M（补足总300M）。
   首个 iter 228k，2.2k dec/s，illegal0，frozen_decisions≈4.1k/iter。
+- **2026-11-21 22:50 动态冻结 SOTA 联赛启动**：停止固定 110M 冻结 run（~77M 新段），
+  从 step_006101 续训，改为每 10M 一个 block，FROZEN_OPPONENT 动态更新为当前 SOTA；
+  block1 冻结 `ckpt_020020446.pt`（20M，4.666/45.6%），ANCHOR_BETA=0，
+  `runs/b15_16m_dynamic_frozen_block1`。每 block 结束用 320 决定是否更新 SOTA。
