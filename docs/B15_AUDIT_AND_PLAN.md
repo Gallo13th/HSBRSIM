@@ -700,3 +700,6 @@ python scripts/point_report.py --help
   anchor0）10M 后 human320 **4.4875/46.875% / win14.7% / survive53.4%**，显著超过
   20M 4.666/45.6% 与 50M 4.716/45.9%；SOTA 更新为 block2。block3 从 block2 续训、
   FROZEN_OPPONENT=block2/model.pt，anchor0，`runs/b15_16m_dynamic_frozen_block3`。
+- **2026-11-22 03:15 动态 block3 失败**：block3（从 block2 续训、冻结 block2、anchor0）10M
+  human96 5.021/35.4%，human320 **4.766/42.2%**，低于 SOTA block2 4.4875/46.875%；
+  判定失败，SOTA 保持 block2。动态联赛出现“冻结自身”退化，需要混合对手或不同冻结代。
