@@ -684,3 +684,7 @@ python scripts/point_report.py --help
   + **2 席冻结 20M** + 5 人类盘面 cap1.15，rank-only，无 tier/comp/A/search/BC/forced；
   `runs/b15_16m_frozen_league_300m_v3`；16 actors GPU5,6，learner7；首个 iter 99k，
   2.27k dec/s，illegal0，frozen_decisions=4147。历史 B04 同思路在 157M 判无效，需 320 复核。
+- **2026-11-21 15:18 阶梯刷新 + 取消 KL anchor**：停止旧 300M run（~136M），从
+  step_004101 续训；FROZEN_OPPONENT 换成 `ckpt_110023474.pt`，`ANCHOR_BETA=0`，
+  其余不变；`runs/b15_16m_frozen_league_110_anchor0`，STOP=163M（补足总300M）。
+  首个 iter 228k，2.2k dec/s，illegal0，frozen_decisions≈4.1k/iter。
