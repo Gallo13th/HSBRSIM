@@ -696,3 +696,7 @@ python scripts/point_report.py --help
   human96 5.396/33.3%，human320 **5.119/34.1%**，低于 SOTA 20M 4.666/45.6%；
   判定失败，SOTA 不变。block2 从 SOTA20M checkpoint 重启（fresh optimizer），仍冻结
   20M、anchor0，`runs/b15_16m_dynamic_frozen_block2`，继续 10M/block。
+- **2026-11-22 01:45 动态 block2 成功，刷新 SOTA**：block2（从 SOTA20M 重启，冻结20M，
+  anchor0）10M 后 human320 **4.4875/46.875% / win14.7% / survive53.4%**，显著超过
+  20M 4.666/45.6% 与 50M 4.716/45.9%；SOTA 更新为 block2。block3 从 block2 续训、
+  FROZEN_OPPONENT=block2/model.pt，anchor0，`runs/b15_16m_dynamic_frozen_block3`。
