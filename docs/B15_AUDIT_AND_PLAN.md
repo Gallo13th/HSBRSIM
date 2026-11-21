@@ -692,3 +692,7 @@ python scripts/point_report.py --help
   从 step_006101 续训，改为每 10M 一个 block，FROZEN_OPPONENT 动态更新为当前 SOTA；
   block1 冻结 `ckpt_020020446.pt`（20M，4.666/45.6%），ANCHOR_BETA=0，
   `runs/b15_16m_dynamic_frozen_block1`。每 block 结束用 320 决定是否更新 SOTA。
+- **2026-11-22 00:15 动态冻结 block1 失败**：block1 10M（从 step6101 续训、冻结 20M）
+  human96 5.396/33.3%，human320 **5.119/34.1%**，低于 SOTA 20M 4.666/45.6%；
+  判定失败，SOTA 不变。block2 从 SOTA20M checkpoint 重启（fresh optimizer），仍冻结
+  20M、anchor0，`runs/b15_16m_dynamic_frozen_block2`，继续 10M/block。
