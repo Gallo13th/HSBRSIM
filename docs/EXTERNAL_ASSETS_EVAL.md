@@ -113,3 +113,19 @@ L1.0 max 572,511（重尾）
 2. 90M b92v4 保留为**外部对照/池成员**，不作为 SOTA；
 3. TavernAgent 只有在需要轻量 CPU 对手时再做动作适配；
 4. CSV 用于校准对手曲线，不进入主训练。
+
+## 6. 12000 人类状态-动作 BC 数据集（Round 2）
+
+新增 `scripts/parse_12000_bc.py`，用 timeline snapshot/patch + operation_start 重建
+可观测面，输出 `data/external/human_12000/bc_samples.jsonl.gz`。
+
+经 `bc_aux.load_bc_samples(mmr_min=0)` 校验：
+
+```text
+16,073 条可用样本
+sell 3,340 / reroll 2,538 / buy_minion 2,360
+play_spell 3,514 / play_minion 4,070 / hero_power 251
+card_valid 61.9%
+```
+
+限制：操作事件不含 end_turn/triple/部分 active；不是完整逐决策轨迹，先作为 BC 辅助/行为分析数据。

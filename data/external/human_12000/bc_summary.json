@@ -1,0 +1,19 @@
+{
+  "games": 52,
+  "operations": 17317,
+  "kept": 16073,
+  "action_counts": {
+    "buy_minion": 2360,
+    "play_minion": 4070,
+    "play_spell": 3514,
+    "sell": 3340,
+    "reroll": 2538,
+    "hero_power": 251
+  },
+  "skipped": {
+    "other_active": 1079,
+    "play_minion": 72,
+    "cast_spell": 93
+  },
+  "out": "/home/data/users/gaoletian/projects/HSBRSIM/data/external/human_12000/bc_samples.jsonl.gz"
+}
