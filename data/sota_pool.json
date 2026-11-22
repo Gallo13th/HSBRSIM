@@ -38,6 +38,12 @@
       "human320_rank": 4.788,
       "human320_top4": 0.384,
       "tag": "old110M"
+    },
+    {
+      "checkpoint": "runs/b15_16m_dynamic_frozen_block5/model.pt",
+      "human320_rank": 4.521875,
+      "human320_top4": 0.48125,
+      "tag": "block5-top4"
     }
   ]
 }
