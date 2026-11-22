@@ -715,3 +715,5 @@ python scripts/point_report.py --help
 - **2026-11-22 11:20 SOTA 池 block5**：block5（block2 起点，冻结 50M+old80M）human320
   **4.522/48.1% / win10.9% / survive55.3%**；rank 未超 block2 4.4875，但 top4/survive 更好；
   加入 SOTA 池，SOTA 仍按 rank 保留 block2。block6 从 block2 起、随机冻结 old110+block5。
+- **2026-11-22 12:44 SOTA 池 block6 失败**：冻结 old110+block5，10M 后 320 **4.7125/43.4%**，
+  低于 SOTA block2；SOTA 不变。block7 从 block2 起、随机冻结 block5+old110，继续 10M/block。
