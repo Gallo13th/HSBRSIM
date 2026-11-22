@@ -1,0 +1,27 @@
+{
+  "schema": "hsbg.human_12000.v1",
+  "games": 52,
+  "operations": 17317,
+  "choices": 1641,
+  "moves": 3289,
+  "rank_counts": {
+    "1": 5,
+    "2": 6,
+    "3": 7,
+    "4": 6,
+    "6": 3,
+    "7": 3,
+    "8": 2,
+    "None": 20
+  },
+  "action_counts": {
+    "play_minion": 4142,
+    "cast_spell": 3607,
+    "sell": 3340,
+    "refresh": 2538,
+    "buy": 2360,
+    "other_active": 1079,
+    "hero_power": 251
+  },
+  "output_dir": "/home/data/users/gaoletian/projects/HSBRSIM/data/external/human_12000"
+}
