@@ -717,3 +717,6 @@ python scripts/point_report.py --help
   加入 SOTA 池，SOTA 仍按 rank 保留 block2。block6 从 block2 起、随机冻结 old110+block5。
 - **2026-11-22 12:44 SOTA 池 block6 失败**：冻结 old110+block5，10M 后 320 **4.7125/43.4%**，
   低于 SOTA block2；SOTA 不变。block7 从 block2 起、随机冻结 block5+old110，继续 10M/block。
+- **2026-11-22 14:15 SOTA 池 block7 失败**：冻结 block5+old110，10M 后 320 **4.556/45.3%**，
+  rank/top4 均未超 block2（4.4875/46.875%）；SOTA 不变。block8 从 block2 起、
+  池随机冻结 50M+20M，继续 10M/block。
