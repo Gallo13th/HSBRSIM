@@ -720,3 +720,6 @@ python scripts/point_report.py --help
 - **2026-11-22 14:15 SOTA 池 block7 失败**：冻结 block5+old110，10M 后 320 **4.556/45.3%**，
   rank/top4 均未超 block2（4.4875/46.875%）；SOTA 不变。block8 从 block2 起、
   池随机冻结 50M+20M，继续 10M/block。
+- **2026-11-22 15:44 SOTA 池 block8 失败**：冻结 50M+20M，10M 后 320 **4.7875/42.5%**，
+  低于 SOTA block2 4.4875/46.875%；SOTA 不变。block6/7/8 连续失败，随机池抽样的
+  期望提升尚未出现。
