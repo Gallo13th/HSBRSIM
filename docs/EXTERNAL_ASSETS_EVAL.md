@@ -129,3 +129,10 @@ card_valid 61.9%
 ```
 
 限制：操作事件不含 end_turn/triple/部分 active；不是完整逐决策轨迹，先作为 BC 辅助/行为分析数据。
+
+## 7. TavernAgent v0.3 适配尝试（Round 3）
+
+新增 `scripts/eval_tavernagent_human.py` + `_incoming/tavernagent/taverngym.py` shim。
+已接通 `Game.agent_state` 近似字段和 compact 动作映射，但模型内部 `FEATURES`/group 维度
+与当前 view 派生特征存在 1 维不一致，smoke 报 `matmul size 42 vs 41`。因此
+**尚未得到合法同面板结果**，不能把静态报告的 2.94 当作本仓结果。
