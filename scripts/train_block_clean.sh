@@ -36,11 +36,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-OPPONENT="${OPPONENT:-bot}"
-SIMS="${SIMS:-0}"
-DETERMINIZATIONS="${DETERMINIZATIONS:-1}"
-LOCKSTEP="${LOCKSTEP:-1}"
-
 PY="${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}"
 
 CK="${CK:-runs/az_entity_s61/eval/ckpt_020026719.pt}"
@@ -78,27 +73,6 @@ EPOCHS="${EPOCHS:-1}"
 CLIP="${CLIP:-0.2}"
 LAM="${LAM:-0.995}"
 TIER_COEF="${TIER_COEF:-0.0}"
-LATE_GROWTH_COEF="${LATE_GROWTH_COEF:-0.0}"
-EARLY_UPGRADE_REWARD="${EARLY_UPGRADE_REWARD:-0.0}"
-UPGRADE_REWARD="${UPGRADE_REWARD:-0.0}"
-TARGET_REWARD_COEF="${TARGET_REWARD_COEF:-0.0}"
-TARGET_REWARD_COMP="${TARGET_REWARD_COMP:-}"
-TARGET_REWARD_CAP="${TARGET_REWARD_CAP:-0.6}"
-COMP_MATCH_COEF="${COMP_MATCH_COEF:-0.0}"
-COMP_MATCH_SPEC="${COMP_MATCH_SPEC:-data/comp_bias_current_25.json}"
-COMP_MATCH_THRESHOLD="${COMP_MATCH_THRESHOLD:-0.35}"
-COMP_MATCH_CAP="${COMP_MATCH_CAP:-0.40}"
-COMP_MATCH_ALPHA="${COMP_MATCH_ALPHA:-0.7}"
-COMP_PROGRESS_COEF="${COMP_PROGRESS_COEF:-0.0}"
-COMP_PROGRESS_COMP="${COMP_PROGRESS_COMP:-}"
-COMP_PROGRESS_SPEC="${COMP_PROGRESS_SPEC:-data/comp_bias_current_25.json}"
-COMP_PROGRESS_ALPHA="${COMP_PROGRESS_ALPHA:-0.7}"
-TARGET_REWARD_BASELINE_Q10="${TARGET_REWARD_BASELINE_Q10:-}"
-REPLAY_PREFERENCE_COEF="${REPLAY_PREFERENCE_COEF:-0.0}"
-LATE_GROWTH_MIN_TURN="${LATE_GROWTH_MIN_TURN:-15}"
-LATE_ALIVE_MIN_TURN="${LATE_ALIVE_MIN_TURN:-15}"
-LATE_ALIVE_BONUS="${LATE_ALIVE_BONUS:-0.0}"
-LATE_DEATH_PENALTY="${LATE_DEATH_PENALTY:-0.0}"
 TIER_PENALTY="${TIER_PENALTY:-0.02}"
 TIER_BONUS="${TIER_BONUS:-0.0}"
 TIER_TABLE="${TIER_TABLE:-7:4,9:5,12:6}"
@@ -129,41 +103,9 @@ COMP_PLAN_SYN_W="${COMP_PLAN_SYN_W:-0.6}"
 COMP_PLAN_BEN_W="${COMP_PLAN_BEN_W:-0.5}"
 COMP_PLAN_AMP_W="${COMP_PLAN_AMP_W:-0.5}"
 COMP_PLAN_CYCLE_W="${COMP_PLAN_CYCLE_W:-0.8}"
-COMP_PLAN_KEEP_W="${COMP_PLAN_KEEP_W:-0}"
-COMP_FINAL_COEF="${COMP_FINAL_COEF:-0}"
-COMP_AUX_COEF="${COMP_AUX_COEF:-0}"
-# ── B15：升本 soft bias / replay 课程（空=不传；旧命令逐字不变）──
-UPGRADE_BIAS_W="${UPGRADE_BIAS_W:-}"
-UPGRADE_BIAS_B_MAX="${UPGRADE_BIAS_B_MAX:-}"
-UPGRADE_BIAS_BIAS_CAP="${UPGRADE_BIAS_BIAS_CAP:-}"
-UPGRADE_BIAS_TEMPO_CURVE="${UPGRADE_BIAS_TEMPO_CURVE:-}"
-UPGRADE_BIAS_HEALTH_FLOOR="${UPGRADE_BIAS_HEALTH_FLOOR:-}"
-UPGRADE_BIAS_HEALTH_FULL="${UPGRADE_BIAS_HEALTH_FULL:-}"
-UPGRADE_BIAS_RESERVE_GOLD="${UPGRADE_BIAS_RESERVE_GOLD:-}"
-UPGRADE_BIAS_TURN_MIN="${UPGRADE_BIAS_TURN_MIN:-}"
-UPGRADE_BIAS_LATE_TURN="${UPGRADE_BIAS_LATE_TURN:-}"
-UPGRADE_BIAS_MAX_TIER="${UPGRADE_BIAS_MAX_TIER:-}"
-UPGRADE_BIAS_DAMAGE_STOP="${UPGRADE_BIAS_DAMAGE_STOP:-}"
-REPLAY_MANIFEST="${REPLAY_MANIFEST:-}"
-REPLAY_BC_COEF="${REPLAY_BC_COEF:-}"
-REPLAY_AUX_COEF="${REPLAY_AUX_COEF:-}"
-REPLAY_TARGET_COMP="${REPLAY_TARGET_COMP:-}"
-REPLAY_MIN_QUALITY="${REPLAY_MIN_QUALITY:-}"
-CURRICULUM_STATE="${CURRICULUM_STATE:-}"
-COMP_PLAN_ONLY="${COMP_PLAN_ONLY:-}"
-CAPTURE_REPLAY_DIR="${CAPTURE_REPLAY_DIR:-}"
-MOVE_GUARD="${MOVE_GUARD:-1}"
-# 全 free 尾段：1=清掉所有 soft/guard/override（课程 progress>=0.75 时由 launcher 置 1）
-B15_FREE_TAIL="${B15_FREE_TAIL:-0}"
-# 固定必禁 ID（不可空；不允许继承空值绕过）
-BAN_TRINKETS_REQUIRED="BG36_MagicItem_414"
-BAN_TRINKETS="${BAN_TRINKETS-${HSBRSIM_BAN_TRINKETS-$BAN_TRINKETS_REQUIRED}}"
 FORCED_UPGRADE_MAX_TIER="${FORCED_UPGRADE_MAX_TIER:-5}"
 FORCED_UPGRADE_MARGIN="${FORCED_UPGRADE_MARGIN:-0}"
 TARGET_KL="${TARGET_KL:-0.02}"
-ANCHOR_BETA="${ANCHOR_BETA:-0.1}"
-ANCHOR_ITERATIONS="${ANCHOR_ITERATIONS:-100000}"
-ANCHOR_BETA_TAIL="${ANCHOR_BETA_TAIL:-0.1}"
 ENTROPY_COEF="${ENTROPY_COEF:-0.001}"
 MAX_GRAD_NORM="${MAX_GRAD_NORM:-1.0}"
 # per-episode 长强加权（B06）：none=关闭（默认，逐位等价旧行为）；adv=缩放 advantage
@@ -220,18 +162,6 @@ if [ -n "$TS" ]; then
   [ -f "$TS" ] || die "TS 不存在: $TS（精确续训必须同时给 --checkpoint 与 --trainer-state）"
 fi
 [ -f scripts/train_entity_sync.py ] || die "缺 scripts/train_entity_sync.py"
-# ── B15 协议：ban fail-fast + free 尾段（不再硬编码 move_guard=1）──
-case ",$BAN_TRINKETS," in
-  *",$BAN_TRINKETS_REQUIRED,"*) : ;;
-  *) die "BAN_TRINKETS=$BAN_TRINKETS 缺少固定必禁 $BAN_TRINKETS_REQUIRED（空值也拒绝）" ;;
-esac
-export HSBRSIM_BAN_TRINKETS="$BAN_TRINKETS"
-if [ "$B15_FREE_TAIL" = "1" ]; then
-  FORCED_UPGRADE=0; COMP_BUY_BIAS=0; COMP_PLAN_W=0; COMP_PLAN_KEEP_W=0
-  COMP_PLAN_MODE=soft; UPGRADE_BIAS_W=0; UPGRADE_BIAS_TEMPO_CURVE=""
-  MOVE_GUARD=0; HB_SEATS=0; HB_P=0; SCRIPT_SEATS=0; FROZEN_SEATS=0
-  say "[free-tail] 全 free：forced/comp_buy/comp_plan/upgrade_bias/move_guard/human/script/frozen = 0"
-fi
 [ -f scripts/eval_panel.sh ] || die "缺 scripts/eval_panel.sh"
 [ "$STOP_DECISIONS" -ge 1000000 ] 2>/dev/null || die "STOP_DECISIONS 非法: $STOP_DECISIONS"
 
@@ -264,9 +194,9 @@ CMD=("$PY" scripts/train_entity_sync.py
   --minutes "$MINUTES" --seed "$SEED" --stop-at-decisions "$STOP_DECISIONS"
   --out "$OUT" --iterations 8000 --games "$GAMES"
   --arch entity --d-model 0 --n-layers 0 --n-heads 0
-  --move-head-split 0 --move-guard "$MOVE_GUARD" --move-cap 3 --move-repeat-limit 2
+  --move-head-split 0 --move-guard 1 --move-cap 3 --move-repeat-limit 2
   --archetype-bias-coef 0.0 --archetype-min-prob 0.6 --archetype-cache 0
-  --sims "$SIMS" --determinizations "$DETERMINIZATIONS" --opponent "$OPPONENT" --behavior net
+  --sims 0 --determinizations 1 --opponent bot --behavior net
   --behavior-mix-eps 0.0 --behavior-mix-when carrier_or_spell
   --behavior-mix-max-per-turn 6 --behavior-mix-topk 8 --behavior-mix-turns 1
   --behavior-mix-max-ms 500.0 --behavior-mix-exact 1
@@ -279,13 +209,13 @@ CMD=("$PY" scripts/train_entity_sync.py
   --rust-collector 0 --frozen-seats "$FROZEN_SEATS" --trajectory-p 0.0
   --mirror-seats 0 --mirror-p 0.0 --mirror-sample p50 --mirror-seat-random 0
   --human-boards "$HB_LIB"
-  --human-board-p "${HB_P:-0.9}" --human-board-seats "$HB_SEATS" --human-board-sample "${HB_SAMPLE:-auto}"
+  --human-board-p 0.9 --human-board-seats "$HB_SEATS" --human-board-sample auto
   --human-board-set-tier 1 --human-board-fidelity "$HB_FIDELITY" --human-board-fast-inject 1
   --ramp-mode step --ramp-adaptive 0 --ramp-window 5
   --ramp-survive-threshold 0.25 --ramp-tier4-threshold 0.3
   --ramp-delay-decisions 2M --ramp-max-forced-per-game 12.0 --ramp-start-decisions "$RAMP_START"
   --shaping-coef 0.0 --shaping-w-str 1.0 --shaping-w-tier 0.5 --shaping-mode sigma
-  --rank-utility-coef "${RANK_UTILITY_COEF:-1.0}" --terminal-strength-coef "${TERMINAL_STRENGTH_COEF:-0.0}"
+  --rank-utility-coef 1.0 --terminal-strength-coef 0.0
   --shaping-tier-bonus 0,0,20,60,150,400,900
   --forced-upgrade "$FORCED_UPGRADE" --forced-upgrade-margin "$FORCED_UPGRADE_MARGIN" \
   --forced-upgrade-max-tier "$FORCED_UPGRADE_MAX_TIER" \
@@ -298,13 +228,10 @@ CMD=("$PY" scripts/train_entity_sync.py
   --comp-plan-commit-min "$COMP_PLAN_COMMIT_MIN" --comp-plan-max-per-turn "$COMP_PLAN_MAX_PER_TURN" \
   --comp-plan-loop-w "$COMP_PLAN_LOOP_W" --comp-plan-syn-w "$COMP_PLAN_SYN_W" \
   --comp-plan-ben-w "$COMP_PLAN_BEN_W" --comp-plan-amp-w "$COMP_PLAN_AMP_W" \
-  --comp-plan-cycle-w "$COMP_PLAN_CYCLE_W" \
-  --comp-plan-keep-w "$COMP_PLAN_KEEP_W" \
-  --comp-final-coef "$COMP_FINAL_COEF" \
-  --comp-aux-coef "$COMP_AUX_COEF"
+  --comp-plan-cycle-w "$COMP_PLAN_CYCLE_W"
   --tier-target-coef "$TIER_COEF" --tier-penalty "$TIER_PENALTY" --tier-bonus "$TIER_BONUS"
   --tier-target-table "$TIER_TABLE" --tier-spread "$TIER_SPREAD"
-  --library-p 0.0 --lockstep "$LOCKSTEP" --fast-act 1 --amp bf16
+  --library-p 0.0 --lockstep 1 --fast-act 1 --amp bf16
   --compile-train 1 --anchor-amp 1 --pi-coef 0.0
   --seq-coef 0.0 --seq-ramp-total-decisions 0.0
   --ceiling-aux-coef "${CEILING_AUX_COEF:-0}" \
@@ -329,7 +256,7 @@ CMD=("$PY" scripts/train_entity_sync.py
   --records-dtype fp32 --ipc-mode shm --ipc-shm-slots 2 --collect-sha 0
   --pipeline 1 --pipeline-guard warn --keep-versions 3
   --snapshot-every "$SNAPSHOT_EVERY" --keep-snapshots "$KEEP_SNAPSHOTS"
-  --anchor-beta "$ANCHOR_BETA" --anchor-iterations "$ANCHOR_ITERATIONS" --anchor-beta-tail "$ANCHOR_BETA_TAIL"
+  --anchor-beta 0.1 --anchor-iterations 100000 --anchor-beta-tail 0.1
   --eval-every-decisions 10000000 --eval-first-decisions "$EVAL_FIRST_DECISIONS" \
   --eval-games 96 --eval-seats 8
   --eval-seed-base 420000 --eval-async 1 --eval-device "$EVAL_DEVICE"
@@ -337,18 +264,14 @@ CMD=("$PY" scripts/train_entity_sync.py
   --eval-panel human --eval-human-quantile auto --eval-human-baseline-bot 0
   --value-warmup-iters 5 --value-warmup-lr 0.001
   --value-warmup-minibatch 1024 --value-warmup-every 100
-  --upgrade-reward "$UPGRADE_REWARD" --win-only-reward 0.0 --strength-reward-coef 0.0
+  --upgrade-reward 0.0 --win-only-reward 0.0 --strength-reward-coef 0.0
   --golden-reward 0.0 --golden-t5-reward 0.0 --amp-board-reward 0.0
   --engine-board-reward 0.0 --survive-t12-reward 0.0 --t5plus-stat-reward 0.0
   --tier-timing-reward 0.0 --cheap-buy-penalty 0.0 --t5plus-buff-reward 0.0
   --tier-mix-reward 0.0 --lowtier-stat-penalty 0.0
   --tier-upgrade-discount-scope all --tier-upgrade-discount 0
-  --late-growth-coef "$LATE_GROWTH_COEF" --late-growth-min-turn "$LATE_GROWTH_MIN_TURN" --late-alive-min-turn "$LATE_ALIVE_MIN_TURN" --churn-reward 0.0 --hightier-buy-reward 0.0
-  --early-upgrade-reward "$EARLY_UPGRADE_REWARD" --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
-  --target-reward-coef "$TARGET_REWARD_COEF" --target-reward-comp "$TARGET_REWARD_COMP" --target-reward-cap "$TARGET_REWARD_CAP"
-  --comp-match-coef "$COMP_MATCH_COEF" --comp-match-spec "$COMP_MATCH_SPEC" --comp-match-threshold "$COMP_MATCH_THRESHOLD" --comp-match-cap "$COMP_MATCH_CAP" --comp-match-alpha "$COMP_MATCH_ALPHA"
-  --comp-progress-coef "$COMP_PROGRESS_COEF" --comp-progress-comp "$COMP_PROGRESS_COMP" --comp-progress-spec "$COMP_PROGRESS_SPEC" --comp-progress-alpha "$COMP_PROGRESS_ALPHA"
-  --replay-preference-coef "$REPLAY_PREFERENCE_COEF"
+  --late-growth-coef 0.0 --churn-reward 0.0 --hightier-buy-reward 0.0
+  --early-upgrade-reward 0.0 --collect-reroll-bias-t8t9 0.0 --collect-chain-buy-bias 0.0
   --chain-reward 0.0 --scaling-value-reward 0.0
   --scaling-value-model data/scaling_value/logit.npz
   --final-3500-reward 0.0 --final-20k-reward 0.0 --roll-bonus-t8t9 0.0
@@ -356,8 +279,8 @@ CMD=("$PY" scripts/train_entity_sync.py
   --chain-any-reward 0.0 --strength-from-turn 0.0 --chain2-reward 0.0
   --chain-complete-bonus 0.5 --retain-growth-coef 0.0 --tier-early-reward 0.0
   --churn-pair-reward 0.0 --roll-pair-reward 0.0 --churn-sell-cap 12.0 --churn-roll-cap 8.0
-  --hero-power-reward 0.0 --late-log-ratio-coef 0.0 --late-alive-bonus "$LATE_ALIVE_BONUS"
-  --late-death-penalty "$LATE_DEATH_PENALTY" --late-shadow-ratio 3.15 --late-shadow-coef 0.0
+  --hero-power-reward 0.0 --late-log-ratio-coef 0.0 --late-alive-bonus 0.0
+  --late-death-penalty 0.0 --late-shadow-ratio 3.15 --late-shadow-coef 0.0
   --save-up-reward 0.0 --t1s-coef 0.0 --t1p-coef 0.0
   --comp-fit-coef "$COMP_FIT_COEF" --comp-fit-t9-bonus "$COMP_FIT_T9_BONUS"
   --comp-trinket-coef "$COMP_TRINKET_COEF"
@@ -368,35 +291,6 @@ CMD=("$PY" scripts/train_entity_sync.py
   --dyn-curriculum 0 --dyn-start-seats 2 --dyn-max-seats 5 --dyn-p 0.75
   --script-seats "$SCRIPT_SEATS" --script-comps "$SCRIPT_COMPS"
   --dyn-threshold 0.1 --dyn-hold-decisions 10000000.0 --dyn-quality-games 96)
-
-# ── B15 soft upgrade bias / replay 课程（空=不传，保证旧命令逐字不变）──
-if [ -n "$UPGRADE_BIAS_W" ]; then
-  CMD+=(--upgrade-bias-w "$UPGRADE_BIAS_W")
-fi
-if [ -n "$UPGRADE_BIAS_B_MAX" ]; then CMD+=(--upgrade-bias-b-max "$UPGRADE_BIAS_B_MAX"); fi
-if [ -n "$UPGRADE_BIAS_BIAS_CAP" ]; then CMD+=(--upgrade-bias-bias-cap "$UPGRADE_BIAS_BIAS_CAP"); fi
-if [ -n "$UPGRADE_BIAS_TEMPO_CURVE" ]; then CMD+=(--upgrade-bias-tempo-curve "$UPGRADE_BIAS_TEMPO_CURVE"); fi
-if [ -n "$UPGRADE_BIAS_HEALTH_FLOOR" ]; then CMD+=(--upgrade-bias-health-floor "$UPGRADE_BIAS_HEALTH_FLOOR"); fi
-if [ -n "$UPGRADE_BIAS_HEALTH_FULL" ]; then CMD+=(--upgrade-bias-health-full "$UPGRADE_BIAS_HEALTH_FULL"); fi
-if [ -n "$UPGRADE_BIAS_RESERVE_GOLD" ]; then CMD+=(--upgrade-bias-reserve-gold "$UPGRADE_BIAS_RESERVE_GOLD"); fi
-if [ -n "$UPGRADE_BIAS_TURN_MIN" ]; then CMD+=(--upgrade-bias-turn-min "$UPGRADE_BIAS_TURN_MIN"); fi
-if [ -n "$UPGRADE_BIAS_LATE_TURN" ]; then CMD+=(--upgrade-bias-late-turn "$UPGRADE_BIAS_LATE_TURN"); fi
-if [ -n "$UPGRADE_BIAS_MAX_TIER" ]; then CMD+=(--upgrade-bias-max-tier "$UPGRADE_BIAS_MAX_TIER"); fi
-if [ -n "$UPGRADE_BIAS_DAMAGE_STOP" ]; then CMD+=(--upgrade-bias-damage-stop "$UPGRADE_BIAS_DAMAGE_STOP"); fi
-if [ -n "$REPLAY_MANIFEST" ]; then CMD+=(--replay-manifest "$REPLAY_MANIFEST"); fi
-if [ -n "$REPLAY_BC_COEF" ]; then CMD+=(--replay-bc-coef "$REPLAY_BC_COEF"); fi
-if [ -n "$REPLAY_AUX_COEF" ]; then CMD+=(--replay-aux-coef "$REPLAY_AUX_COEF"); fi
-if [ -n "$REPLAY_TARGET_COMP" ]; then CMD+=(--replay-target-comp "$REPLAY_TARGET_COMP"); fi
-if [ -n "$REPLAY_MIN_QUALITY" ]; then CMD+=(--replay-min-quality "$REPLAY_MIN_QUALITY"); fi
-if [ -n "$CURRICULUM_STATE" ]; then CMD+=(--curriculum-state "$CURRICULUM_STATE"); fi
-# ONLY=当前 comp 只影响训练采集（不进入评测评分器）；空=不设置
-if [ -n "$COMP_PLAN_ONLY" ]; then
-  export HSBRSIM_COMP_PLAN_ONLY="$COMP_PLAN_ONLY"
-  CMD+=(--comp-plan-only "$COMP_PLAN_ONLY")
-else
-  unset HSBRSIM_COMP_PLAN_ONLY || true
-fi
-if [ -n "$CAPTURE_REPLAY_DIR" ]; then CMD+=(--capture-replay-dir "$CAPTURE_REPLAY_DIR"); fi
 
 # 人类盘面课程 ramp（空 -> 不加参数；非空才覆盖 sample 的按回合曲线）
 if [ -n "$HB_RAMP" ]; then
@@ -420,10 +314,16 @@ fi
 
 # 冻结对手（非空时才加，保证空值路径与旧命令逐位一致）
 if [ -n "$FROZEN_OPPONENT" ] && [ "$FROZEN_SEATS" -gt 0 ] 2>/dev/null; then
-  [ -f "$FROZEN_OPPONENT" ] || die "FROZEN_OPPONENT 不存在: $FROZEN_OPPONENT"
   case "$FROZEN_OPPONENT" in
     comp:*) ;;
-    *) CMD+=(--frozen-opponent "$FROZEN_OPPONENT") ;;
+    *)
+      IFS=',' read -r -a _frozen_paths <<< "$FROZEN_OPPONENT"
+      for _fp in "${_frozen_paths[@]}"; do
+        _fp="$(echo "$_fp" | xargs)"
+        [ -f "$_fp" ] || die "FROZEN_OPPONENT 不存在: $_fp"
+      done
+      CMD+=(--frozen-opponent "$FROZEN_OPPONENT")
+      ;;
   esac
 fi
 

@@ -22,7 +22,6 @@ from __future__ import annotations
 from hsbg.az.train.game_rules import game_config_json as _game_cfg
 
 import json
-import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -40,217 +39,12 @@ from .mirror_snapshots import (MirrorStats, inject_turn, mirror_seats,
                                mirror_seats_random)
 from .move_guard import aggregate_move_guard
 from .archetype_bias import aggregate_archetype_bias
-from .comp_plan_bias import aggregate_comp_plan
 from .reward_shaping import RewardShaper, aggregate_shaping
 from .tier_target import TierTargetTracker, aggregate_tier_target
 from .curriculum import apply_turn_gold
 from .scaling_teacher import ScalingTeacher, in_scaling_window
-
-
-def _attach_comp_final_bonus(policy: Any, cfg: Any, pj: Dict[str, Any],
-                             recs: List[Dict[str, Any]]) -> None:
-    """B15：终局阵容目标（aux）+ 可选延迟 bonus（GAE 反向传播）。"""
-    try:
-        cf = float(getattr(cfg, "comp_final_coef", 0.0) or 0.0)
-        ca = float(getattr(cfg, "comp_aux_coef", 0.0) or 0.0)
-        cp = getattr(policy, "_cplan", None)
-        if (cf <= 0.0 and ca <= 0.0) or not recs or cp is None:
-            return
-        board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
-                 if int(m.get("card") or 0) > 0]
-        met = cp.final_metrics(board)
-        if not met:
-            return
-        keep3 = 1.0 if int(met.get("keep_hits", 0)) >= 3 else 0.0
-        bok = 1.0 if bool(met.get("benefit_ok")) else 0.0
-        amp = 1.0 if bool(met.get("amp")) else 0.0
-        # 只要进入本函数（cf 或 ca>0），就写 aux 目标；aux/cf 任一开启都可消费。
-        for r in recs:
-            r["final_keep3"] = keep3
-            r["final_benefit_ok"] = bok
-            if "final_has_amp" not in r:
-                r["final_has_amp"] = amp
-        try:
-            cp.n_aux_targets += 1
-        except BaseException:  # noqa: BLE001
-            pass
-        if cf > 0.0:
-            # B15：显式 payoff 代理（keep3 & benefit_ok & amp）也占一部分，
-            # 避免只学“三个分项各自出现”却没有组合兑现。
-            payoff = 1.0 if (keep3 > 0 and bok > 0 and amp > 0) else 0.0
-            bonus = cf * (0.35 * keep3 + 0.35 * bok + 0.15 * amp + 0.15 * payoff)
-            if bonus > 0.0:
-                recs[-1]["reward"] = float(recs[-1].get("reward", 0.0)) + bonus
-                try:
-                    cp.n_final_bonus += 1
-                except BaseException:  # noqa: BLE001
-                    pass
-    except BaseException:  # noqa: BLE001 - 目标/reward 不可得不挂
-        pass
-
-
-_COMP_MATCH_SPEC_CACHE: Dict[str, Any] = {}
-_COMP_PROGRESS_CACHE: Dict[Any, Any] = {}
-
-
-def _comp_progress_score(cfg: Any, board: Sequence[int]) -> float:
-    """A-lite: single target comp weighted cover score (0..1)."""
-    key = (str(getattr(cfg, "comp_progress_spec", "") or ""),
-           str(getattr(cfg, "comp_progress_comp", "") or ""),
-           float(getattr(cfg, "comp_progress_alpha", 0.7) or 0.7))
-    from .comp_match_reward import card_weights, load_spec, match_comp  # noqa: PLC0415
-    hit = _COMP_PROGRESS_CACHE.get(key)
-    if hit is None:
-        spec = _COMP_MATCH_SPEC_CACHE.get(key[0])
-        if spec is None:
-            spec = load_spec(key[0])
-            _COMP_MATCH_SPEC_CACHE[key[0]] = spec
-        comps = spec.get("comps") or {}
-        comp = comps.get(key[1])
-        if comp is None:
-            for c in comps.values():
-                if str(c.get("name", "")) == key[1]:
-                    comp = c
-                    break
-        if comp is None:
-            raise ValueError(f"comp_progress_comp={key[1]!r} 不在 spec")
-        w = card_weights(spec, alpha=key[2])
-        hit = (spec, comp, w)
-        _COMP_PROGRESS_CACHE[key] = hit
-    spec, comp, w = hit
-    return float(match_comp(board, comp, spec, w)["score"])
-
-
-
-def _attach_comp_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
-                              recs: List[Dict[str, Any]], *,
-                              turn_terminal: int = 0,
-                              truncated: bool = False) -> Optional[Dict[str, Any]]:
-    """B15 V3：全套路终局阵容匹配奖励（默认 coef=0 -> 立即返回 None）。"""
-    coef = float(getattr(cfg, "comp_match_coef", 0.0) or 0.0)
-    if coef <= 0.0 or not recs:
-        return None
-    from .comp_match_reward import apply_to_records, load_spec  # noqa: PLC0415
-
-    path = str(getattr(cfg, "comp_match_spec", "") or "")
-    if not path:
-        raise ValueError("comp_match_coef>0 但 comp_match_spec 为空")
-    spec = _COMP_MATCH_SPEC_CACHE.get(path)
-    if spec is None:
-        spec = load_spec(path)
-        _COMP_MATCH_SPEC_CACHE[path] = spec
-    board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
-             if int(m.get("card") or 0) > 0]
-    meta = apply_to_records(
-        recs, board=board, spec=spec, coef=coef,
-        threshold=float(getattr(cfg, "comp_match_threshold", 0.35)),
-        cap=float(getattr(cfg, "comp_match_cap", 0.40)),
-        turn=int(turn_terminal or 0),
-        survival_turn=15,
-        truncated=bool(truncated),
-        alpha=float(getattr(cfg, "comp_match_alpha", 0.7)))
-    if meta is not None:
-        recs[-1]["comp_match"] = dict(meta)
-    return meta
-
-
-def _attach_target_match_reward(policy: Any, cfg: Any, pj: Dict[str, Any],
-                                recs: List[Dict[str, Any]], *,
-                                turn_terminal: int = 0,
-                                s8: Optional[float] = None,
-                                s15: Optional[float] = None,
-                                truncated: bool = False) -> Optional[Dict[str, Any]]:
-    """B15 V2：final-lineup match reward（默认关闭 -> 立即返回 None、逐位等价）。
-
-    失败必须**抛错**（r_match 非有限 / comp 不在 spec）：不允许静默把 NaN 变 0。
-    """
-    coef = float(getattr(cfg, "target_reward_coef", 0.0) or 0.0)
-    if coef <= 0.0 or not recs:
-        return None
-    from .target_reward import apply_target_reward  # 惰性：默认关闭零开销
-
-    cp = getattr(policy, "_cplan", None)
-    spec = getattr(cp, "spec", None)
-    comp_id = str(getattr(cfg, "target_reward_comp", "") or "")
-    if spec is None:
-        # W=0 时 CompPlanBias 不构造 spec；target reward 仍需要 comp 定义。
-        from .comp_plan_bias import CompPlanSpec
-        spec = CompPlanSpec(str(getattr(cfg, "comp_plan_spec", "") or ""))
-    comp = (getattr(spec, "comps", {}) or {}).get(comp_id)
-    if comp is None:
-        raise ValueError(f"target_reward_comp={comp_id!r} 不在 comp plan spec")
-    board = [int(m.get("card") or 0) + 1 for m in (pj.get("board") or [])
-             if int(m.get("card") or 0) > 0]
-    return apply_target_reward(
-        recs, board_codes=board, comp=comp, spec=spec,
-        health=pj.get("health"), turn_terminal=int(turn_terminal),
-        truncated=bool(truncated), s8=s8, s15=s15,
-        baseline_q10=getattr(cfg, "target_reward_baseline_q10", None),
-        baseline_sha=str(getattr(cfg, "target_reward_baseline_sha", "") or ""),
-        coef=coef,
-        cap=float(getattr(cfg, "target_reward_cap", 0.6) or 0.6))
-
-
 from .process_value import consume_count, process_target
 from hsbg.env import obs_std as _OBS
-
-
-_COMP_REVIEW_TURNS = (5, 8, 12, 15)
-
-
-def _comp_review_enabled() -> bool:
-    """Phase B：默认关闭；仅 HSBRSIM_COMP_REVIEW=1 时采集复盘数据。"""
-    return str(os.environ.get("HSBRSIM_COMP_REVIEW", "0")).strip().lower() in (
-        "1", "true", "yes", "on")
-
-
-def _comp_step_coef() -> float:
-    try:
-        return float(os.environ.get("HSBRSIM_COMP_STEP_REWARD", "0") or 0.0)
-    except ValueError:
-        return 0.0
-
-
-def _comp_keep_count(pj: Dict[str, Any], keep: Any) -> int:
-    out = 0
-    for x in (pj.get("board") or []):
-        try:
-            c = int(x.get("card") or 0) + 1 if isinstance(x, dict) else int(x) + 1
-        except (TypeError, ValueError):
-            c = 0
-        if c in keep:
-            out += 1
-    return out
-
-
-def _comp_review_snapshot(pj: Dict[str, Any], turn: Optional[int] = None,
-                          shop: Any = None) -> Dict[str, Any]:
-    """把 player_json 压缩成复盘快照（不含对手信息）。"""
-    def _cards(xs: Any) -> List[int]:
-        out: List[int] = []
-        for x in xs or []:
-            if isinstance(x, dict):
-                c = int(x.get("card") or 0)
-            else:
-                try:
-                    c = int(x)
-                except (TypeError, ValueError):
-                    c = 0
-            if c > 0:
-                out.append(c)
-        return out
-    return {
-        "turn": int(turn if turn is not None else (pj.get("turn") or 0)),
-        "tier": int(pj.get("tier") or 0),
-        "health": int(pj.get("health") or 0),
-        "gold": int(pj.get("gold") or 0),
-        "board": _cards(pj.get("board")),
-        "hand": _cards(pj.get("hand")),
-        "shop": _cards(shop if shop is not None else pj.get("shop")),
-        "strength": float(__import__("math").log1p(sum(
-            int(m.get("atk") or 0) + int(m.get("hp") or 0)
-            for m in (pj.get("board") or []) if isinstance(m, dict)))),
-    }
 
 
 def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
@@ -270,8 +64,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     illegal = 0
     truncated = 0
     decisions = 0
-    review: Optional[Dict[str, Any]] = (
-        {"snapshots": {}, "actions": []} if _comp_review_enabled() else None)
     if gamemode == "self":
         if shaper.enabled:
             raise ValueError(
@@ -308,7 +100,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
         phi_prev = 0.0
         steps = 0
         s_at_t15: Optional[float] = None   # B13：首次 turn>=15 时的盘面强度（成长斜率用）
-        s_at_t8: Optional[float] = None    # B15 V2：首次 turn>=8 的盘面强度（G 因子用）
         while not game.is_over() and steps < int(cfg.max_steps):
             acted = False
             for p in range(N_PLAYERS):
@@ -323,104 +114,13 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                         if rec_prev is not None:
                             shaper.attach(policy.records, rec_prev, policy.game_id,
                                           phi_prev, phi_now)
-                    _turn_pre = int(game.turn)
                     dec = policy.decide(game, int(p))
                     mask = mask_from_bytes(game.legal_mask(int(p)))
                     action = int(dec.action)
                     if not (0 <= action < N_ACTIONS and bool(mask[action])):
                         illegal += 1
                         action = int(np.flatnonzero(mask)[0]) if mask.any() else 0
-                    _step_coef = _comp_step_coef()
-                    _before_r = None
-                    if _step_coef > 0.0:
-                        try:
-                            _before_r = json.loads(game.player_json(int(p)))
-                        except BaseException:  # noqa: BLE001
-                            _before_r = None
-                    if review is not None:
-                        try:
-                            _pj_pre = json.loads(game.player_json(int(p)))
-                            _shop_pre = None
-                            try:
-                                _view_pre = json.loads(game.view(int(p)))
-                                _shop_pre = (_view_pre.get("me") or {}).get("shop")
-                            except BaseException:  # noqa: BLE001
-                                _shop_pre = None
-                            _snap_pre = _comp_review_snapshot(
-                                _pj_pre, turn=int(game.turn), shop=_shop_pre)
-                            if _snap_pre.get("shop"):
-                                review.setdefault("shops", [])
-                                if len(review["shops"]) < 400:
-                                    review["shops"].append({
-                                        "turn": int(_snap_pre["turn"]),
-                                        "shop": list(_snap_pre["shop"]),
-                                        "gold": int(_snap_pre["gold"]),
-                                    })
-                            _t_pre = int(_snap_pre["turn"])
-                            if (_t_pre in _COMP_REVIEW_TURNS
-                                    and str(_t_pre) not in review["snapshots"]):
-                                review["snapshots"][str(_t_pre)] = _snap_pre
-                        except BaseException:  # noqa: BLE001
-                            pass
                     game.step(int(p), action)
-                    try:
-                        _note = getattr(policy, "note_execution", None)
-                        if _note is not None:
-                            _note(action, seat=int(p), turn=_turn_pre,
-                                  accepted=True, game=game,
-                                  game_id=int(policy.game_id))
-                    except BaseException:  # noqa: BLE001 - 诊断不影响采集
-                        pass
-                    if _before_r is not None and _step_coef > 0.0:
-                        try:
-                            _cp = getattr(policy, "_cplan", None)
-                            _cid = str(getattr(_cp, "last_comp", "") or "")
-                            if (not _cid and _cp is not None and _cp.spec is not None
-                                    and len(_cp.spec.comps) == 1):
-                                _cid = next(iter(_cp.spec.comps))
-                            _comp = (_cp.spec.comps.get(_cid) if _cp is not None
-                                     and _cp.spec is not None else None)
-                            if _comp is not None and policy.records:
-                                _keep = set(_comp.get("keep") or set()) - set(
-                                    _comp.get("econ") or set())
-                                _after_r = json.loads(game.player_json(int(p)))
-                                _d_keep = (_comp_keep_count(_after_r, _keep)
-                                           - _comp_keep_count(_before_r, _keep))
-                                def _mb(pj):
-                                    codes = [int(x.get("card") or 0) + 1
-                                             for x in (pj.get("board") or [])
-                                             if int(x.get("card") or 0) > 0]
-                                    return _cp.final_metrics(codes) or {}
-                                _bm, _am = _mb(_before_r), _mb(_after_r)
-                                _same = str(_am.get("comp") or "") == _cid
-                                _d_ben = (1 if (_same and _am.get("benefit_ok")) else 0) \
-                                    - (1 if (_bm.get("benefit_ok") and
-                                            str(_bm.get("comp") or "") == _cid) else 0)
-                                _d_amp = (1 if (_same and _am.get("amp")) else 0) \
-                                    - (1 if (_bm.get("amp") and
-                                            str(_bm.get("comp") or "") == _cid) else 0)
-                                _bonus = _step_coef * (float(_d_keep) + 2.0 * _d_ben
-                                                       + 0.5 * _d_amp)
-                                if _bonus:
-                                    policy.records[-1]["reward"] = float(
-                                        policy.records[-1].get("reward", 0.0)) + _bonus
-                        except BaseException:  # noqa: BLE001
-                            pass
-                    if review is not None:
-                        try:
-                            _pj_r = json.loads(game.player_json(int(p)))
-                            _snap = _comp_review_snapshot(_pj_r, turn=int(game.turn))
-                            _t = int(_snap["turn"])
-                            if len(review["actions"]) < 4000:
-                                review["actions"].append({
-                                    "turn": _t, "a": int(action),
-                                    "tier": int(_snap["tier"]),
-                                    "health": int(_snap["health"]),
-                                    "gold": int(_snap["gold"]),
-                                    "board": list(_snap["board"]),
-                                })
-                        except BaseException:  # noqa: BLE001
-                            pass
                     if shaper.enabled:
                         rec_prev = len(policy.records) - 1
                         phi_prev = phi_now
@@ -436,16 +136,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                                     for m in (_pj15.get("board") or []))))
                         except BaseException:  # noqa: BLE001
                             pass
-                    if (s_at_t8 is None
-                            and float(getattr(cfg, "target_reward_coef", 0.0) or 0.0) > 0.0):
-                        try:
-                            if int(json.loads(game.player_json(int(p))).get("turn") or 0) >= 8:
-                                _pj8 = json.loads(game.player_json(int(cfg.learner_seat)))
-                                s_at_t8 = float(sum(
-                                    int(m.get("atk") or 0) + int(m.get("hp") or 0)
-                                    for m in (_pj8.get("board") or [])))
-                        except BaseException:  # noqa: BLE001
-                            pass
                 elif gamemode == "weak":
                     game.step(int(p), _weak_bot_action(game, int(p), weak_rng))
                 else:
@@ -456,17 +146,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                     break
             if not acted:
                 break
-        try:
-            _fin = getattr(policy, "finalize_capture", None)
-            if _fin is not None:
-                _rank = (int(list(game.placements())[int(cfg.learner_seat)])
-                         if game.is_over() else 0)
-                _fin(game, int(cfg.learner_seat), rank=_rank,
-                     terminated=bool(game.is_over()),
-                     truncated=bool(not game.is_over()),
-                     game_id=int(policy.game_id))
-        except BaseException:  # noqa: BLE001 - capture 失败不影响训练
-            pass
         if shaper.enabled and rec_prev is not None:
             # 局末/截断：Φ(terminal)=0（有限时域目标；保证 F 望远镜求和）。
             shaper.attach(policy.records, rec_prev, policy.game_id, phi_prev, 0.0)
@@ -520,22 +199,10 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                 for _r in policy.records:
                     _r["game_turns"] = int(_gt)
                     _r["game_bot_strength"] = float(_gs)
-            _attach_comp_final_bonus(policy, cfg, _pj or {}, policy.records)
-            _attach_target_match_reward(
-                policy, cfg, _pj or {}, policy.records,
-                turn_terminal=int(game.turn), s8=s_at_t8,
-                s15=(float(np.expm1(s_at_t15)) if s_at_t15 is not None else None),
-                truncated=False)
             records.extend(policy.records)
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
                     "steps": int(steps), "decisions": int(decisions),
                     "truncated": 0, "records": len(policy.records), "rank": rank}
-            try:
-                _cpm = policy.comp_plan_meta()
-                if _cpm:
-                    meta["comp_plan"] = _cpm
-            except BaseException:  # noqa: BLE001
-                pass
         else:
             truncated = 1
             meta = {"game_id": policy.game_id, "seed": int(cfg.seed) + gi,
@@ -566,18 +233,6 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
-    # B15 升本 soft bias 统计（默认关闭 -> 空 dict，不新增键）。
-    meta.update(policy.upgrade_bias_meta())
-    _cm = policy.capture_meta()
-    if _cm:
-        meta["capture"] = {**_cm, "requested_games": 1}
-    if review is not None and not truncated:
-        try:
-            review["final"] = _comp_review_snapshot(
-                json.loads(game.player_json(int(cfg.learner_seat))), turn=int(game.turn))
-            meta["comp_review"] = to_jsonable(review)
-        except BaseException:  # noqa: BLE001
-            pass
     return records, meta
 
 
@@ -663,32 +318,6 @@ def collect_ppo_records_parallel(
     meta_out.update(aggregate_move_guard(games_meta))
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）
     meta_out.update(aggregate_archetype_bias(games_meta))
-    # 31 套攻略规格偏置（self-play 逐局路径同样回传；默认关闭 -> 空 dict）
-    meta_out.update(aggregate_comp_plan(games_meta))
-    _caps = [dict(m.get("capture") or {}) for m in games_meta
-             if m.get("capture")]
-    if _caps:
-        _cagg = {
-            "requested_games": int(cfg.games),
-            "n_episodes": int(sum(int(c.get("n_episodes", 0) or 0) for c in _caps)),
-            "n_steps": int(sum(int(c.get("n_steps", 0) or 0) for c in _caps)),
-            "n_finalize_missing": int(sum(
-                int(c.get("n_finalize_missing", 0) or 0) for c in _caps)),
-            "n_action_mismatch": int(sum(
-                int(c.get("n_action_mismatch", 0) or 0) for c in _caps)),
-            "events_hook": bool(any(bool(c.get("events_hook")) for c in _caps)),
-        }
-        _cagg["complete"] = bool(
-            _cagg["n_episodes"] == int(cfg.games)
-            and _cagg["n_finalize_missing"] == 0)
-        meta_out["capture"] = _cagg
-        if (str(getattr(cfg, "capture_replay_dir", "") or "").strip()
-                and not _cagg["complete"]):
-            raise RuntimeError(
-                "replay capture 不完整（fail-closed）：requested="
-                f"{int(cfg.games)} episodes={_cagg['n_episodes']} "
-                f"finalize_missing={_cagg['n_finalize_missing']}；"
-                "不能把少写/漏写的 capture 当成真实局数")
     return records, meta_out
 
 
@@ -743,17 +372,6 @@ def collect_ppo_batch_parallel(model: Any, config: Optional[CollectConfig] = Non
     batch.meta.update({"collect_seconds": time.time() - t0,
                        "collect": {k: v for k, v in meta_out.items()
                                    if k != "games_meta"}})
-    # Phase B：comp_review 数据默认只存在 meta 里，训练日志会 strip；需要显式落盘。
-    _dump = os.environ.get("HSBRSIM_COMP_REVIEW_DUMP", "").strip()
-    if _dump and meta_out.get("games_meta"):
-        try:
-            os.makedirs(_dump, exist_ok=True)
-            _p = os.path.join(_dump, f"games_meta_{int(time.time() * 1000)}.jsonl")
-            with open(_p, "w", encoding="utf-8") as _f:
-                for _m in meta_out["games_meta"]:
-                    _f.write(json.dumps(_m, ensure_ascii=False, default=str) + "\n")
-        except BaseException:  # noqa: BLE001
-            pass
     return batch, batch.meta
 
 
@@ -793,6 +411,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                          library_rng: Any = None,
                          trajectory_pool: Any = None, trajectory_p: float = 0.0,
                          opponent_policy: Any = None,
+                         opponent_policies: Any = None,
                          mirror_pool: Any = None, mirror_seats_count: int = 0,
                          mirror_p: float = 0.0, mirror_p_ramp: str = "",
                          mirror_seat_random: bool = False,
@@ -874,9 +493,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "rng": np.random.default_rng(int(seed) + gi),
             "steps": 0, "decisions": 0, "illegal": 0, "done": False, "truncated": 0,
             "rec_start": 0,
-            # B13/B14：首次 turn>=15 的盘面强度（final_growth 的基线）
-            "s_at_t15": None,
-            "s_at_t8": None,
             # 回合末快照镜像：当前 turn 记作「已处理」→ 只在**新**回合注入
             "mirror_turn": int(g0.turn),
             "mirror_rng": __import__("random").Random(int(cfg.seed) + int(seed) + gi * 31),
@@ -890,11 +506,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "human_stats": HumanBoardStats(),
             # 等级进度奖励状态机（每局独立；coef=0 时 disabled = 零开销）
             "tier_target": TierTargetTracker(cfg),
-            # A-lite：单目标 comp 的每回合稠密进度
-            "comp_progress_last": None,
-            "comp_progress_turn": -1,
-            "comp_progress_sum": 0.0,
-            "comp_progress_n": 0,
             # 经济课程：当前已应用金币倍数的回合 / 上一回合结束时的金币结余
             "curr_turn": -1,
             "curr_carry": 0,
@@ -918,8 +529,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             st["game"].set_record_log(True)
     rounds = 0
     tier_on = any(bool(st["tier_target"].enabled) for st in states)
-    _comp_progress_coef = float(getattr(cfg, "comp_progress_coef", 0.0) or 0.0)
-    _comp_progress_on = _comp_progress_coef > 0.0
     trajectory_p = max(0.0, min(1.0, float(trajectory_p)))
     lib_traj_used = 0
     if trajectory_pool is not None and trajectory_p > 0.0:
@@ -956,7 +565,11 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             st["mirror_turn"] = int(new_game.turn)
             lib_traj_used += 1
     n_frozen = max(0, min(7, int(getattr(cfg, "frozen_seats", 0))))
-    frozen_set = tuple(range(1, 1 + n_frozen)) if opponent_policy is not None else ()
+    frozen_pols = list(opponent_policies or []) if opponent_policies else (
+        [opponent_policy] if opponent_policy is not None else [])
+    frozen_set = tuple(range(1, 1 + n_frozen)) if frozen_pols else ()
+    frozen_by_seat = {int(seat): frozen_pols[i % len(frozen_pols)]
+                      for i, seat in enumerate(frozen_set)} if frozen_set else {}
     for st in states:
         st["frozen_set"] = frozen_set
     # ── 回合末场面快照镜像（默认关闭） ──────────────────────────────────────
@@ -1137,10 +750,10 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                     st["traj_fallback"] = st.get("traj_fallback", 0) + 1
                 if replayed:
                     pass
-                elif opponent_policy is not None and int(q) in st.get("frozen_set", ()):
-                    # 冻结对手模型：由它替这个座位决策（分裂模型/自对弈）
+                elif frozen_by_seat and int(q) in frozen_by_seat:
+                    # 冻结对手模型：由它替这个座位决策（SOTA 池 / 分裂模型）
                     try:
-                        dec = opponent_policy.decide(g, int(q))
+                        dec = frozen_by_seat[int(q)].decide(g, int(q))
                         game_action = int(dec.action)
                         mq = mask_from_bytes(g.legal_mask(int(q)))
                         if not (0 <= game_action < N_ACTIONS and bool(mq[game_action])):
@@ -1299,65 +912,12 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                                             tier_deltas[k])
                 # spread 模式：登记本条 decision，供回合结束时均分惩罚
                 st["tier_target"].note_decision(int(st["rec_start"]), st.get("tt_turn"))
-            if _comp_progress_on:
-                try:
-                    _t = int(g.turn)
-                    if _t != int(st.get("comp_progress_turn", -1)):
-                        _pj = json.loads(g.player_json(seat))
-                        _bd = [int(m.get("card") or 0) + 1
-                               for m in (_pj.get("board") or [])
-                               if int(m.get("card") or 0) > 0]
-                        _sc = _comp_progress_score(cfg, _bd)
-                        if st.get("comp_progress_last") is not None:
-                            _d = float(_comp_progress_coef) * (
-                                float(_sc) - float(st["comp_progress_last"]))
-                            policy.records[int(st["rec_start"])]["reward"] = (
-                                float(policy.records[int(st["rec_start"])].get(
-                                    "reward", 0.0)) + _d)
-                            st["comp_progress_sum"] = (
-                                float(st.get("comp_progress_sum", 0.0)) + _d)
-                            st["comp_progress_n"] = int(
-                                st.get("comp_progress_n", 0)) + 1
-                        st["comp_progress_last"] = float(_sc)
-                        st["comp_progress_turn"] = int(_t)
-                except BaseException as _exc:  # noqa: BLE001
-                    raise RuntimeError(f"comp_progress 失败: {_exc!r}") from _exc
-            _turn_pre = int(g.turn)
             mask = mask_from_bytes(g.legal_mask(seat))
             a = int(dec.action)
             if not (0 <= a < N_ACTIONS and bool(mask[a])):
                 st["illegal"] += 1
                 a = int(np.flatnonzero(mask)[0]) if mask.any() else 0
             g.step(seat, a)
-            try:
-                _note = getattr(policy, "note_execution", None)
-                if _note is not None:
-                    # B4：必须传本行 gid；decide_batch 后 policy.game_id 是批次最后一行
-                    _note(a, seat=int(seat), turn=_turn_pre, accepted=True,
-                          game=g, game_id=int(st["gid"]))
-            except BaseException:  # noqa: BLE001 - 诊断不影响采集
-                pass
-            # B15 V2：记录首次 turn>=8 的盘面强度（G 因子；每局一次）
-            if (st.get("s_at_t8") is None
-                    and float(getattr(cfg, "target_reward_coef", 0.0) or 0.0) > 0.0):
-                try:
-                    if int(_turn_pre) >= 8:
-                        _pj8 = json.loads(g.player_json(seat))
-                        st["s_at_t8"] = float(sum(
-                            int(m.get("atk") or 0) + int(m.get("hp") or 0)
-                            for m in (_pj8.get("board") or [])))
-                except BaseException:  # noqa: BLE001
-                    pass
-            # B14：记录首次 turn>=15 的盘面强度（final_growth 用；每局一次）
-            if st.get("s_at_t15") is None:
-                try:
-                    _pj15 = json.loads(g.player_json(seat))
-                    if int(_pj15.get("turn") or 0) >= 15:
-                        st["s_at_t15"] = float(np.log1p(sum(
-                            int(m.get("atk") or 0) + int(m.get("hp") or 0)
-                            for m in (_pj15.get("board") or []))))
-                except BaseException:  # noqa: BLE001
-                    pass
             st["steps"] += 1
             st["decisions"] += 1
             if _curr_mult != 1.0:
@@ -1397,9 +957,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
         # B10：终局盘面强度 log1p(Σatk+hp)，与 rank 同点挂到本局所有记录上
         _fs = None
         _ft = None
-        _fa = None
-        _fg = None
-        _pj = None
         try:
             _pj = json.loads(g.player_json(seat))
             _fs = float(np.log1p(sum(int(m.get("atk") or 0) + int(m.get("hp") or 0)
@@ -1408,22 +965,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
         except BaseException:  # noqa: BLE001 - 目标不可得就不挂（消费端有默认 0）
             _fs = None
             _ft = None
-        # B14：ceiling 头第 3/4 维目标（是否持有放大器 / 成长斜率）
-        try:
-            _am = 0
-            for _m in ((_pj or {}).get("board") or []):
-                try:
-                    if E.card_info(int(_m.get("card") or 0) + 1)[2] in (
-                            "布莱恩·铜须", "达卡莱附魔师", "提图斯·瑞文戴尔"):
-                        _am = 1
-                except BaseException:  # noqa: BLE001
-                    pass
-            _fa = float(_am)
-            if _fs is not None and st.get("s_at_t15") is not None:
-                _fg = float(_fs) - float(st["s_at_t15"])
-        except BaseException:  # noqa: BLE001
-            _fa = None
-            _fg = None
         if recs and rank:
             _attach_rank(recs, rank)
         if recs and _fs is not None:
@@ -1431,10 +972,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                 _r["final_strength"] = float(_fs)
                 if _ft is not None:
                     _r["final_tier"] = float(_ft)
-                if _fa is not None:
-                    _r["final_has_amp"] = float(_fa)
-                if _fg is not None:
-                    _r["final_growth"] = float(_fg)
         # 长强局加权：每局记录长度与对手最强盘面（仅 mode != none）
         if recs and str(getattr(cfg, "game_weight_mode", "none") or "none") != "none":
             _gt = max((int(r.get("turn", 0) or 0) for r in recs), default=0)
@@ -1442,24 +979,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             for _r in recs:
                 _r["game_turns"] = int(_gt)
                 _r["game_bot_strength"] = float(_gs)
-        _attach_comp_final_bonus(policy, cfg, _pj or {}, recs)
-        _attach_target_match_reward(
-            policy, cfg, _pj or {}, recs,
-            turn_terminal=int(g.turn), s8=st.get("s_at_t8"),
-            s15=(float(np.expm1(_fs)) if _fs is not None else None),
-            truncated=bool(not g.is_over()))
-        _attach_comp_match_reward(
-            policy, cfg, _pj or {}, recs,
-            turn_terminal=int(g.turn), truncated=bool(not g.is_over()))
-        try:
-            _fin = getattr(policy, "finalize_capture", None)
-            if _fin is not None:
-                _fin(g, int(seat), rank=int(rank or 0),
-                     terminated=bool(g.is_over()),
-                     truncated=bool(not g.is_over()),
-                     game_id=int(st["gid"]))
-        except BaseException:  # noqa: BLE001
-            pass
         records.extend(recs)
         illegal += int(st["illegal"])
         truncated += int(st["truncated"])
@@ -1484,12 +1003,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "process_value": bool(getattr(cfg, "process_value", False)),
             "process_labels": int(sum(
                 int(st.get("process_labels", 0) or 0) for st in states)),
-            "comp_progress_on": bool(_comp_progress_on),
-            "comp_progress_coef": float(_comp_progress_coef),
-            "comp_progress_sum": float(sum(
-                float(st.get("comp_progress_sum", 0.0) or 0.0) for st in states)),
-            "comp_progress_steps": int(sum(
-                int(st.get("comp_progress_n", 0) or 0) for st in states)),
             "library_attempt": int(sum(st.get("lib_attempt", 0) for st in states)),
             "library_injected": int(sum(st.get("lib_injected", 0) for st in states)),
             "library_mismatch": int(sum(st.get("lib_mismatch", 0) for st in states)),
@@ -1502,8 +1015,9 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "trajectory_replayed": int(sum(st.get("traj_replayed", 0) for st in states)),
             "trajectory_replay_illegal": int(sum(st.get("traj_illegal", 0) for st in states)),
             "trajectory_fallback": int(sum(st.get("traj_fallback", 0) for st in states)),
-            "frozen_opponent": bool(opponent_policy is not None),
+            "frozen_opponent": bool(frozen_pols),
             "frozen_seats": int(len(frozen_set)),
+            "frozen_models": int(len(frozen_pols)),
             "frozen_decisions": int(sum(st.get("frozen_decisions", 0)
                                         for st in states)),
             "mirror_on": bool(mirror_on), "mirror_p": float(mirror_p),
@@ -1551,21 +1065,6 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
-    # B15 升本 soft bias 统计（默认关闭 -> 空 dict，不新增键）。
-    meta.update(policy.upgrade_bias_meta())
-    _cm = policy.capture_meta()
-    if _cm:
-        _cagg = {**_cm, "requested_games": int(n)}
-        _cagg["complete"] = bool(
-            int(_cagg.get("n_episodes", 0)) == int(n)
-            and int(_cagg.get("n_finalize_missing", 0)) == 0)
-        meta["capture"] = _cagg
-        if (str(getattr(cfg, "capture_replay_dir", "") or "").strip()
-                and not _cagg["complete"]):
-            raise RuntimeError(
-                "replay capture 不完整（fail-closed）：requested="
-                f"{int(n)} episodes={int(_cagg.get('n_episodes', 0))} "
-                f"finalize_missing={int(_cagg.get('n_finalize_missing', 0))}")
     # 搜索行为混合统计（默认关闭 -> 空 dict，不新增键；见 docs/BEHAVIOR_MIX_PPO.md）。
     _bm = policy.behavior_mix_meta()
     if _bm:

@@ -703,3 +703,9 @@ python scripts/point_report.py --help
 - **2026-11-22 03:15 动态 block3 失败**：block3（从 block2 续训、冻结 block2、anchor0）10M
   human96 5.021/35.4%，human320 **4.766/42.2%**，低于 SOTA block2 4.4875/46.875%；
   判定失败，SOTA 保持 block2。动态联赛出现“冻结自身”退化，需要混合对手或不同冻结代。
+- **2026-11-22 08:10 SOTA 池 + 报告**：新增 `data/sota_pool.json`（block2/20M/50M/old80M/old110M）；
+  `frozen_opponent` 支持逗号分隔多模型、按冻结席轮换；block4 从 block2 起、冻结
+  block2+50M、anchor0。SOTA 报告：`runs/b15_sota_report/SOTA_REPORT.md` + `strength_curve.png`。
+- **2026-11-22 08:12 SOTA 报告**：SOTA block2 320 = 4.4875 / 46.875% / win14.7% / survive53.4%；
+  96 局终局 comp_match：机械-手速磁力25、亡灵-永恒骑士19、龙-希望信使12、机械-磁力/法术8、
+  野猪人-抉择7；keep≥3 占比0%，终局多为成长核心集合而非完整成型阵容。

@@ -53,7 +53,6 @@ from .reward_shaping import aggregate_shaping
 from .tier_target import aggregate_tier_target
 from .move_guard import aggregate_move_guard
 from .archetype_bias import aggregate_archetype_bias
-from .comp_plan_bias import aggregate_comp_plan
 from .ppo import (CollectConfig, PPOBatch, PPOSelfPlayPolicy, build_batch_from_arrays,
                   build_batch_from_records, pack_records_arrays)
 
@@ -152,19 +151,6 @@ def _batch_arrays(batch: Any) -> Dict[str, np.ndarray]:
         arrays["behavior_logprobs"] = batch.behavior_logprobs
         if getattr(batch, "pi_logprobs", None) is not None:
             arrays["pi_logprobs"] = batch.pi_logprobs
-    # B10：终局强度辅助头目标（None 时不写，保持默认字段集合与旧版一致）
-    if getattr(batch, "final_strength", None) is not None:
-        arrays["final_strength"] = np.asarray(batch.final_strength, dtype=np.float32)
-    if getattr(batch, "final_tier", None) is not None:
-        arrays["final_tier"] = np.asarray(batch.final_tier, dtype=np.float32)
-    if getattr(batch, "final_has_amp", None) is not None:
-        arrays["final_has_amp"] = np.asarray(batch.final_has_amp, dtype=np.float32)
-    if getattr(batch, "final_growth", None) is not None:
-        arrays["final_growth"] = np.asarray(batch.final_growth, dtype=np.float32)
-    if getattr(batch, "final_keep3", None) is not None:
-        arrays["final_keep3"] = np.asarray(batch.final_keep3, dtype=np.float32)
-    if getattr(batch, "final_benefit_ok", None) is not None:
-        arrays["final_benefit_ok"] = np.asarray(batch.final_benefit_ok, dtype=np.float32)
     return arrays
 
 
@@ -700,6 +686,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                     else:
                         hpool = cached[1]
                 opp_pol = None
+                opp_pols = []
                 fck = str(getattr(cfg, "frozen_opponent", "") or "")
                 if fck.startswith("comp:"):
                     # 脚本席（固定阵容脚本）：comp:auto / comp:A,C —— 不加载 checkpoint，
@@ -719,21 +706,31 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         print(f"[opp] comp_script_seats spec={spec!r} keys={_keys} "
                               f"seats={int(getattr(cfg, 'frozen_seats', 0) or 0)}",
                               flush=True)
+                    opp_pols = [opp_pol]
                 elif fck:
-                    key = (fck, os.path.getmtime(fck) if os.path.isfile(fck) else 0.0)
+                    fpaths = [p.strip() for p in fck.split(",") if p.strip()]
+                    key = tuple((p, os.path.getmtime(p) if os.path.isfile(p) else 0.0)
+                                for p in fpaths)
                     cached_pol = _OPP_CACHE.get(key)
                     if cached_pol is None:
                         from .model import load_checkpoint as _load_ckpt
-                        om, ometa = _load_ckpt(fck, device=device)
-                        opp_pol = PPOSelfPlayPolicy(
-                            om, device=device, config=cfg, search_fn=None,
-                            search_config=None, eval_fn=evaluator,
-                            engine_backend="auto", seed=int(task["seed"]) + 31,
-                            norm_mean=ometa.get("norm_mean"),
-                            norm_std=ometa.get("norm_std"), move_model=False)
-                        _OPP_CACHE[key] = opp_pol
+                        opp_pols = []
+                        for fpath in fpaths:
+                            om, ometa = _load_ckpt(fpath, device=device)
+                            pol = PPOSelfPlayPolicy(
+                                om, device=device, config=cfg, search_fn=None,
+                                search_config=None, eval_fn=evaluator,
+                                engine_backend="auto", seed=int(task["seed"]) + 31,
+                                norm_mean=ometa.get("norm_mean"),
+                                norm_std=ometa.get("norm_std"), move_model=False)
+                            opp_pols.append(pol)
+                        _OPP_CACHE[key] = opp_pols
                     else:
-                        opp_pol = cached_pol
+                        opp_pols = cached_pol
+                    opp_pol = opp_pols[0]
+                    print(f"[opp] frozen_models={len(opp_pols)} "
+                          f"seats={int(getattr(cfg, 'frozen_seats', 0) or 0)}",
+                          flush=True)
                 records, cmeta = collect_ppo_lockstep(
                     model, cfg, eval_fn=evaluator, device=device,
                     seed=int(task["seed"]), games=int(cfg.games),
@@ -757,6 +754,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         getattr(cfg, "human_board_fast_inject", False)),
                     gamma=float(task.get("gamma", 1.0)),
                     opponent_policy=opp_pol,
+                    opponent_policies=opp_pols,
                     behavior_mix=behavior_mix)
             else:
                 if str(getattr(cfg, "library_pool", "")) and \
@@ -813,12 +811,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         credit_timebase=str(task.get("credit_timebase", "decision")),
                         rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
                         terminal_strength_coef=float(
-                            task.get("terminal_strength_coef", 0.0)),
-                        game_weight_mode=str(task.get("game_weight_mode", "none")),
-                        game_weight_alpha=float(task.get("game_weight_alpha", 0.5)),
-                        game_weight_beta=float(task.get("game_weight_beta", 0.5)),
-                        game_weight_floor=float(task.get("game_weight_floor", 0.5)),
-                        game_weight_cap=float(task.get("game_weight_cap", 2.0))))
+                            task.get("terminal_strength_coef", 0.0))))
                 else:
                     packed = pack_records_arrays(
                         records, seq_aux=bool(getattr(cfg, "seq_aux", False)))
@@ -834,12 +827,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                             credit_timebase=str(task.get("credit_timebase", "decision")),
                             rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
                             terminal_strength_coef=float(
-                                task.get("terminal_strength_coef", 0.0)),
-                            game_weight_mode=str(task.get("game_weight_mode", "none")),
-                            game_weight_alpha=float(task.get("game_weight_alpha", 0.5)),
-                            game_weight_beta=float(task.get("game_weight_beta", 0.5)),
-                            game_weight_floor=float(task.get("game_weight_floor", 0.5)),
-                            game_weight_cap=float(task.get("game_weight_cap", 2.0))))
+                                task.get("terminal_strength_coef", 0.0))))
                     except BaseException:  # noqa: BLE001 - 回退到父进程构建
                         _arrays = dict(packed)
                 shm_meta = _emit_records(
@@ -1209,13 +1197,9 @@ class ProcessActorPool:
                 credit_timebase: str = "decision",
                 rank_utility_coef: float = 1.0,
                 terminal_strength_coef: float = 0.0,
-                game_weight_mode: str = "none",
-                game_weight_alpha: float = 0.5,
-                game_weight_beta: float = 0.5,
-                game_weight_floor: float = 0.5,
-                game_weight_cap: float = 2.0,
                 weights_version: Optional[int] = None,
-                weights_path: Optional[str] = None) -> Tuple[PPOBatch, Dict[str, Any]]:
+                weights_path: Optional[str] = None,
+                **kwargs: Any) -> Tuple[PPOBatch, Dict[str, Any]]:
         n = max(1, int(games))
         per = (n + self.processes - 1) // self.processes
         shards: List[Dict[str, Any]] = []
@@ -1244,12 +1228,6 @@ class ProcessActorPool:
                 "credit_timebase": str(credit_timebase),
                 "rank_utility_coef": float(rank_utility_coef),
                 "terminal_strength_coef": float(terminal_strength_coef),
-                "game_weight_mode": str(game_weight_mode or getattr(
-                    cfg, "game_weight_mode", "none") or "none"),
-                "game_weight_alpha": float(game_weight_alpha),
-                "game_weight_beta": float(game_weight_beta),
-                "game_weight_floor": float(game_weight_floor),
-                "game_weight_cap": float(game_weight_cap),
                 "weights_version": weights_version, "weights_path": weights_path,
                 "lockstep": bool(getattr(cfg, "lockstep", False)),
                 "cfg": {**asdict(cfg), "games": gcount,
@@ -1446,8 +1424,6 @@ class ProcessActorPool:
         # 换位去抖守卫：逐 shard 汇总（默认关闭 -> 空 dict，不新增键）。
         meta.update(aggregate_move_guard(metas))
         meta.update(aggregate_archetype_bias(metas))
-        # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
-        meta.update(aggregate_comp_plan(metas))
         # 搜索行为混合（默认关闭 -> 空 dict，不新增键）：worker meta 逐 shard 汇总。
         _bm_agg = aggregate_behavior_mix(metas)
         if _bm_agg:
@@ -1512,25 +1488,6 @@ class ProcessActorPool:
                     packed_all[i]["behavior_logprobs"] = lb.behavior_logprobs
                     if getattr(lb, "pi_logprobs", None) is not None:
                         packed_all[i]["pi_logprobs"] = lb.pi_logprobs
-                # B10：终局"上限"辅助头目标（None 时不写，字段集合与旧版一致）
-                if getattr(lb, "final_strength", None) is not None:
-                    packed_all[i]["final_strength"] = np.asarray(
-                        lb.final_strength, dtype=np.float32)
-                if getattr(lb, "final_tier", None) is not None:
-                    packed_all[i]["final_tier"] = np.asarray(
-                        lb.final_tier, dtype=np.float32)
-                if getattr(lb, "final_has_amp", None) is not None:
-                    packed_all[i]["final_has_amp"] = np.asarray(
-                        lb.final_has_amp, dtype=np.float32)
-                if getattr(lb, "final_growth", None) is not None:
-                    packed_all[i]["final_growth"] = np.asarray(
-                        lb.final_growth, dtype=np.float32)
-                if getattr(lb, "final_keep3", None) is not None:
-                    packed_all[i]["final_keep3"] = np.asarray(
-                        lb.final_keep3, dtype=np.float32)
-                if getattr(lb, "final_benefit_ok", None) is not None:
-                    packed_all[i]["final_benefit_ok"] = np.asarray(
-                        lb.final_benefit_ok, dtype=np.float32)
         if packed_all and all("advantages" in p for p in packed_all):
             # L4：worker 已构建好 batch（episode_id 全局唯一）→ 父进程只拼接
             keys = ["features", "cards", "masks", "actions", "old_logprobs", "values",
@@ -1539,10 +1496,7 @@ class ProcessActorPool:
             # 可选字段：所有 shard 都带才拼接（动作序列 / 教师 / 过程价值 / 行为混合；
             # 默认关闭时全都没有）
             keys += [k for k in ("seq_target", "teacher_action", "process_target",
-                                 "behavior_logprobs", "pi_logprobs",
-                                 "final_strength", "final_tier",
-                                 "final_has_amp", "final_growth",
-                                 "final_keep3", "final_benefit_ok")
+                                 "behavior_logprobs", "pi_logprobs")
                      if all(k in p for p in packed_all)]
             merged = {k: np.concatenate([p[k] for p in packed_all], axis=0) for k in keys}
             meta["episodes"] = int(len(np.unique(merged["episode_ids"])))
@@ -1560,12 +1514,7 @@ class ProcessActorPool:
                 power_cutoff=int(power_cutoff),
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
-                terminal_strength_coef=float(terminal_strength_coef),
-                game_weight_mode=str(game_weight_mode),
-                game_weight_alpha=float(game_weight_alpha),
-                game_weight_beta=float(game_weight_beta),
-                game_weight_floor=float(game_weight_floor),
-                game_weight_cap=float(game_weight_cap))
+                terminal_strength_coef=float(terminal_strength_coef))
         else:
             batch = build_batch_from_records(
                 records, gamma=float(gamma), lam=float(lam), meta=meta,
@@ -1576,12 +1525,7 @@ class ProcessActorPool:
                 power_cutoff=int(power_cutoff),
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
-                terminal_strength_coef=float(terminal_strength_coef),
-                game_weight_mode=str(game_weight_mode),
-                game_weight_alpha=float(game_weight_alpha),
-                game_weight_beta=float(game_weight_beta),
-                game_weight_floor=float(game_weight_floor),
-                game_weight_cap=float(game_weight_cap))
+                terminal_strength_coef=float(terminal_strength_coef))
         build_batch_s = time.time() - t_b0
         # 拼接/建批都是**拷贝**（np.concatenate / v[order]）；清掉 packed_all 里的 shm 视图
         # 之后再释放段，否则 numpy 视图还引用着 buf（close 会抛 BufferError）。

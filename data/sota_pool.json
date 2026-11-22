@@ -1,0 +1,43 @@
+{
+  "schema": "hsbg.b15.sota_pool.v1",
+  "updated": "2026-11-22",
+  "sota": {
+    "checkpoint": "runs/b15_16m_dynamic_frozen_block2/model.pt",
+    "human320_rank": 4.4875,
+    "human320_top4": 0.46875,
+    "win": 0.146875,
+    "survive12": 0.534375
+  },
+  "members": [
+    {
+      "checkpoint": "runs/b15_16m_dynamic_frozen_block2/model.pt",
+      "human320_rank": 4.4875,
+      "human320_top4": 0.46875,
+      "tag": "block2-SOTA"
+    },
+    {
+      "checkpoint": "runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_020020446.pt",
+      "human320_rank": 4.666,
+      "human320_top4": 0.456,
+      "tag": "20M"
+    },
+    {
+      "checkpoint": "runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_050014872.pt",
+      "human320_rank": 4.716,
+      "human320_top4": 0.459,
+      "tag": "50M"
+    },
+    {
+      "checkpoint": "runs/b15_16m_frozen_league_300m_v3/eval/ckpt_080009795.pt",
+      "human320_rank": 4.803,
+      "human320_top4": 0.406,
+      "tag": "old80M"
+    },
+    {
+      "checkpoint": "runs/b15_16m_frozen_league_300m_v3/eval/ckpt_110023474.pt",
+      "human320_rank": 4.788,
+      "human320_top4": 0.384,
+      "tag": "old110M"
+    }
+  ]
+}
