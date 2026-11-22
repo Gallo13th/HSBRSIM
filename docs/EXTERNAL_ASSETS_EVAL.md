@@ -148,3 +148,15 @@ mean_rank 7.875 / top4 1.04% / win 1.04%
 这不是模型强度结论：当前 shim 用零填充了 opponent/global 的缺失列（引擎 view 与
 TavernAgent agent_state 语义不完全一致），结果明显不可用。**判定适配未通过**；
 需要从 TavernAgent 原始 taverngym 取得完整 opponent/global 特征，不能继续用零占位。
+
+## 9. TavernAgent 维度修复后仍无效（Round 6）
+
+已按原始 `taverngym-py/src/lib.rs::agent_state` 修正 stats 10 维、opponent/global
+缺失列；端到端 96 局仍为：
+
+```text
+mean_rank 7.875 / top4 1.04% / win 1.04%
+```
+
+说明不是单纯维度问题；`powers/trinkets/reward/shop_health_cost` 语义仍不完整，
+该 shim 结果不能作为 TavernAgent 真实强度。判定适配失败。

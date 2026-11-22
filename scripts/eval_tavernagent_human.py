@@ -48,15 +48,23 @@ class _Proxy:
         mask = np.frombuffer(self._raw.legal_mask(int(seat)), dtype=np.uint8).astype(bool)
         mag = mask[126:196].reshape(10, 7)
         stats = me.get("stats") or {}
-        keys = ("gold_spent_total", "minions_bought", "minions_sold", "refreshes",
-                "spells_cast", "damage_taken_outside_combat", "combats_won", "combats_lost")
-        sv = [float(stats.get(k, 0) or 0) for k in keys] + [0.0, 0.0]
+        keys = ("undead_atk", "undead_hp", "beetle_atk", "beetle_hp",
+                "elem_give_atk", "elem_give_hp", "eternal_knight_deaths",
+                "tavern_elemental_atk", "tavern_elemental_hp", "lobster_bonus")
+        sv = [float(stats.get(k, 0) or 0) for k in keys]
+        shop = me.get("shop") or []
+        shc = []
+        for item in shop[:8]:
+            it = (item or {}).get("item") if isinstance(item, dict) else None
+            it = it if isinstance(it, dict) else (item if isinstance(item, dict) else {})
+            shc.append(bool(it.get("health_cost") or it.get("cost_health")))
+        shc += [False] * (8 - len(shc))
         return json.dumps({
             "magnetize": mag.astype(int).tolist(),
             "gold": int(me.get("gold") or 0),
             "reward": None, "powers": [], "trinkets": [],
-            "stats": sv, "protected": int(me.get("health") or 0),
-            "shop_health_cost": [0] * 8,
+            "stats": sv, "protected": False,
+            "shop_health_cost": shc,
             "shop_all_frozen": bool(me.get("frozen") or False),
         })
 
