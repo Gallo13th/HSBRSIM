@@ -709,3 +709,6 @@ python scripts/point_report.py --help
 - **2026-11-22 08:12 SOTA 报告**：SOTA block2 320 = 4.4875 / 46.875% / win14.7% / survive53.4%；
   96 局终局 comp_match：机械-手速磁力25、亡灵-永恒骑士19、龙-希望信使12、机械-磁力/法术8、
   野猪人-抉择7；keep≥3 占比0%，终局多为成长核心集合而非完整成型阵容。
+- **2026-11-22 09:14 SOTA 池 block4 失败**：从 block2 起、冻结 block2+50M，10M 后 human320
+  **4.675/43.75%**，低于 SOTA block2 4.4875/46.875%；SOTA 不变。block5 按池随机抽
+  50M + old80M，从 block2 重启，继续 10M/block。
