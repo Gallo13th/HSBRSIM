@@ -136,3 +136,15 @@ card_valid 61.9%
 已接通 `Game.agent_state` 近似字段和 compact 动作映射，但模型内部 `FEATURES`/group 维度
 与当前 view 派生特征存在 1 维不一致，smoke 报 `matmul size 42 vs 41`。因此
 **尚未得到合法同面板结果**，不能把静态报告的 2.94 当作本仓结果。
+
+## 8. TavernAgent v0.3 适配 smoke（Round 5）
+
+已打通端到端运行；smoke 96 局：
+
+```text
+mean_rank 7.875 / top4 1.04% / win 1.04%
+```
+
+这不是模型强度结论：当前 shim 用零填充了 opponent/global 的缺失列（引擎 view 与
+TavernAgent agent_state 语义不完全一致），结果明显不可用。**判定适配未通过**；
+需要从 TavernAgent 原始 taverngym 取得完整 opponent/global 特征，不能继续用零占位。

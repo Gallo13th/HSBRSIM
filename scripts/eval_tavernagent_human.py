@@ -26,6 +26,14 @@ from hsbg.az.train.human_board_pool import load_pool  # noqa: E402
 from quality_monitor import _play  # noqa: E402
 import tavernagent_inference as TI  # noqa: E402
 
+# TavernAgent v0.3 was trained with one extra opponent feature column.
+# The current engine view has 9; append a zero placeholder for compatibility.
+for _cols in TI.GROUPS[5][1]:
+    if len(_cols) == 9:
+        _cols.append(TI.NUMERIC - 1)
+if len(TI.GLOBAL_COLUMNS) == 94:
+    TI.GLOBAL_COLUMNS.append(TI.NUMERIC - 1)
+
 
 class _Proxy:
     def __init__(self, raw):
@@ -42,7 +50,7 @@ class _Proxy:
         stats = me.get("stats") or {}
         keys = ("gold_spent_total", "minions_bought", "minions_sold", "refreshes",
                 "spells_cast", "damage_taken_outside_combat", "combats_won", "combats_lost")
-        sv = [float(stats.get(k, 0) or 0) for k in keys]
+        sv = [float(stats.get(k, 0) or 0) for k in keys] + [0.0, 0.0]
         return json.dumps({
             "magnetize": mag.astype(int).tolist(),
             "gold": int(me.get("gold") or 0),
