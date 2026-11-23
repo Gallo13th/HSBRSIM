@@ -48,7 +48,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.eval_panel_sharded import MIN_BOOTSTRAP, paired_compare  # noqa: E402
+from scripts.eval_panel_sharded import MIN_BOOTSTRAP, paired_compare, panel_series  # noqa: E402
 
 SHARDED = os.path.join("scripts", "eval_panel_sharded.py")
 
@@ -229,30 +229,48 @@ def l50_from_means(levels: Sequence[float], mean_ranks: Sequence[float], target:
     return out
 
 
-def l50_bootstrap(levels: Sequence[float], mean_ranks_b: np.ndarray, target: float) -> dict:
-    """逐次重采样的 L50（向量化）：95% 区间 + 「超出范围 / 没有上穿」的重采样占比。
+def l50_log2_replicates(levels: Sequence[float], Y: np.ndarray, target: float) -> np.ndarray:
+    """逐次重采样的 L50（**log2 单位**；无定义的重采样为 NaN）。
 
-    ``mean_ranks_b``：B × K，每列一个 level（与 ``levels`` 同序，内部会按 level 排序）。
+    ``Y``：B × K，每行一次重采样、每列一个 level（与 ``levels`` 同序，内部会按 level 排序）。
+    无定义 = 最小 level 的 mean_rank 已经 ≥ ``target``、最大 level 仍 ≤ ``target``，
+    或各 level 之间没有上穿目标。
     """
     order = np.argsort(np.asarray(levels, dtype=np.float64))
     lv = [float(levels[i]) for i in order]
-    Y = np.asarray(mean_ranks_b, dtype=np.float64)[:, order]
+    Ym = np.atleast_2d(np.asarray(Y, dtype=np.float64))[:, order]
     xs = [math.log2(l) for l in lv]
-    B, K = Y.shape
+    B, K = Ym.shape
     if K < 2:
-        return {"ci95": None, "log2_ci95": None, "share": {"single_level": 1.0}}
-    below = Y[:, 0] >= target
-    above = Y[:, -1] <= target
+        return np.full(B, np.nan)
+    below = Ym[:, 0] >= target
+    above = Ym[:, -1] <= target
     x = np.full(B, np.nan)
     for i in range(K - 1):
-        y0, y1 = Y[:, i], Y[:, i + 1]
+        y0, y1 = Ym[:, i], Ym[:, i + 1]
         hit = (~below) & (~above) & np.isnan(x) & (y0 <= target) & (y1 > target)
         if not hit.any():
             continue
         with np.errstate(divide="ignore", invalid="ignore"):
             xi = xs[i] + (target - y0) * (xs[i + 1] - xs[i]) / (y1 - y0)
         x[hit] = xi[hit]
+    return x
+
+
+def l50_bootstrap(levels: Sequence[float], mean_ranks_b: np.ndarray, target: float) -> dict:
+    """逐次重采样的 L50（向量化）：95% 区间 + 「超出范围 / 没有上穿」的重采样占比。
+
+    ``mean_ranks_b``：B × K，每列一个 level（与 ``levels`` 同序，内部会按 level 排序）。
+    """
+    Y = np.asarray(mean_ranks_b, dtype=np.float64)
+    if Y.ndim != 2 or Y.shape[1] < 2:
+        return {"ci95": None, "log2_ci95": None, "share": {"single_level": 1.0}}
+    order = np.argsort(np.asarray(levels, dtype=np.float64))
+    Y = Y[:, order]
+    x = l50_log2_replicates(levels, Y, target)
     ok = np.isfinite(x)
+    below = Y[:, 0] >= target
+    above = Y[:, -1] <= target
     none = (~below) & (~above) & (~ok)
     return {"ci95": _ci(2.0 ** x[ok]), "log2_ci95": _ci(x[ok]),
             "share": {"ok": float(ok.mean()), "below_min": float(below.mean()),
@@ -400,7 +418,103 @@ def do_compare(lad: dict, ref_path: str, a) -> List[dict]:
     return out
 
 
-def render_md(lad: dict, a, compares: List[dict]) -> str:
+def _resolve_panel(path: str, base_dir: str) -> str:
+    return path if os.path.isabs(path) else os.path.join(base_dir, path)
+
+
+def paired_ladder_l50(lad: dict, ref_path: str, a) -> dict:
+    """与参照阶梯的同 seed 配对 ΔL50（Δ = 本阶梯 − 参照；level 越大越强，正值 = 变强）。
+
+    两条阶梯在各 level 上取**同一组**公共 seed，每次重采样用同一组下标同时算出两条阶梯的
+    L50（log2 单位）再取差，所以区间里不含「同一批 seed 难易」带来的共同噪声。
+    任一侧 L50 无定义（超出范围 / 没有上穿）的重采样不计入区间，其占比写进 ``share_defined``；
+    点估计那一侧无定义时整体写 ``status="无定义"``。
+    """
+    with open(ref_path, "r", encoding="utf-8") as f:
+        ref = json.load(f)
+    ref_dir = os.path.dirname(os.path.abspath(ref_path))
+    have = {round(float(x["level"]), 9): x for x in (ref.get("panels") or [])}
+    levels: List[float] = []
+    cand_panels: List[dict] = []
+    ref_panels: List[dict] = []
+    for rec in lad["panels"]:
+        r = have.get(round(float(rec["level"]), 9))
+        if r is None:
+            continue
+        rpath = _resolve_panel(str(r.get("panel_path") or ""), ref_dir)
+        if not os.path.isfile(rpath):
+            raise SystemExit(f"[ladder] 参照阶梯的 level {rec['level']:g} 面板不存在: {rpath}")
+        with open(rpath, "r", encoding="utf-8") as f:
+            ref_panels.append(json.load(f))
+        with open(_resolve_panel(str(rec.get("panel_path") or ""), a.out_dir), "r",
+                  encoding="utf-8") as f:
+            cand_panels.append(json.load(f))
+        levels.append(float(rec["level"]))
+    target = float(a.l50_target)
+    out: Dict[str, Any] = {
+        "reference": os.path.abspath(ref_path), "levels": levels,
+        "target_mean_rank": target,
+        "bootstrap": int(max(MIN_BOOTSTRAP, int(a.bootstrap))), "bootstrap_seed": int(a.boot_seed),
+    }
+    if len(levels) < 2:
+        out.update(status="无定义", reason="两条阶梯只有不到两个公共 level，插不出 L50")
+        return out
+    A = [panel_series(p) for p in cand_panels]
+    R = [panel_series(p) for p in ref_panels]
+    for ca, ra in zip(cand_panels, ref_panels):
+        if int(ca.get("seed_base") or 0) != int(ra.get("seed_base") or 0):
+            raise SystemExit(f"配对比较要求 seed_base 相同：候选 {ca.get('seed_base')} vs "
+                             f"参照 {ra.get('seed_base')}")
+    common = sorted(set.intersection(*[set(s["seeds"]) for s in A + R]))
+    n = len(common)
+    out["n_paired"] = int(n)
+    if n == 0:
+        out.update(status="无定义", reason="两条阶梯没有公共 seed")
+        return out
+
+    def aligned(series: List[dict]) -> np.ndarray:
+        cols = []
+        for s in series:
+            pos = {v: i for i, v in enumerate(s["seeds"])}
+            cols.append(s["ranks"][[pos[v] for v in common]])
+        return np.column_stack(cols).astype(np.float64)          # n × K
+
+    RA, RR = aligned(A), aligned(R)
+    pt_c = l50_from_means(levels, RA.mean(axis=0), target)
+    pt_r = l50_from_means(levels, RR.mean(axis=0), target)
+    out["candidate"] = {k: _clean(pt_c.get(k)) for k in ("status", "level", "log2", "monotone", "bracket")}
+    out["reference"] = {k: _clean(pt_r.get(k)) for k in ("status", "level", "log2", "monotone", "bracket")}
+    if pt_c["status"] != "ok" or pt_r["status"] != "ok":
+        out.update(status="无定义",
+                   reason=f"点估计的 L50 无定义（候选 {pt_c['status']}，参照 {pt_r['status']}）")
+        return out
+    B = int(out["bootstrap"])
+    rng = np.random.default_rng(int(a.boot_seed))
+    step = max(1, (1 << 22) // max(1, n))
+    deltas: List[np.ndarray] = []
+    K = len(levels)
+    for s in range(0, B, step):
+        idx = rng.integers(0, n, size=(min(step, B - s), n))
+        # 每个 level 单独取（b × n 的下标矩阵），避免一次性物化 b × n × K
+        xc = l50_log2_replicates(levels, np.column_stack(
+            [RA[:, k][idx].mean(axis=1) for k in range(K)]), target)
+        xr = l50_log2_replicates(levels, np.column_stack(
+            [RR[:, k][idx].mean(axis=1) for k in range(K)]), target)
+        deltas.append(xc - xr)
+    d = np.concatenate(deltas)
+    ok = np.isfinite(d)
+    lref = float(pt_r["log2"])
+    ci = _ci(d[ok])
+    out.update(
+        status="ok", delta_log2=float(pt_c["log2"] - pt_r["log2"]),
+        delta_level=float(pt_c["level"] - pt_r["level"]),
+        ci95_log2=ci, lower95_log2=float(np.percentile(d[ok], 5.0)), upper95_log2=float(np.percentile(d[ok], 95.0)),
+        ci95_level=[float(2.0 ** (lref + ci[0]) - pt_r["level"]), float(2.0 ** (lref + ci[1]) - pt_r["level"])] if ci else None,
+        share_defined=float(ok.mean()))
+    return out
+
+
+def render_md(lad: dict, a, compares: List[dict], l50_cmp: Optional[dict] = None) -> str:
     p0 = lad["panels"][0]
     L = [f"# 强度阶梯（{datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}）", "",
          f"- checkpoint：`{a.checkpoint}`",
@@ -452,7 +566,26 @@ def render_md(lad: dict, a, compares: List[dict]) -> str:
                 c["level"], c["n_paired"], mr["delta"], mr["ci95"][0], mr["ci95"][1],
                 mr["upper95"], d("top4"), d("win"), d("survive12"), c.get("verdict")))
         L.append("")
+        if l50_cmp:
+            L += [f"**{paired_l50_text(l50_cmp)}**", ""]
     return "\n".join(L)
+
+
+def paired_l50_text(c: dict) -> str:
+    """配对 ΔL50 的一句话说明（MD 用）。"""
+    if c.get("status") != "ok":
+        return f"配对 ΔL50：无定义（{c.get('reason', '')}）"
+    s = (f"配对 ΔL50 = {c['delta_log2']:+.3f}（log2；参照 {c['reference']['level']:.3g} → 候选 "
+         f"{c['candidate']['level']:.3g}，{c['n_paired']} 局同 seed 配对）")
+    ci = c.get("ci95_log2")
+    if ci:
+        s += f"；95% 区间 [{ci[0]:+.3f}, {ci[1]:+.3f}]，单侧下界 {c['lower95_log2']:+.3f}"
+        cl = c.get("ci95_level")
+        if cl:
+            s += f"，换算成 level [{cl[0]:+.3g}, {cl[1]:+.3g}]"
+    if float(c.get("share_defined") or 0.0) < 0.99:
+        s += f"；{100.0 * (1.0 - float(c['share_defined'])):.1f}% 的重采样里有一侧 L50 无定义，已剔除"
+    return s
 
 
 def run_ladder(a, rest: Sequence[str]) -> int:
@@ -501,16 +634,19 @@ def run_ladder(a, rest: Sequence[str]) -> int:
                         "seeds": [int(r["seed"]) for r in rows]})
     lad = build_ladder(records, a)
     compares = do_compare(lad, a.compare, a) if str(a.compare or "").strip() else []
+    # 两条阶梯整体的配对 ΔL50（各 level 同一组 seed 与重采样下标）
+    l50_cmp = paired_ladder_l50(lad, a.compare, a) if compares else None
     lad["created"] = started
     lad["checkpoint"] = str(a.checkpoint)
     lad["reference_table"] = str(a.reference_table)
     lad["bootstrap"] = int(max(MIN_BOOTSTRAP, int(a.bootstrap)))
     lad["boot_seed"] = int(a.boot_seed)
     lad["compare"] = compares
+    lad["compare_L50"] = l50_cmp
     lad["compare_reference"] = (os.path.abspath(a.compare) if compares else None)
     with open(os.path.join(a.out_dir, "ladder.json"), "w", encoding="utf-8") as f:
         json.dump(lad, f, ensure_ascii=False, indent=1)
-    md = render_md(lad, a, compares)
+    md = render_md(lad, a, compares, l50_cmp)
     with open(os.path.join(a.out_dir, "LADDER.md"), "w", encoding="utf-8") as f:
         f.write(md)
     print(md)

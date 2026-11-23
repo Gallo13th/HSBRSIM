@@ -299,6 +299,93 @@ def test_build_ladder_and_do_compare_on_synthetic_panels(tmp_path: Path):
     md = L.render_md(lad, a, cmps)
     assert "| 0.5 | 256 |" in md and "## 与参照阶梯" in md and "L50 =" in md
     assert L.render_md(lad, a, []).count("## 与参照阶梯") == 0
+    # 与自己整体配对的 ΔL50：每次重采样都是 0
+    self_l50 = L.paired_ladder_l50(lad, str(out_dir / "ladder.json"), a)
+    assert self_l50["status"] == "ok" and self_l50["n_paired"] == n
+    assert self_l50["delta_log2"] == 0.0 and self_l50["delta_level"] == 0.0
+    assert self_l50["ci95_log2"] == [0.0, 0.0] and self_l50["lower95_log2"] == 0.0
+    assert self_l50["share_defined"] == 1.0
+    assert "配对 ΔL50 = +0.000" in L.paired_l50_text(self_l50)
+    md2 = L.render_md(lad, a, cmps, self_l50)
+    assert "配对 ΔL50 = +0.000" in md2
+
+
+def _synthetic_ladder(out_dir: Path, levels, base, offset, bonus=(0, 0, 0, 0)):
+    """合成阶梯：level k 的名次 = clip(base + offset[k] − bonus[k], 1, 8)。返回 (ladder, a)。"""
+    from types import SimpleNamespace
+    from tests.test_eval_aggregate import make_row, make_ctx
+    records = []
+    for k, lv in enumerate(levels):
+        ranks = np.clip(np.rint(base + offset[k] - bonus[k]), 1, 8).astype(int)
+        d = out_dir / f"level_{lv:g}"
+        d.mkdir(parents=True)
+        rows = [make_row(520000 + i, int(r), 20 - int(r)) for i, r in enumerate(ranks)]
+        Q.save_rows(str(d / "panel.rows.jsonl"), rows)
+        panel = Q.aggregate(json.loads(json.dumps(rows)), make_ctx(seed_base=520000))
+        (d / "panel.json").write_text(json.dumps(panel, ensure_ascii=False), encoding="utf-8")
+        records.append({"level": lv, "panel": panel,
+                        "g": L.per_game(json.loads(json.dumps(rows))),
+                        "seeds": [r["seed"] for r in rows]})
+    a = SimpleNamespace(bootstrap=10000, boot_seed=1, l50_target=4.5, out_dir=str(out_dir),
+                        min_games=10, max_point=-0.10, checkpoint="ck.pt",
+                        reference_table="ref.json")
+    return L.build_ladder(records, a), a
+
+
+def test_paired_ladder_l50_detects_a_stronger_candidate(tmp_path: Path):
+    """候选在 level 1–4 上名次都更好：配对 ΔL50 > 0，95% 单侧下界 > 0；换算成 level 与点估计一致。"""
+    rng = np.random.default_rng(11)
+    n = 2560
+    base = rng.integers(1, 9, size=n).astype(float)          # 均值约 4.5
+    offset = (-3.0, 1.0, 2.0, 3.0)                           # 各 level 均值约 1.5 / 5.5 / 6.5 / 7.5
+    ref, a_ref = _synthetic_ladder(tmp_path / "ref", LEVELS, base, offset)
+    ref_path = tmp_path / "ref" / "ladder.json"
+    ref_path.write_text(json.dumps(ref, ensure_ascii=False), encoding="utf-8")
+    assert ref["L50"]["status"] == "ok" and 0.5 < ref["L50"]["level"] < 1.0
+    # 候选：level 1–3 名次更好（均值约 1.5 / 3.5 / 5.5 / 6.5），L50 落到 1 与 2 之间
+    cand, a_cand = _synthetic_ladder(tmp_path / "cand", LEVELS, base, offset, bonus=(0, 2, 1, 1))
+    assert 1.0 < cand["L50"]["level"] < 2.0
+    c = L.paired_ladder_l50(cand, str(ref_path), a_cand)
+    assert c["status"] == "ok" and c["n_paired"] == n and c["levels"] == LEVELS
+    assert c["delta_log2"] > 0.5 and c["lower95_log2"] > 0.0
+    assert c["ci95_log2"][0] <= c["delta_log2"] <= c["ci95_log2"][1]
+    assert c["share_defined"] == 1.0
+    assert c["candidate"]["level"] == pytest.approx(cand["L50"]["level"])
+    assert c["reference"]["level"] == pytest.approx(ref["L50"]["level"])
+    assert c["delta_level"] == pytest.approx(cand["L50"]["level"] - ref["L50"]["level"])
+    assert c["ci95_level"][0] > 0.0
+    txt = L.paired_l50_text(c)
+    assert "配对 ΔL50 = " in txt and "单侧下界" in txt and "换算成 level" in txt
+
+
+def test_paired_ladder_l50_undefined_when_out_of_range(tmp_path: Path):
+    """候选在每个 level 的名次都 ≥ 4.5：点估计的 L50 无定义，ΔL50 也写无定义而不是给个数。"""
+    rng = np.random.default_rng(12)
+    n = 512
+    base = rng.integers(5, 9, size=n).astype(float)           # 均值约 6.5，全在 4.5 以上
+    ref, a_ref = _synthetic_ladder(tmp_path / "ref", LEVELS, rng.integers(1, 9, size=n).astype(float),
+                                   (-3.0, 1.0, 2.0, 3.0))
+    ref_path = tmp_path / "ref" / "ladder.json"
+    ref_path.write_text(json.dumps(ref, ensure_ascii=False), encoding="utf-8")
+    cand, a_cand = _synthetic_ladder(tmp_path / "cand", LEVELS, base, (0.0, 0.0, 0.0, 0.0))
+    assert cand["L50"]["status"] == "below_min"
+    c = L.paired_ladder_l50(cand, str(ref_path), a_cand)
+    assert c["status"] == "无定义" and "below_min" in c["reason"]
+    assert "无定义" in L.paired_l50_text(c)
+
+
+def test_l50_log2_replicates_matches_l50_bootstrap():
+    """拆出来的逐次重采样函数与 l50_bootstrap 的区间同源：水平线性时每次重采样都落在同一 log2 上。"""
+    Y = np.array([[3.0, 4.0, 6.0, 7.0], [2.0, 3.0, 6.0, 7.0], [5.0, 5.0, 5.0, 5.0], [1.0, 2.0, 3.0, 4.0]])
+    x = L.l50_log2_replicates(LEVELS, Y, 4.5)
+    # 都在 level 1 与 2 之间上穿 4.5：log2 = (4.5 − y1) / (y2 − y1)
+    assert x[0] == pytest.approx(0.25) and x[1] == pytest.approx(0.5)
+    assert np.isnan(x[2]) and np.isnan(x[3])                 # 最小 level 已 ≥ 4.5 / 最大 level 仍 ≤ 4.5
+    bs = L.l50_bootstrap(LEVELS, Y, 4.5)
+    assert bs["share"] == {"ok": 0.5, "below_min": 0.25, "above_max": 0.25, "no_crossing": 0.0}
+    # 不单调（先高后低）时取最低 level 处的第一次上穿：−1 + (4.5 − 3) / (5 − 3) = −0.25
+    assert L.l50_log2_replicates(LEVELS, np.array([[3.0, 5.0, 4.0, 6.0]]), 4.5)[0] == pytest.approx(-0.25)
+    assert np.isnan(L.l50_log2_replicates([2.0], np.array([[4.0], [5.0]]), 4.5)).all()   # 单 level 插不出
 
 
 def test_ladder_stats_match_quality_monitor_definitions():
