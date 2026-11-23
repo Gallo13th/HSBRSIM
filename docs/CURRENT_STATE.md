@@ -5,44 +5,68 @@
 > 本次基线重置的决策见 [DECISIONS.md](DECISIONS.md) D-20261123-01 起 6 条；清理的完整记录见
 > [_history/CLEANUP_BASELINE_RESET_2026-11-23.md](_history/CLEANUP_BASELINE_RESET_2026-11-23.md)。
 >
-> **2026-11-23 晚些时候的方向决定（D-20261123-07，尚未实现）**：依据 [RL_FORMALIZATION.md](RL_FORMALIZATION.md)，
+> **2026-11-23 晚些时候的方向决定（D-20261123-07）**：依据 [RL_FORMALIZATION.md](RL_FORMALIZATION.md)，
 > 项目所有者定下四项——对手强度跟随 learner、允许改引擎、critic 可用全量信息、预算按 100M–300M 一个 stage。
-> 在那之前本文件描述的基线仍然有效；工作顺序见 [ROADMAP.md](ROADMAP.md)。
+> 2026-11-24 已落地：评测协议 v2、引擎的 `reseed` 与 `observe_privileged`、冻结席位的显式开关；
+> 相对对手世界与特权 critic 进行中。工作顺序见 [ROADMAP.md](ROADMAP.md)。
 
 ## 0. 一句话
 
 - **引擎**：`rust/` 的 `hsbg_engine`（AutoTavern TavernGym fork），数据 **37.0.2.256589**（3983 卡）。
   动作 0..244 与 AutoTavern 逐位一致；245..273 只在 Python 侧声明，引擎未实现。观测 3227 floats + 124 cards。
-- **训练方法**：纯 PPO，单 learner。对手是 2 席冻结的网络 checkpoint 加 5 席人类盘面注入（full、p75、p0.9、cap1.15）。
-  奖励只有终局名次；`--sims 0`；没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
+  2026-11-24 新增 `Game.reseed(seed)` 与 `Game.observe_privileged(seat)`（特权观测 4,440 floats + 231 cards，
+  只给 critic 用），都不改变任何现有对局。
+- **训练方法**：纯 PPO，单 learner。对手是 2 席网络席位加 5 席人类盘面注入（full、p75、p0.9、cap1.15），奖励只有终局名次；
+  `--sims 0`；没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
+  **更正（2026-11-24）**：那 2 席网络席位名义上是「冻结 checkpoint」，实际由 **learner 的当前权重**驱动（见 §8 第 11 条），
+  也就是 learner 的镜像。
 - **SOTA**：`runs/b15_16m_dynamic_frozen_block2/model.pt`，sha256 `9ee2b16c77cadf258f8bc5c64729a1fddda5757fa4a9db60995c74eac7908be5`。
-  320 局面板 rank **4.4875** / top4 **46.875%**。
-- **基线**：配方固化在 `data/baseline_sota.json`。训练入口 `scripts/train_baseline.sh`，
-  SOTA 判定 `scripts/eval_sota_panel.sh`。操作见 [TRAINING.md](TRAINING.md)。
-- **门禁**：不是全绿。Rust 1 项失败、pytest 19 项失败，都早于这次清理或与其无关（§7）。
+  评测协议 v2（留出集、每局重播种）下 7,680 局 mean_rank **4.523 ± 0.023**；固定阶梯 `L50 = 0.97`。
+  旧协议的 320 局面板是 4.4875 / 46.875%，那是 8 个块里挑出的最小值，只用于核对基线清单。
+- **基线**：配方固化在 `data/baseline_sota.json`（含 `eval_v2` 块）。训练入口 `scripts/train_baseline.sh`，
+  判定面板 `scripts/eval_panel_sharded.py`，进度尺子 `scripts/eval_ladder.py`。操作见 [TRAINING.md](TRAINING.md)。
+- **门禁**：不是全绿。Rust 0 项失败、pytest 18 项失败，这 18 项都早于清理或与其无关（§7）。
 
 ## 1. SOTA 与评测口径
 
-### 1.1 数字
+### 1.1 数字（协议 v2，2026-11-24）
 
-| 面板 | 规模 | rank | top4 | win | survive12 |
-|---|---|---:|---:|---:|---:|
-| **SOTA 判定面板**（cap1.15，无搜索） | 320 局，seed 520000 | **4.4875** | **46.875%** | 14.69% | 53.44% |
-| 库内标准面板（不带 cap） | 96 局，seed 520000 | 4.302 | 52.1% | — | — |
+留出集（库里 `split=evaluation` 的 316 行）、每局重播种策略随机数、对手 5 席人类盘面 full p75 p0.9、旧封顶语义
+（cap1.15）、ban 饰品、无搜索。每个面板 2,560 局。
 
-SOTA 判定面板的出处是 `runs/b15_search_eval/dynamic_block2_320.json`（2026-11-22 01:45）。
-2026-11-23 用 `scripts/eval_sota_panel.sh` 重跑，91 个键相同、标量指标逐项相等
-（`runs/sota_eval/sota_block2_verify_320.json`）。原始面板不带 CI，这是一个 320 局单面板的点估计。
+| seed_base | rank ± SE | top4 | win | survive12 | tier≥4 |
+|---|---:|---:|---:|---:|---:|
+| 520000 | 4.505 ± 0.040 | 49.5% | 9.6% | 64.3% | 36.6% |
+| 522560 | 4.511 ± 0.040 | 49.7% | 9.1% | 64.0% | 37.0% |
+| 525120 | 4.554 ± 0.040 | 49.3% | 9.0% | 63.4% | 37.4% |
+| **合并 7,680 局** | **4.523 ± 0.023** | | | | |
+
+固定阶梯（对手目标强度 = level × 参考表，参考表是旧封顶的数值）：
+
+| level | 0.5 | 1 | 2 | 4 |
+|---|---:|---:|---:|---:|
+| rank ± SE | 2.753 ± 0.035 | 4.589 ± 0.042 | 6.772 ± 0.029 | 7.504 ± 0.017 |
+| top4 | 82.8% | 47.8% | 10.0% | 1.2% |
+
+`L50 = 0.97`（bootstrap 95% 区间 0.94–1.00）。这是以后量绝对进度的尺子。
+产物在 `runs/eval_v2/`（`d0_<seed_base>/`、`d0_ladder/`），哈希记在 `data/baseline_sota.json` 的 `inputs` 里。
+
+旧协议的 320 局面板（全库、全进程一条随机数流）是 4.4875 / 46.875% / win 14.69% / survive12 53.44%，
+出处 `runs/b15_search_eval/dynamic_block2_320.json`。`scripts/eval_sota_panel.sh`（`--policy-rng legacy`）
+在重建后的引擎上仍然逐局复现（2026-11-24：320/320 相同）。它只用于核对基线清单，不再用于判定。
 
 ### 1.2 三种面板不可混用
 
 | 面板 | 命令 | 对手 | 用途 |
 |---|---|---|---|
-| SOTA 判定 | `scripts/eval_sota_panel.sh` | 5 席人类盘面 full p75 p0.9，**cap1.15**，ban 饰品 | 决定是否刷新 SOTA |
-| 库内标准 | `scripts/eval_panel.sh`（launcher 收尾自动跑） | 同上但不带 cap，96 局 | 只看趋势 |
-| 训练内 dev | `train_entity_sync.py --eval-*` | `library_real_degraded`，8 席，分位 auto，96 局 | 只看趋势 |
+| **留出集判定面板** | `scripts/eval_panel_sharded.py` | 5 席人类盘面 full p75 p0.9，cap1.15，ban 饰品，留出集 | 候选与现任的同 seed 配对判定 |
+| **固定阶梯** | `scripts/eval_ladder.py` | 目标强度 = level × 参考表 | 绝对进度（`L50`） |
+| 库内趋势面板 | `scripts/eval_panel.sh`（launcher 收尾自动跑） | 不带 cap，96 局，`legacy` 随机数 | 只看趋势 |
+| 训练内 dev 面板 | `train_entity_sync.py --eval-*` | `library_real_degraded`，8 席，分位 auto，96 局 | 只看趋势 |
 
-同一个 B13 在带 cap 与不带 cap 的 96 局面板上是 5.302 对 5.688。96 局的 SE 约 0.10–0.15，判不了 0.3 以内的差异。
+判定规则（预注册，D-20261124-02）：候选与现任同 seed 配对，每臂不少于 2,560 局；配对 Δrank 的 95% 单侧上界小于 0
+且点估计不高于 −0.10 才算通过；通过后再在两个未见过的 seed 面板上复核，回吐不超过 +0.10 才刷新。
+一个 2,560 局面板用 64 分片、4 张卡约 3.7 分钟。细节见 [EVAL_PANELS.md](EVAL_PANELS.md)。
 
 ### 1.3 冻结对手池（`data/sota_pool.json`）
 
@@ -63,7 +87,8 @@ block5 的 rank 没有超过 SOTA，但 top4 与 survive12 更高，所以入池
 
 | 项 | 取值 |
 |---|---|
-| 采集 | lockstep，192 局/iteration，16 个 actor 进程，`--sims 0` |
+| 采集 | lockstep，192 局/iteration（约 3.8 万个 learner 决策），16 个 actor 进程，`--sims 0` |
+| 更新 | 每个 iteration 17–19 次 Adam 步，每次 2,048 个决策，约等于 10 局（[RL_FORMALIZATION.md](RL_FORMALIZATION.md) §8.2） |
 | 对手 | `--frozen-seats 2`；`--human-board-seats 5`、p0.9、`full`、`p75`、`--human-board-fast-inject 1` |
 | PPO | epochs 1，minibatch 512 × grad-accum 4，lr 3e-6（`lr_min_ratio` 0.5），clip 0.2，target KL 0.02，λ 0.995，γ 1.0，entropy 0.001 |
 | 关闭 | `move_guard 0`、`anchor_beta 0`、`forced_upgrade 0`、`comp_buy_bias 0`、`comp_plan_w 0`、`bc_coef 0`、`dpo_coef 0`、`pi_coef 0` |
@@ -81,10 +106,19 @@ block5 的 rank 没有超过 SOTA，但 top4 与 survive12 更高，所以入池
 bash scripts/train_baseline.sh --check
 OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh --dry-run
 OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh          # 10M decisions，fresh optimizer
-DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11
+
+# 判定：留出集、同 seed 配对、每臂 2,560 局（约 4 分钟）
+python scripts/eval_panel_sharded.py --checkpoint runs/b15_block11/model.pt \
+  --games 2560 --seed-base 520000 --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
+  --human-board-split evaluation --out-dir runs/eval_v2/b15_block11_520000 \
+  --compare runs/eval_v2/d0_520000/panel.json
+python scripts/eval_ladder.py --checkpoint runs/b15_block11/model.pt \
+  --out-dir runs/eval_v2/b15_block11_ladder --compare runs/eval_v2/d0_ladder/ladder.json
 ```
 
-刷新 SOTA 的条件是 320 局 `mean_rank` 低于当前值，且面板干净（`panel_free` 与 `clean` 为真）。
+判定规则是预注册的（§1.2，D-20261124-02）：配对 Δrank 的 95% 单侧上界小于 0 且点估计不高于 −0.10，
+再在两个未见过的 seed 面板上复核。旧协议的 320 局面板仍然逐局复现，只用于核对基线清单。
+**在相对对手世界的第一个 stage（[ROADMAP.md](ROADMAP.md) 第 3 期）跑完之前，不单独刷新 SOTA。**
 刷新后要同时更新 `data/baseline_sota.json`、`data/sota_pool.json`，并在 `DECISIONS.md` 登记。
 
 ### 2.2 已验证
@@ -94,6 +128,9 @@ DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_bloc
   收尾的 96 局面板 rank 4.49 / top4 50%。
 - SOTA 之后训练栈的改动只有一次提交（`faae6f7`）：`parallel_collect.py` 删掉 comp 匹配奖励的辅助函数，
   `process_pool.py` 加多冻结对手轮换；lockstep 主路径未改。
+- 引擎重建后的旧协议复现（2026-11-24，提交 `f141946` 之后）：`scripts/eval_sota_panel.sh` 320 局逐局名次与
+  `runs/b15_search_eval/dynamic_block2_320.json` 相同（320/320），79 个标量键相等，`mean_rank` 4.4875。
+  也就是说 `reseed`、`observe_privileged` 与收窄的 `A_CANCEL` 没有改变基线对局。
 
 ## 3. 血统
 
@@ -130,6 +167,10 @@ runs/az_stage300m_b13_base.pt                      （来源无记录）
 所以只有 block3 是同配方对照；联赛本身有没有收益，目前没有干净的证据。
 11-23 的 `b15_16m_selfplay_block9`、`b15_16m_selfplay_block10_30m` 同样带着写死的值，没有见到 320 局记录。
 
+**更正（2026-11-24，D-20261124-01）**：上表「冻结对手」一列记的是 `--frozen-opponent` 传入的 checkpoint。
+由于 §8 第 11 条的问题，这两个席位在训练里实际由 learner 的当前权重驱动，并不是那个 checkpoint。
+所以「换个冻结对手」这一步在这些块里没有真的生效，各块之间真正的差别只有起点、seed 和写死的三个参数。
+
 ## 5. 已退役线路
 
 结论都已登记；细节在 `docs/_history/` 下各线路的设计文档。代码大多还在（主脚本顶层 import），基线中全部关闭。
@@ -162,42 +203,50 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 - **实时代打**（`hsbg/live/`）：Windows 上的脚本式机器人，不加载模型，与训练栈没有代码连接。
   `live_pilot.py`、`live_bridge_pilot.py`、`hsbg/live/turn_search_live.py` 目前 import 会失败（依赖仓库里不存在的模块）。
 
-## 7. 门禁现状（2026-11-23 实测）
+## 7. 门禁现状（2026-11-24 实测，提交 `bdb752b`）
 
-| 项 | 改前（HEAD `768c732`） | 改后 |
-|---|---|---|
-| `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败；932 项通过 | 相同 |
-| `pytest tests -q` | 1 个收集错误 + 27 项失败 | **19 项失败**，0 收集错误 |
-| `run_tavernbench.py --check` | 26/26 | 26/26 |
-| `train_baseline.sh --check` | — | 通过 |
+| 项 | 清理前（`768c732`） | 清理后（11-23） | 现在（11-24） |
+|---|---|---|---|
+| `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败 | 相同 | **0 项失败** |
+| `pytest tests -q` | 1 个收集错误 + 27 项失败 | 19 项失败 | **18 项失败**，1290 通过，13 跳过 |
+| `run_tavernbench.py --check` | 26/26 | 26/26 | 26/26 |
+| `train_baseline.sh --check` | — | 通过 | 通过（`baseline.py check` 同） |
 
 清理没有引入新的失败；减少的 9 项是 1 个收集错误、1 项随线路删除的测试、7 项因修复 `--help` 崩溃而通过的测试。
+11-24 又减少 2 项（下面两条），新增的测试（评测底座、引擎接口、冻结席位）全部通过。
 
-### 7.1 Rust：1 项
+### 7.1 Rust：0 项（已解决）
 
-`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`：断言「无动作可做时 mask 全 False」，
-与 11-08 的空 mask 修复（付费饰品单买不起时强制放行 `A_CANCEL`）方向相反。哪边是对的还没有裁定。
+`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward` 原先失败。
+根因是 11-08 的空 mask 逃生口比 `cancel()` 支持的范围宽：`actions.rs` 对任何「无可选」的待选都放行 `A_CANCEL`，
+而 `cancel()` 只处理买不起的饰品单，于是出现了「合法却不被接受」的动作。
+已把逃生口收窄到「付费饰品单且无可选项」（`f141946`），两条测试都通过。
 
-### 7.2 pytest：19 项
+### 7.2 pytest：18 项
 
 | 数量 | 测试 | 原因 |
 |---:|---|---|
 | 9 | `test_sandbox_gate_action_buff`、`test_sandbox_hand_slot`、`test_sandbox_trinkets` | 沙盒模块（只作为 `infer_search.py` 的依赖保留）的行为断言 |
 | 6 | `test_human_arena_ui`、`test_human_arena_undo`、`test_human_arena_v2` | 断言的是旧的 HTML 文本 |
-| 1 | `test_fast_injection::test_fast_inject_stdlib_backend_identical` | **fast 注入路径与参考路径不一致**；基线用的是 fast 路径 |
 | 1 | `test_az_ppo::test_ppo_trainer_state_roundtrip` | 仅凭 trainer 状态重建 `PPOConfig` 失败（`comp_match_schema` 是构造后加的属性） |
 | 1 | `test_ceiling_aux::test_attach_ceiling_head_zero_init` | 测试还按 1 维头写，实现已是 4 维 |
 | 1 | `test_move_guard::test_lockstep_meta_has_guard_stats` | `move_guard=0` 时的 meta 断言 |
 
-`test_fast_injection` 这一项与当前方法直接相关，应最先查清（见 [ROADMAP.md](ROADMAP.md) P0）。
+`test_fast_injection::test_fast_inject_stdlib_backend_identical` 原先记作「fast 注入路径与参考路径不一致」，
+11-24 查清了：两条路径的结果一致，失败是因为测试构造的局面带着待选饰品单，引擎拒绝注入（`pending_choice`）。
+测试已改成从可注入的座位里取局面（`bdb752b`），通过。基线用的 fast 路径没有问题。
 
 ## 8. 未决风险
 
-1. **搜索的 RNG 泄漏**。`hsbg/az/search.py`、`belief.py`、`train/infer_search.py` 在 `game.copy()` 之后不重播种，
+1. **搜索的 RNG 泄漏**。`hsbg/az/search.py`、`belief.py` 在 `game.copy()` 之后不重播种，
    搜索世界与真实对局共享同一条随机流：搜索里 Refresh 看到的商店就是真实对局随后会刷出的商店，战斗与 Discover 同理。
+   推理期搜索（`train/infer_search.py`）已在 `f141946` 里改成每个 rollout 副本用 `Game.reseed` 重播种，
+   并在 `DECISIONS.md` D-20261124-03 登记；`search.py` 那一套与 Rust 侧 `search.rs` 的副本还没有改。
    另有残余隐藏信息（对手奥秘、饰品、任务计数、共享卡池）没有被 determinization 覆写。
-   在修复并加上「随机流独立」的测试之前，搜索不能用作教师，基于搜索的诊断也要打折看。
-2. **SOTA 的统计基础**。单个 320 局面板、没有 CI；block5 与它未必可分。
+   在全部改完并加上「随机流独立」的测试之前，搜索不能用作教师，基于搜索的诊断也要打折看。
+2. **SOTA 的统计基础**。协议 v2 下已重估：留出集 7,680 局 4.523 ± 0.023，三个 seed 面板两两之差不超过 0.048（§1.1）。
+   但它是 8 个块里按 320 局面板挑出的最小值，`RL_FORMALIZATION.md` §9.4 估计真实水平在 4.56–4.69；
+   池成员 block5 与它在旧协议下只差 0.035，远小于 320 局的标准误，两者是否可分没有检验过。
 3. **强度差距**。按 `docs/_history/BOARD_PROBLEMS.md` 的口径（10 月底的模型），t15 强度约为真实 10k+ 玩家的 3–4%；
    当前 SOTA 没有用同一口径重新量过。
 4. **训练侧的 cap 只有文档依据**（§2）。
@@ -210,6 +259,19 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
    而本地那份同 commit 的快照里 `Cargo.toml` 是 1.0.0。没有上游 checkout 可以核对。
 9. **人类数据的授权没有记录**。`data/real_library/obs/`（Firestone 脱敏副本）等数据的使用许可与再分发条款在仓库里查不到。
 10. **37.0.2 的引擎数据无法在仓库内重新生成**（本机没有对应的 hsdata 快照）。
+11. **「冻结对手」席位不是冻结的**（2026-11-24 发现，D-20261124-01）。`hsbg/az/train/process_pool.py:720-725` 把这两个席位
+    建成 `PPOSelfPlayPolicy(om, eval_fn=evaluator, ...)`，`evaluator` 是包着 **learner 模型**的共享评估器；基线开着
+    `--fast-act 1`，`decide()` 走 `ppo.py:4510` 的快路径直接调 `eval_fn.act`，不使用冻结权重 `om`。流水线每次重载权重，
+    这两个席位也跟着换。实测：该策略的输出与 learner 模型最大差 8e-7，与传入的 checkpoint 最大差 3.8 nats。
+    后果：(a) 基线的训练对手实际是「2 席 learner 镜像 + 5 席人类盘面」；(b) §4 的联赛记录里「换冻结对手」没有生效；
+    (c) 没有任何测试覆盖冻结席的权重来源。评测面板不含网络席位，不受影响。
+    **修正（2026-11-24）**：`process_pool.py` 的 `build_frozen_policies` 把两种来源显式分开，
+    `CollectConfig.frozen_seats_use_checkpoint`（默认 0 = 保持 as-trained 的镜像；1 = 由传入的权重驱动，不随 learner 变），
+    `tests/test_frozen_seats_weights.py` 钉住两种模式。训练入口的开关 `--frozen-seats-use-checkpoint` 在第 3 期接入；
+    在那之前基线命令的行为不变。
+12. **留出集对现行 SOTA 不是真正的留出**。协议 v2 的判定面板只用库里 `split=evaluation` 的 316 行（29 局），
+    而现行 SOTA 与它之前的所有块都是用全库训练的，这些盘面它都当对手见过。这个偏差的方向对 SOTA 有利、对今后的候选不利，
+    量级没有测过。第 3 期的新清单（`baseline_relative_world.json`，计划中）起只用 `train,calibration` 训练，对那些候选才是真留出。
 
 ## 9. 本地文件
 
@@ -221,6 +283,7 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 | `data/real_library/library_real_degraded.jsonl` | 训练内评测的默认库 | 同上 |
 | `runs/` 下 10 个权重（§3 与 §1.3） | SOTA、池成员、血统锚点 | SOTA 的两个在 `checkpoints/baseline_sota_block2/` |
 | `runs/b15_search_eval/`、`runs/sota_eval/`、`runs/eval_panel/`、`runs/b15_sota_report/` | 评测证据 | 无 |
+| `runs/eval_v2/`（`d0_520000/`、`d0_522560/`、`d0_525120/`、`d0_ladder/`） | 协议 v2 的 SOTA 面板与阶梯，判定时的配对参照 | 无（`panel.json` 与 `ladder.json` 的 sha256 记在 `data/baseline_sota.json` 的 `inputs` 里） |
 
 `checkpoints/` 被 `.gitignore` 排除，备份只在本机。换机器时拷过去，再跑 `python scripts/baseline.py check`。
 `_incoming/`（第三方外部资产，已评估为不接入）留在本机，不入库。
@@ -228,6 +291,7 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 ## 10. 仓库卫生（清理后）
 
 - 入库文件 2844 → 765，入库体积 472.5 MB → 40.6 MB。`scripts/` 下不再有整仓镜像，只剩 110 个入口与工具脚本。
+  （2026-11-24 是 774 个，多出来的是评测底座与引擎接口的脚本和测试。）
 - `docs/` 顶层 42 份现行文档，126 份在 `_history/`。现行文档之间没有断链。
 - `runs/` 7.6 GB：10 个权重（0.74 GB）加旧实验的日志；`data/` 1.2 GB；`artifacts/` 已清空。
 - 已知遗留：`hsbg/live/` 的 3 个 import 断链文件；保留代码的 docstring 里约 20 处提到已删除的脚本；

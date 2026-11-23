@@ -6,8 +6,9 @@
 > `rust/crates/hsbg-engine/data/cards.json`，取自上游发布物）。`data/bg_*.json` 与 `data/p2/` 是 37.0.0 生成链的产物，
 > 作为模型输入表冻结使用，见 `docs/DATA.md`。
 > 唯一搜索/训练栈：`hsbg/az`。不要重新引入其它引擎、其它搜索或其它训练路线。
-> **当前训练基线**（2026-11-23）：纯 PPO，单 learner + 2 席冻结网络对手 + 5 席人类盘面注入（cap1.15），`--sims 0`。
-> SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`。
+> **当前训练基线**（2026-11-23）：纯 PPO，单 learner + 2 席网络对手 + 5 席人类盘面注入（cap1.15），`--sims 0`。
+> 那 2 席在参数上写作「冻结 checkpoint」，实际由 learner 的当前权重驱动（`DECISIONS.md` D-20261124-01）。
+> SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`；方向与工作顺序见 `docs/ROADMAP.md`。
 
 ## 1. 目录
 
@@ -21,7 +22,7 @@ hsbg/live/               # Windows 实时代打（脚本式，不加载模型）
 hsbg/eval/metrics.py     # 纯函数指标
 benchmarks/tavernbench/  # vendored TavernBench（只做评分复现）
 tests/                   # AZ / 标准 profile / 数据 / Rust 适配 / 基线
-scripts/                 # train_baseline / baseline / eval_sota_panel / quality_monitor / verify_all / az_* / train_az_ppo
+scripts/                 # train_baseline / baseline / eval_panel_sharded / eval_ladder / eval_sota_panel（旧口径）/ quality_monitor / verify_all / az_* / train_az_ppo
 tools/                   # 数据工具（generate_bg_data / rea_fetch_hsdata / p2_data / comp 规格）
 docs/                    # 当前文档；历史报告在 docs/_history/
 checkpoints/             # 不入库：基线权重与未入库输入的本机备份
@@ -35,14 +36,19 @@ checkpoints/             # 不入库：基线权重与未入库输入的本机�
   备用选择槽 / FreezeSlot），总宽 274。前 245 永远冻结；**扩展 29 维目前仅 Python 侧声明，
   引擎未实现**（`legal_mask` 固定 245 位，`apply_index ≥ 245` 直接拒绝）。
 - **观测**：3227 floats + 124 cards；`layout()` 32 项与 AutoTavern 一致；卡牌下标
-  跨数据版本不可复用。
+  跨数据版本不可复用。2026-11-24 起引擎另有 `Game.observe_privileged(seat)`（4440 floats + 231 cards，
+  全量信息），**只允许进 critic，不进 actor**（D-20261123-07）。
 - **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确 save/restore。
 - **搜索**：只允许 `hsbg/az` 的不完全信息 MCTS（PIMC/ISMCTS + PUCT）与自对弈。
-  现状：搜索未进入训练主线；`Game.copy()` 连同 RNG 状态一起复制且 Python 层无法重播种，
-  搜索会偏向「已实现的未来」，用作教师前必须先修并在 `DECISIONS.md` 登记。
+  现状：搜索未进入训练主线；`Game.copy()` 连同 RNG 状态一起复制，搜索会偏向「已实现的未来」。
+  2026-11-24 起有 `Game.reseed(seed)`，推理期搜索（`train/infer_search.py`）已用它给副本重播种；
+  `hsbg/az/search.py`、`belief.py` 与 Rust `search.rs` 还没有。全部改完并在 `DECISIONS.md` 登记之前，
+  搜索不能用作教师。
 - **训练**：长期路线是 MCTS 自对弈 → 策略/价值监督 → PPO（masked、clip、GAE）。新增方法先写测试。
 - **基线**：训练只从 `scripts/train_baseline.sh` 起，配方取自 `data/baseline_sota.json`；
-  SOTA 判定只用 `scripts/eval_sota_panel.sh`（320 局 cap1.15）。改配方要另存清单，不得原地改基线命令。
+  SOTA 判定只用 `scripts/eval_panel_sharded.py`（协议 v2：留出集、每局重播种、与现任同 seed 配对，
+  规则预注册在 `DECISIONS.md` D-20261124-02，操作见 `docs/EVAL_PANELS.md`）。
+  `scripts/eval_sota_panel.sh` 是旧口径（320 局），只用于核对基线清单。改配方要另存清单，不得原地改基线命令。
 - **语言**：代码注释/文档中文；标识符英文；UTF-8。
 
 ## 3. 命令
@@ -64,7 +70,12 @@ python scripts/baseline.py check          # 基线：权重与输入的 sha256�
 bash scripts/train_baseline.sh --check
 OUT=runs/<块名> SEED=<seed> bash scripts/train_baseline.sh --dry-run
 OUT=runs/<块名> SEED=<seed> bash scripts/train_baseline.sh
-DEVICE=cuda:<n> bash scripts/eval_sota_panel.sh runs/<块名>/model.pt <块名>
+# 判定（协议 v2）：留出集、同 seed 配对、每臂 2,560 局
+python scripts/eval_panel_sharded.py --checkpoint runs/<块名>/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --human-board-split evaluation \
+  --out-dir runs/eval_v2/<块名>_520000 --compare runs/eval_v2/d0_520000/panel.json
+python scripts/eval_ladder.py --checkpoint runs/<块名>/model.pt \
+  --out-dir runs/eval_v2/<块名>_ladder --compare runs/eval_v2/d0_ladder/ladder.json   # 固定阶梯，绝对进度
 
 # 37.0.0 生成链自检（模型输入表的来源；引擎数据不在此列）
 python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../AutoTavern
@@ -90,7 +101,8 @@ python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../Aut
 - `python scripts/verify_all.py` 全绿（0 failed / 0 crash / 0 invalid）。
 - 改算法：固定 seed 对比 random / engine bot / 历史 checkpoint，报告 mean rank / top4 / win / legal rate。
 - 改数据：`gen_carddb_37.py --check` 幂等、Rust 测试全绿、`data_info()` 版本正确。
-- 改基线或配方：`python scripts/baseline.py check` 通过；新旧配方各跑一块，用 `eval_sota_panel.sh` 的 320 局面板比较；在 `DECISIONS.md` 登记。
+- 改基线或配方：`python scripts/baseline.py check` 通过；新旧配方各跑一块，用 `eval_panel_sharded.py` 的留出集配对面板
+  按预注册规则比较（`DECISIONS.md` D-20261124-02）；在 `DECISIONS.md` 登记。
 - 纯文档：只做链接/路径自检，不跑长测试。
 - 不把历史文档/旧 checkpoint/旧引擎当作现状；旧实现已删除。
 - 现有已知失败（早于 2026-11-23 的清理）列在 `docs/CURRENT_STATE.md` §7；交付时逐项对照，不得把改前就失败的项算作通过，也不得引入新的失败。

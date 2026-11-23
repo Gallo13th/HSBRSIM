@@ -1,22 +1,78 @@
 # 评测面板
 
-> **2026-11-23 起的口径**（SOTA 判定只认第一种）：
->
-> | 面板 | 命令 | 规模 | 对手 | 用途 |
-> |---|---|---|---|---|
-> | **SOTA 判定面板** | `scripts/eval_sota_panel.sh`（`quality_monitor.py`） | 320 局，seed 520000 | 5 席人类盘面 full、p75、p0.9，**cap1.15**，ban 饰品，无搜索 | 决定是否刷新 SOTA；结果落 `runs/sota_eval/` |
-> | 库内标准面板 | `scripts/eval_panel.sh`（launcher 收尾自动跑） | 96 局，seed 520000 | 同上，但**不带 cap** | 只看趋势；与上一行不可混算 |
-> | 训练内 dev 面板 | `train_entity_sync.py --eval-*` | 96 局 | `library_real_degraded`，8 席，分位 auto | 只看趋势 |
->
-> 同一个 B13 在带 cap 与不带 cap的 96 局面板上是 5.302 对 5.688。
-> 当前 SOTA（block2）：320 局 rank 4.4875 / top4 46.875% / win 14.7% / survive12 53.4%。
-> 样本量提醒：96 局的 SE 约 0.10–0.15，判不了 0.3 以内的差异；320 局单面板也没有报 CI。
->
-> 以下是 11 月初的 human 面板协议说明（`human_panel_eval.py`，512 局、board-only 库），作为历史口径保留。
+> **2026-11-24 起的口径（协议 v2）**。依据 `RL_FORMALIZATION.md` §9：旧协议 320 局面板的标准误是 0.12，
+> 只能检出 0.44 以上的差异；训练和评测用同一份盘面库；策略采样随机数不按局重置，无法并行。
+
+## 1. 三种面板
+
+| 面板 | 命令 | 规模 | 对手 | 用途 |
+|---|---|---|---|---|
+| **留出集判定面板** | `scripts/eval_panel_sharded.py` | 默认 2,560 局，seed 520000，留出集 | 5 席人类盘面 full、p75、p0.9，cap1.15，ban 饰品，无搜索 | 候选与现任的同 seed 配对判定 |
+| **固定阶梯** | `scripts/eval_ladder.py` | level 0.5 / 1 / 2 / 4，各 2,560 局 | 目标强度 = level × 参考表，双向缩放 | 量绝对进度（`L50`） |
+| 库内趋势面板 | `scripts/eval_panel.sh` | 96 局，`legacy` 随机数 | 不带 cap | 只看趋势 |
+
+协议 v2 的四个变化：
+
+1. **每局重播种策略随机数**（`quality_monitor.py --policy-rng per_game`，默认）。单局结果只由它的 seed 决定，
+   所以可以按 seed 分片并行：64 分片约 3.7 分钟跑完 2,560 局。旧协议保留为 `--policy-rng legacy`，
+   `scripts/eval_sota_panel.sh` 仍然用它逐局复现 4.4875，只用于核对基线清单。
+2. **留出集**：`--human-board-split evaluation`，只用库里 `split=evaluation` 的 316 行（29 局）。训练用其余的行。
+3. **判定规则**（预注册）：候选与现任同 seed 配对，每臂不少于 2,560 局；配对 Δrank 的 95% 单侧上界小于 0
+   且点估计不高于 −0.10 才算通过；通过后再在两个未见过的 seed 面板上复核，回吐不超过 +0.10 才刷新。
+4. **固定阶梯**：参考表是 `data/b13_model_p90.json` × 1.15（即旧封顶的数值），对手战团按目标强度双向缩放。
+   `L50` 是 mean_rank = 4.5 对应的 level（按 log2 插值）。
+
+```bash
+# 留出集判定面板（64 分片、4 张卡约 3.7 分钟）
+python scripts/eval_panel_sharded.py --checkpoint runs/x/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --human-board-split evaluation \
+  --out-dir runs/eval_v2/x_520000 \
+  --compare runs/eval_v2/d0_520000/panel.json
+# 固定阶梯
+python scripts/eval_ladder.py --checkpoint runs/x/model.pt --out-dir runs/eval_v2/x_ladder \
+  --compare runs/eval_v2/d0_ladder/ladder.json
+```
+
+## 2. SOTA 在协议 v2 下的水平（D0，2026-11-23）
+
+留出集、旧封顶语义、每局重播种，三个不相交的 seed 面板各 2,560 局：
+
+| seed_base | mean_rank ± SE | top4 | win | survive12 | tier≥4 |
+|---|---:|---:|---:|---:|---:|
+| 520000 | 4.505 ± 0.040 | 49.5% | 9.6% | 64.3% | 36.6% |
+| 522560 | 4.511 ± 0.040 | 49.7% | 9.1% | 64.0% | 37.0% |
+| 525120 | 4.554 ± 0.040 | 49.3% | 9.0% | 63.4% | 37.4% |
+| 合并 7,680 局 | **4.523 ± 0.023** | | | | |
+
+三个面板两两之差最大 0.048。旧协议的 4.4875 是 8 个块里挑出的最小值，`RL_FORMALIZATION.md` §9.4 估计
+真实水平在 4.56–4.69，实测比那个估计略好。
+
+固定阶梯（seed 520000）：
+
+| level | mean_rank ± SE | top4 | win | survive12 | tier≥4 |
+|---|---:|---:|---:|---:|---:|
+| 0.5 | 2.753 ± 0.035 | 82.8% | 34.4% | 92.0% | 44.7% |
+| 1 | 4.589 ± 0.042 | 47.8% | 9.3% | 61.6% | 34.8% |
+| 2 | 6.772 ± 0.029 | 10.0% | 0.2% | 14.0% | 16.0% |
+| 4 | 7.504 ± 0.017 | 1.2% | 0.0% | 1.5% | 7.3% |
+
+`L50 = 0.97`（bootstrap 95% 区间 0.94–1.00）。level 1 比旧封顶面板难 0.08，因为双向缩放会把早期偏弱的盘面放大。
+产物在 `runs/eval_v2/`（`d0_<seed_base>/`、`d0_ladder/`）。
+
+## 3. 旧口径（2026-11-19 至 11-23）
+
+| 面板 | 命令 | 规模 | 对手 | 用途 |
+|---|---|---|---|---|
+| SOTA 判定面板 | `scripts/eval_sota_panel.sh`（`--policy-rng legacy`） | 320 局，seed 520000 | 5 席人类盘面 full、p75、p0.9，cap1.15，ban 饰品 | 只用于核对基线清单 |
+| 库内标准面板 | `scripts/eval_panel.sh` | 96 局，`legacy` | 同上，但**不带 cap** | 只看趋势 |
+| 训练内 dev 面板 | `train_entity_sync.py --eval-*` | 96 局 | `library_real_degraded`，8 席，分位 auto | 只看趋势 |
+
+旧口径下 SOTA（block2）：320 局 rank 4.4875 / top4 46.875% / win 14.7% / survive12 53.4%。
+同一个 B13 在带 cap 与不带 cap 的 96 局面板上是 5.302 对 5.688。
 
 ---
 
-# 评测面板：bot 面板（已饱和）→ human 面板（新主指标）
+以下是与旧协议同时期的说明，保留作背景：`human_panel_eval.py`（512 局、board-only 库）的协议。
 
 > 一句话：**bot 面板已饱和，不能再当主指标**；新的主指标是「人类战团对手面板」
 > （`scripts/human_panel_eval.py`），对手 = 真实 10k+ MMR 玩家在对应 turn 的战团分位。

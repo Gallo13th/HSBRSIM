@@ -113,6 +113,26 @@
    "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
    "bytes": 1754150,
    "role": "引擎卡表 37.0.2.256589"
+  },
+  "eval_v2_panel_520000": {
+   "path": "runs/eval_v2/d0_520000/panel.json",
+   "sha256": "e454ea00e6420da6f172a737d0917ae10af5b191e266a81e91edd1b2c296b23e",
+   "role": "协议 v2 的 SOTA 面板（seed_base 520000，留出集）"
+  },
+  "eval_v2_panel_522560": {
+   "path": "runs/eval_v2/d0_522560/panel.json",
+   "sha256": "b90fab79777e9e4a0f3422811645e373e2741583c2337a480c8824fad662befd",
+   "role": "协议 v2 的 SOTA 面板（seed_base 522560，留出集）"
+  },
+  "eval_v2_panel_525120": {
+   "path": "runs/eval_v2/d0_525120/panel.json",
+   "sha256": "696168cf1f1d6d95fca5ad9f13d013711ef422a503b0c642dace3574bea189d4",
+   "role": "协议 v2 的 SOTA 面板（seed_base 525120，留出集）"
+  },
+  "eval_v2_ladder": {
+   "path": "runs/eval_v2/d0_ladder/ladder.json",
+   "sha256": "c43810341b95a9eec0eb8960bdc248fb6168b88c3c31d8f97179efc33bc4c701",
+   "role": "协议 v2 的 SOTA 固定阶梯（进度尺子）"
   }
  },
  "recipe": {
@@ -1198,5 +1218,96 @@
  ],
  "verification": {
   "smoke": "2026-11-23：bash scripts/train_baseline.sh（OUT=runs/_smoke_baseline SEED=99993 STOP_DECISIONS=1000000）rc=0，1,014,726 decisions / 24 iters / 421 s，illegal=0 truncated=0 restart=0；收尾 96 局面板 rank 4.49 / top4 50%"
+ },
+ "known_issues": [
+  {
+   "id": "frozen-seats-are-mirrors",
+   "found": "2026-11-24",
+   "decision": "docs/DECISIONS.md D-20261124-01",
+   "summary": "recipe 里 --frozen-seats 2 --frozen-opponent <ckpt> 的两个席位实际由 learner 当前权重驱动，不是传入的 ckpt：process_pool.py:720-725 把冻结策略接到包着 learner 模型的共享评估器上，--fast-act 1 下 decide() 走快路径，不使用冻结权重。as-trained 的训练对手是「2 席 learner 镜像 + 5 席人类盘面」。本清单的命令原样复现这个行为；summary 字段里「2 席冻结网络对手」是名义说法。评测面板不含网络席位，不受影响。"
+  }
+ ],
+ "eval_v2": {
+  "protocol": "v2（docs/EVAL_PANELS.md §1；docs/DECISIONS.md D-20261124-02）",
+  "panel": {
+   "script": "scripts/eval_panel_sharded.py",
+   "impl": "scripts/quality_monitor.py",
+   "games": 2560,
+   "policy_rng": "per_game",
+   "human_board_split": "evaluation",
+   "human_board": {
+    "seats": 5,
+    "p": 0.9,
+    "sample": "p75",
+    "fidelity": "full"
+   },
+   "strength": "旧封顶语义（HSBRSIM_HUMAN_BOARD_CAP_JSON=data/b13_model_p90.json，FACTOR=1.15，只缩不放）",
+   "ban_ids": [
+    "BG36_MagicItem_414"
+   ],
+   "search_enabled": 0
+  },
+  "panels": [
+   {
+    "path": "runs/eval_v2/d0_520000/panel.json",
+    "sha256": "e454ea00e6420da6f172a737d0917ae10af5b191e266a81e91edd1b2c296b23e",
+    "games": 2560,
+    "seed_base": 520000,
+    "mean_rank": 4.5051,
+    "top4": 0.4953,
+    "win": 0.0957,
+    "survive_t12_ratio": 0.6426,
+    "tier_ge4_ratio": 0.366
+   },
+   {
+    "path": "runs/eval_v2/d0_522560/panel.json",
+    "sha256": "b90fab79777e9e4a0f3422811645e373e2741583c2337a480c8824fad662befd",
+    "games": 2560,
+    "seed_base": 522560,
+    "mean_rank": 4.5105,
+    "top4": 0.4969,
+    "win": 0.0906,
+    "survive_t12_ratio": 0.6398,
+    "tier_ge4_ratio": 0.3699
+   },
+   {
+    "path": "runs/eval_v2/d0_525120/panel.json",
+    "sha256": "696168cf1f1d6d95fca5ad9f13d013711ef422a503b0c642dace3574bea189d4",
+    "games": 2560,
+    "seed_base": 525120,
+    "mean_rank": 4.5535,
+    "top4": 0.493,
+    "win": 0.0902,
+    "survive_t12_ratio": 0.6336,
+    "tier_ge4_ratio": 0.3738
+   }
+  ],
+  "pooled": {
+   "games": 7680,
+   "mean_rank": 4.523,
+   "se": 0.023,
+   "note": "三个不相交 seed 面板的合并值；两两之差最大 0.048"
+  },
+  "ladder": {
+   "script": "scripts/eval_ladder.py",
+   "path": "runs/eval_v2/d0_ladder/ladder.json",
+   "sha256": "c43810341b95a9eec0eb8960bdc248fb6168b88c3c31d8f97179efc33bc4c701",
+   "reference": "1.15 × data/b13_model_p90.json 的 p90（按回合）",
+   "games_per_level": 2560,
+   "seed_base": 520000,
+   "levels": [
+    0.5,
+    1.0,
+    2.0,
+    4.0
+   ],
+   "L50": 0.9669409414097528,
+   "L50_ci95": [
+    0.9396778558760122,
+    0.9969999087285115
+   ]
+  },
+  "decision_rule": "候选与现任同 seed 配对，每臂 ≥ 2,560 局；配对 Δrank 的 95% 单侧上界 < 0 且点估计 ≤ −0.10 算通过；通过后在两个未见过的 seed 面板上复核，回吐 ≤ +0.10 才刷新",
+  "note": "旧协议的 eval 块（320 局、legacy 随机数、全库、4.4875）只用于核对基线清单；判定与进度以本块为准。"
  }
 }

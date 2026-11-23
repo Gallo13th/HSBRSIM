@@ -6,13 +6,18 @@
 ## 0. 当前训练方法是什么
 
 - **纯 PPO，单 learner**：`--sims 0`，lockstep 采集，每局只有 learner 座位产生训练轨迹。
-- **对手**：2 席由冻结的网络 checkpoint 驱动，5 席在每回合开始前注入人类盘面（`library_real_quasi_full`，
-  full 保真、p75、p=0.9），人类随从身材按 cap1.15 缩放。
+- **对手**：2 席网络席位加 5 席人类盘面注入（`library_real_quasi_full`，full 保真、p75、p=0.9），
+  人类随从身材按 cap1.15 缩放（只缩不放）。
+  那 2 席网络席位在参数上写作「冻结 checkpoint」，实际由 **learner 的当前权重**驱动，也就是 learner 的镜像
+  （D-20261124-01）。基线命令原样保留这个行为。
 - **奖励**：只有终局名次效用。没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
-- **一块** = 10M decisions，从 SOTA 权重以 fresh optimizer 起训；块末用 320 局面板决定是否刷新 SOTA。
+- **一块** = 10M decisions，从 SOTA 权重以 fresh optimizer 起训；是否刷新 SOTA 由留出集上的配对面板决定（§2）。
 
 这不是「8 座自对弈 + MCTS」。纯自博弈采集在当前入口跑不起来（OOM 或卡住），搜索因 RNG 泄漏不能当教师，
 两者都是未完成的方向，不是现状。
+
+**正在换的训练世界**（[ROADMAP.md](ROADMAP.md) 第 4 项，尚未启用）：训练时人类席的目标强度跟随 learner，
+评测用固定阶梯。它启用后本文的 §1、§2 会随之更新；在那之前下面的流程就是现行做法。
 
 ## 1. 训练一块
 
@@ -47,16 +52,41 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出基�
 
 ## 2. 判定是否刷新 SOTA
 
+判定用协议 v2（[EVAL_PANELS.md](EVAL_PANELS.md)）：留出集、每局重播种策略随机数、候选与现任同 seed 配对。
+
 ```bash
-DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11
-# -> runs/sota_eval/b15_block11_320.json 与 .env.json（命令、环境变量、权重哈希）
+# 留出集判定面板：2,560 局，64 分片，4 张卡约 3.7 分钟
+python scripts/eval_panel_sharded.py --checkpoint runs/b15_block11/model.pt \
+  --games 2560 --seed-base 520000 --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
+  --human-board-split evaluation --out-dir runs/eval_v2/b15_block11_520000 \
+  --compare runs/eval_v2/d0_520000/panel.json
+# -> runs/eval_v2/b15_block11_520000/panel.json（含与现任的配对 Δrank、bootstrap 区间、verdict）
+
+# 固定阶梯：绝对进度（level 0.5 / 1 / 2 / 4）
+python scripts/eval_ladder.py --checkpoint runs/b15_block11/model.pt \
+  --out-dir runs/eval_v2/b15_block11_ladder --compare runs/eval_v2/d0_ladder/ladder.json
 ```
 
-320 局、seed 520000、5 席 p0.9 full p75、cap1.15、ban 饰品、无搜索。输出会并排打印当前 SOTA 的数字。
-`mean_rank` 低于 SOTA 才刷新：改 `data/baseline_sota.json` 的 `files` 与 `eval.metrics`，
-改 `data/sota_pool.json`，在 `DECISIONS.md` 登记。
+规则是预注册的（D-20261124-02）：
 
-两个面板不可混算：96 局库内面板不带 cap，同一个 B13 在两种口径下是 5.688 对 5.302。
+1. 配对 Δrank（候选 − 现任，越低越好）的 95% 单侧 bootstrap 上界小于 0，**且**点估计不高于 −0.10；
+2. 通过之后，在两个候选没见过的 seed 面板上复核，回吐不超过 +0.10，才刷新 `data/baseline_sota.json`
+   与 `data/sota_pool.json`，并在 `DECISIONS.md` 登记。
+
+现行 SOTA 的参照值：留出集 4.523 ± 0.023（三个面板合并 7,680 局），`L50 = 0.97`
+（`runs/eval_v2/`，哈希记在 `data/baseline_sota.json` 的 `inputs`）。
+
+两点限制：
+
+- 96 局库内面板不带 cap、标准误约 0.10–0.15，只看趋势，不用于判定；不要和留出集面板混算。
+- 相对对手世界的第一个 stage 跑完之前不单独刷新（`ROADMAP.md`）。
+
+旧协议的 320 局面板仍然可以跑，只用于核对基线清单是否完好：
+
+```bash
+DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_16m_dynamic_frozen_block2/model.pt sota_block2
+# -> runs/sota_eval/<TAG>_320.json，应逐局复现 runs/b15_search_eval/dynamic_block2_320.json（4.4875）
+```
 
 ## 3. 代码在哪
 
@@ -83,7 +113,9 @@ python scripts/train_az_ppo.py --games 2 --epochs 1 --arch tiny --device cpu
 python scripts/az_eval_search.py --help
 ```
 
-它们只验证搜索栈能跑通，与当前训练主线无关。搜索在副本上不重播种 RNG，结果会偏向「已实现的未来」。
+它们只验证搜索栈能跑通，与当前训练主线无关。推理期搜索（`train/infer_search.py`）的 rollout 副本现在每个都
+用 `Game.reseed` 重播种；`hsbg/az/search.py`、`belief.py` 的副本还没有，结果会偏向「已实现的未来」。
+引擎没有 `reseed` 时推理期搜索直接报错，不会悄悄退化。
 
 ## 5. 常见问题
 

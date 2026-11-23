@@ -9,7 +9,7 @@
 |---|---|
 | `train_baseline.sh` | **唯一训练入口**。读 `data/baseline_sota.json` 渲染命令，只允许块级覆盖；`--check`、`--dry-run` |
 | `baseline.py` | 基线清单的 `render` / `check` / `env` |
-| `eval_sota_panel.sh` | **SOTA 判定面板**：320 局 cap1.15，落盘完整 JSON 与环境变量 sidecar |
+| `eval_sota_panel.sh` | **旧协议的 SOTA 面板**（`--policy-rng legacy`，320 局 cap1.15，逐局复现 4.4875）；只用于核对基线清单，不再用于判定 |
 | `train_entity_sync.py` | 训练主程序（342 个 argparse 参数，基线只用其中约 80 个） |
 | `sample_sota_pool.py` | 从 `data/sota_pool.json` 抽冻结对手 |
 
@@ -17,7 +17,9 @@
 
 | 脚本 | 用途 |
 |---|---|
-| `eval_panel.sh` → `quality_monitor.py` | 96 局库内标准面板（不带 cap，只看趋势）；`quality_monitor.py` 也是 320 局面板的实现 |
+| `eval_panel_sharded.py` → `quality_monitor.py` | **现行判定面板**：按 seed 分片并行（默认 16 片、2,560 局），每局重播种策略随机数；`--human-board-split evaluation` 用留出集；`--compare` 做同 seed 配对与预注册判定 |
+| `eval_ladder.py` | **固定阶梯**（对手目标强度 = level × 参考表，默认 0.5/1/2/4）：量绝对进度，输出每个 level 的名次与 `L50` |
+| `eval_panel.sh` → `quality_monitor.py` | 96 局库内面板（`legacy` 随机数，不带 cap，只看趋势） |
 | `human_panel_eval.py`、`c0_gate.py`、`c0.py` | 11 月初的 human / bot 面板协议（512 局配对） |
 | `eval_bot_panel.sh` | 8 席纯 bot 面板 |
 | `async_eval.py`、`quality_watch.py`、`stage_monitor.py`、`point_report.py` | 训练内异步评测、ckpt 监控、曲线报告 |

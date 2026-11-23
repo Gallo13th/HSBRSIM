@@ -10,11 +10,14 @@ TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
 
 ## 现在用的是什么方法
 
-**当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席冻结的网络 checkpoint
-加 5 席人类盘面注入，奖励只有终局名次。每块 10M decisions，块末用 320 局面板决定是否刷新 SOTA。
+**当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席网络席位
+（参数上写作冻结 checkpoint，实际由 learner 的当前权重驱动）加 5 席人类盘面注入，奖励只有终局名次。
+每块 10M decisions；是否刷新 SOTA 由留出集上的同 seed 配对面板决定（协议 v2）。
 
-- SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，320 局 rank 4.4875 / top4 46.875%。
-- 配方固化在 `data/baseline_sota.json`，训练入口 `scripts/train_baseline.sh`，评测入口 `scripts/eval_sota_panel.sh`。
+- SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，留出集 7,680 局 rank 4.523 ± 0.023，
+  固定阶梯 `L50 = 0.97`（旧协议的 320 局面板是 4.4875，只用于核对基线清单）。
+- 配方固化在 `data/baseline_sota.json`，训练入口 `scripts/train_baseline.sh`，
+  判定面板 `scripts/eval_panel_sharded.py`，进度尺子 `scripts/eval_ladder.py`。
 
 长期目标仍是不完全信息 MCTS + 自对弈 + PPO（`AGENTS.md`）。搜索栈（`hsbg/az/{search,belief,puct,env_api,policy}.py`）
 保留并有冒烟测试，但尚未进入训练主线，且有已知的 RNG 泄漏问题。详见 [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md)。
@@ -63,7 +66,10 @@ python -c "import hsbg_engine as E; print(E.game_version(), E.data_info())"
 bash scripts/train_baseline.sh --check                        # 基线文件完好、命令与清单一致
 OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh --dry-run
 OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh
-DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11   # 320 局，SOTA 判定
+# 判定：留出集、同 seed 配对、每臂 2,560 局
+python scripts/eval_panel_sharded.py --checkpoint runs/b15_block11/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --human-board-split evaluation \
+  --out-dir runs/eval_v2/b15_block11_520000 --compare runs/eval_v2/d0_520000/panel.json
 ```
 
 权重与人类盘面库不入库；需要的本地文件清单见 [`docs/QUICKSTART.md`](docs/QUICKSTART.md)。
@@ -79,7 +85,7 @@ python scripts/run_tavernbench.py --check
 python scripts/baseline.py check
 ```
 
-当前门禁不是全绿：有 1 项 Rust 失败和 26 项 pytest 失败早于 2026-11-23 的清理，清单见
+当前门禁不是全绿：Rust 0 项失败；有 18 项 pytest 失败早于 2026-11-23 的清理或与其无关，清单见
 [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md)。`cargo test` 必须带 `--no-fail-fast`，否则看不到失败的套件之后的结果。
 
 ## 文档

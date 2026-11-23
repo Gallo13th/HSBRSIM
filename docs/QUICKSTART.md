@@ -66,10 +66,13 @@ OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh
 OUT=runs/b15_block11 SEED=100011 GPUS=0,1 DEVICE=cuda:2 EVAL_DEVICE=cuda:3 bash scripts/train_baseline.sh
 ```
 
-块结束后判定是否超过 SOTA：
+块结束后判定是否超过 SOTA（协议 v2：留出集、每局重播种、与现任同 seed 配对；规则见 `EVAL_PANELS.md`）：
 
 ```bash
-DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11
+python scripts/eval_panel_sharded.py --checkpoint runs/b15_block11/model.pt \
+  --games 2560 --seed-base 520000 --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
+  --human-board-split evaluation --out-dir runs/eval_v2/b15_block11_520000 \
+  --compare runs/eval_v2/d0_520000/panel.json      # 约 4 分钟，末尾打印配对 Δrank 与判定
 ```
 
 ## 4. 仓库里有什么
@@ -97,8 +100,8 @@ A: 不要加 `--no-build-isolation`；离线时先 `pip install "maturin>=1.15,<
 A: 正常。它校验的是 37.0.0 生成链，需要上游 AutoTavern checkout；引擎用的 37.0.2 数据不在本仓库生成。
 
 **Q: 门禁不是全绿？**
-A: 当前状态与已知失败清单见 `CURRENT_STATE.md` §7。清理没有引入新的失败，但有 26 项 pytest 失败和
-1 项 Rust 失败早于这次清理。
+A: 当前状态与已知失败清单见 `CURRENT_STATE.md` §7。清理没有引入新的失败，但有 18 项 pytest 失败早于这次清理
+或与其无关（Rust 0 项）。
 
 **Q: 训练要不要 MCTS？**
 A: 当前基线不用（`--sims 0`）。AutoTavern 论文也不用。本仓库的搜索实现有 RNG 泄漏问题，见 `CURRENT_STATE.md`。

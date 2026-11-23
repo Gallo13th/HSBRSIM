@@ -665,6 +665,105 @@
 
 ---
 
+## D-20261124-01 · 事实更正：「冻结对手」席位实际由 learner 当前权重驱动
+
+- **日期**：2026-11-24
+- **状态**：事实登记（生效）；修法并入相对对手世界（第 3 期）
+- **动机**：度量审计的子任务在搭采集路径时发现，`--frozen-seats 2 --frozen-opponent <ckpt>` 的席位并不是由
+  `<ckpt>` 驱动。Lead 复核了代码并确认。
+- **证据**：
+  - `hsbg/az/train/process_pool.py:720-725`：冻结策略建成 `PPOSelfPlayPolicy(om, eval_fn=evaluator, ...)`，
+    `evaluator` 是 worker 里包着 **learner 模型**的共享评估器；
+  - `hsbg/az/train/ppo.py:4486-4526`：基线开 `--fast-act 1`，`decide()` 走 `_can_fast_act()` 分支，
+    动作直接来自 `self.eval_fn.act(...)`；冻结权重 `om` 只在非快路径的 `_net_predict` 里用到；
+  - `process_pool.py` 的 `_maybe_reload`：流水线重载权重时共享评估器换到新版权重，这两个席位跟着变；
+  - 实测（GPU 7，learner = block2，传入的 ckpt = 20M）：该策略输出与 learner 模型的 masked log-prob 最大差 8e-7，
+    与 20M checkpoint 最大差 3.8 nats；
+  - SOTA run 训练时的提交 `7898248` 里这段代码相同。
+- **数字**：不适用（事实更正）。
+- **结论**：基线的训练对手实际是「2 席 learner 镜像 + 5 席人类盘面」。动态冻结联赛 block1–8 里
+  「换冻结对手」没有生效。评测面板不含网络席位，4.4875 及其复现不受影响。
+  `tests/test_parallel_collect.py`、`tests/test_process_pool.py` 没有覆盖冻结席权重来源的用例。
+- **后续**：(1) 给冻结席一个独立的评估器，让它真正用自己的 checkpoint；(2) 加一个显式开关，
+  默认保持 as-trained 的镜像行为，使 `data/baseline_sota.json` 的命令仍然复现当时的训练世界；
+  (3) 补「冻结席用的是传入的权重」的回归测试。相对对手世界的第一个 stage 用哪一种，见 ROADMAP 第 3 期。
+- **是否回退**：不适用。
+- **链接**：[CURRENT_STATE.md](CURRENT_STATE.md) §8 第 11 条、[ROADMAP.md](ROADMAP.md)
+
+---
+
+## D-20261124-02 · 评测协议 v2：每局重播种、留出集、分片并行、固定阶梯与预注册判定
+
+- **日期**：2026-11-24
+- **状态**：生效。旧协议保留为 `legacy`，只用于核对基线清单
+- **动机**：`RL_FORMALIZATION.md` §9。旧协议 320 局面板的标准误 0.12，只能检出 0.44 以上的差异；
+  训练与评测用同一份盘面库；策略采样随机数不按局重置，评测无法并行，单进程 320 局要 13 分钟。
+- **改动**：
+  - `scripts/quality_monitor.py`：`--policy-rng per_game`（默认）每局重播种；统计聚合抽成纯函数
+    `aggregate(rows, ctx)`；`--save-rows` 落逐局行；`--human-board-split`；目标强度模式；
+    落盘注入拒绝原因与缩放统计；
+  - `scripts/eval_panel_sharded.py`：按 seed 分片并行，合并后与单进程同构；`--compare` 做同 seed 配对
+    与预注册判定；
+  - `scripts/eval_ladder.py`：固定阶梯与 `L50`；
+  - `hsbg/az/train/human_board_pool.py`：`split` 筛选、`_scale_board_to_strength`（双向、最大余数法）、
+    `inject_turn(..., strength_table=, strength_factor=, seat_multipliers=)`；
+  - `scripts/eval_sota_panel.sh` 与 `scripts/eval_panel.sh` 显式 `--policy-rng legacy`，逐局结果不变。
+- **A/B**：不适用（评测协议）。等价性验证：`legacy` 模式下 320 局逐局相同、91 个旧键与改前逐键相等；
+  `aggregate` 对同一批行的输出与那次运行的输出逐键相等；16/32/64 分片之间逐局相同；目标强度模式下
+  fast 与参考路径的 `state_json` 逐字节相同，2,560 局逐局相同。
+- **数字**（SOTA、留出集、旧封顶语义，每面板 2,560 局）：seed 520000 / 522560 / 525120 的 mean_rank
+  4.505 / 4.511 / 4.554（各 ±0.040），合并 4.523 ± 0.023。固定阶梯 0.5 / 1 / 2 / 4 的 mean_rank
+  2.753 / 4.589 / 6.772 / 7.504，`L50 = 0.97`。并行加速：64 分片是单进程的 28.5 倍。
+- **判定规则**：候选与现任同 seed 配对，每臂 ≥ 2,560 局；配对 Δrank 的 95% 单侧上界 < 0 且点估计 ≤ −0.10
+  算通过；通过后在两个未见过的 seed 面板上复核，回吐 ≤ +0.10 才刷新。
+- **结论**：采纳。今后判定只用 `eval_panel_sharded.py`（留出集）加未见 seed 复核；绝对进度看 `eval_ladder.py`。
+  旧协议的 4.4875 是 8 个块里挑出的最小值，SOTA 在新协议下的水平是 4.52 ± 0.02。
+- **是否回退**：`git revert` 对应提交。
+- **链接**：[EVAL_PANELS.md](EVAL_PANELS.md)、[CURRENT_STATE.md](CURRENT_STATE.md) §1
+
+---
+
+## D-20261124-03 · 引擎接口扩展：`reseed`、`observe_privileged`；`A_CANCEL` 逃生口收窄；搜索副本重播种
+
+- **日期**：2026-11-24
+- **状态**：生效
+- **动机**：(a) 副本搜索带着真实对局的随机数状态，等于在已实现的随机数上求值（`RL_FORMALIZATION.md` §3.3）；
+  (b) critic 要用全量信息（D-20261123-07），需要一个不含未来信息的特权观测；
+  (c) Rust 测试 `cards_diagnostics` 自 11-08 起失败：空 mask 逃生口对任何「无可选项」的待选都放行
+  `A_CANCEL`，而 `cancel()` 只对买不起的饰品单返回成功，违反「mask 允许的动作必然被接受」。
+- **改动**：
+  - `rust/crates/hsbg-engine-py/src/lib.rs`：`Game.reseed(seed)`（同时设 `rng` 与 `seed`）；
+    `Game.observe_privileged(seat)`；模块常量 `PRIV_FLOATS = 4440`、`PRIV_CARDS = 231`；
+  - `rust/crates/hsbg-engine/src/obs.rs`：`observe_privileged`，7 个对手的真实战团、手牌与共享卡池余量，
+    不含下一次商店；
+  - `rust/crates/hsbg-engine/src/actions.rs`：逃生口收窄为「付费饰品单且全部买不起」；
+  - `hsbg/az/train/infer_search.py`：每个 rollout 副本 `copy()` 之后用 `(base_seed, seq, ci, k)` 派生的
+    种子重播种；引擎没有 `reseed` 时抛 `ReseedUnavailable`。
+- **A/B**：不适用。`observe_privileged` 与 `reseed` 在没有被调用时不改变任何对局。
+- **数字**：Rust 测试从 45 个目标（937 过 / 1 败 / 1 忽略）变为 47 个目标（956 过 / 0 败 / 1 忽略）。
+- **有意的语义变化**：推理期搜索 K=1 且 greedy 时不再保证与旧路径逐位相同（跨回合的 rollout 会变），
+  这是去掉泄漏的直接结果。`hsbg/az/search.py` 与 `rust/.../search.rs` 的副本**仍然**没有重播种。
+- **结论**：采纳。
+- **是否回退**：`git revert` 对应提交并重建扩展。
+- **链接**：[ENGINE.md](ENGINE.md)、`rust/FORK.md`、[CURRENT_STATE.md](CURRENT_STATE.md) §8
+
+---
+
+## D-20261124-04 · fast 注入路径的视图缓存键带上战团身材
+
+- **日期**：2026-11-24
+- **状态**：生效（bug 修复）
+- **动机**：`hsbg/az/train/human_obs_full.py` 的注入视图缓存按 `(库行, fidelity)` 建，视图里固化了建视图那一刻的
+  atk/hp。注入前的封顶或缩放如果改了身材，从第二次起会被静默忽略。任何「跟随 learner」的可变缩放都会失效。
+- **改动**：缓存键改为 `(fidelity, 战团身材签名)`（`_board_stat_sig`）。每次注入多算一个不超过 7 项的元组。
+- **数字**：对基线训练（fast 注入 + 固定封顶表）唯一的行为变化是 turn ≥ 18 的最近回合回退行：
+  以前第二次起沿用 turn 17 的封顶值（约 1,510），现在按当回合封顶（691 / 530）。
+- **结论**：采纳。这是训练行为的一处微小变化，记录在此；`data/baseline_sota.json` 的命令不变。
+- **是否回退**：`git revert` 对应提交。
+- **链接**：[EVAL_PANELS.md](EVAL_PANELS.md)
+
+---
+
 ## 模板（复制这一段新增）
 
 ```markdown
