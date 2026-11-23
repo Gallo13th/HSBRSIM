@@ -7,8 +7,11 @@
 #
 # 用法：bash scripts/eval_sota_panel.sh <model.pt> <tag> [GAMES=320]
 #   环境：DEVICE（默认 cuda:0）、SEED_BASE（默认 520000）、OUT_DIR（默认 runs/sota_eval）
-#   产出：$OUT_DIR/<tag>_320.json（quality_monitor 输出）
-#         $OUT_DIR/<tag>_320.env.json（命令与环境变量；SOTA 那次评测没有留下这些记录）
+#   产出：$OUT_DIR/<tag>_<局数>.json（quality_monitor 的完整输出）
+#         $OUT_DIR/<tag>_<局数>.env.json（命令与环境变量；SOTA 那次评测没有留下这些记录）
+#         $OUT_DIR/<tag>_<局数>.log（stdout/stderr）
+# 注意：quality_monitor.py 只有通过 --out 才写完整结果，stdout 是精简版。这里必须传 --out。
+#       只有标准局数（清单 eval.games，320）才会打印 SOTA 判定。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONPATH=rust/python:.
@@ -21,7 +24,8 @@ DEVICE=${DEVICE:-cuda:0}
 OUT_DIR=${OUT_DIR:-runs/sota_eval}
 [ -f "$CK" ] || { echo "[eval-sota] checkpoint 不存在: $CK" >&2; exit 1; }
 mkdir -p "$OUT_DIR"
-OUT=$OUT_DIR/${TAG}_320.json
+SUFFIX=_$GAMES
+OUT=$OUT_DIR/${TAG}${SUFFIX}.json
 
 # 环境变量白名单：先清掉继承值，再用清单里的训练期环境（cap、ban、各项偏置为 0）
 unset CUDA_VISIBLE_DEVICES || true
@@ -34,11 +38,12 @@ CMD=($P scripts/quality_monitor.py
   --human-boards data/real_library/library_real_quasi_full.jsonl
   --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full
   --human-board-sample p75 --human-board-set-tier 1
-  --move-guard 0 --infer-search 0)
-"${CMD[@]}" > "$OUT" 2> "$OUT_DIR/${TAG}_320.err"
+  --move-guard 0 --infer-search 0 --out "$OUT")
+"${CMD[@]}" > "$OUT_DIR/${TAG}${SUFFIX}.log" 2>&1
+[ -s "$OUT" ] || { echo "[eval-sota] 没有产出面板 JSON：$OUT（日志 $OUT_DIR/${TAG}${SUFFIX}.log）" >&2; exit 1; }
 
 CK_SHA=$(sha256sum "$CK" | cut -d' ' -f1)
-"$P" - "$OUT" "$TAG" "$CK" "$CK_SHA" "$OUT_DIR/${TAG}_320.env.json" "$GAMES" "${SEED_BASE:-520000}" "$ENV_LINES" "${CMD[@]}" <<'PY'
+"$P" - "$OUT" "$TAG" "$CK" "$CK_SHA" "$OUT_DIR/${TAG}${SUFFIX}.env.json" "$GAMES" "${SEED_BASE:-520000}" "$ENV_LINES" "${CMD[@]}" <<'PY'
 import datetime, json, sys
 out, tag, ck, sha, side, games, seed_base, env_lines, *cmd = sys.argv[1:]
 json.dump({"created": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -47,10 +52,21 @@ json.dump({"created": datetime.datetime.now().isoformat(timespec="seconds"),
            "command": cmd}, open(side, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 d = json.load(open(out, encoding="utf-8"))
 m = json.load(open("data/baseline_sota.json", encoding="utf-8"))["eval"]["metrics"]
-print("tag %s  games %s  seed %s" % (tag, d.get("games"), d.get("seed_base")))
-print("              rank     top4     win      survive12")
+cap = dict(line.split("=", 1) for line in env_lines.splitlines() if line).get("HSBRSIM_HUMAN_BOARD_CAP_FACTOR", "?")
+print("tag %s  games %s  seed %s  cap %s" % (tag, d.get("games"), d.get("seed_base"), cap))
+print("              rank     top4      win      survive12")
 print("this      %8.4f %8.4f %8.4f %10.4f" % (d.get("mean_rank"), d.get("top4"), d.get("win"), d.get("survive_t12_ratio")))
 print("SOTA      %8.4f %8.4f %8.4f %10.4f" % (m["mean_rank"], m["top4"], m["win"], m["survive_t12_ratio"]))
-print("panel_free=%s ban_ids=%s search=%s cap=%s" % (d.get("panel_free"), d.get("ban_ids"), d.get("search_enabled"),
-      env_lines.split("HSBRSIM_HUMAN_BOARD_CAP_FACTOR=")[1].splitlines()[0] if "HSBRSIM_HUMAN_BOARD_CAP_FACTOR=" in env_lines else "?"))
+print("panel_free=%s clean=%s ban_ids=%s ban_hits=%s search=%s" % (
+    d.get("panel_free"), d.get("clean"), d.get("ban_ids"), d.get("ban_hits"),
+    (d.get("infer_search") or {}).get("search_enabled")))
+r = d.get("mean_rank")
+std = int(json.load(open("data/baseline_sota.json", encoding="utf-8"))["eval"]["games"] or 0)
+if int(games) != std:
+    print("判定：局数 %s 不是标准口径（%d 局），不判定 SOTA" % (games, std))
+elif r is not None and d.get("panel_free") and d.get("clean"):
+    print("判定：%s（mean_rank %s SOTA 的 %.4f）" % ("刷新 SOTA" if r < m["mean_rank"] else "SOTA 不变",
+                                               "低于" if r < m["mean_rank"] else "不低于", m["mean_rank"]))
+else:
+    print("判定：面板不干净（panel_free/clean 不成立），结果不能用于 SOTA 判定")
 PY

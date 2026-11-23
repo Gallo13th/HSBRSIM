@@ -2,11 +2,13 @@
 """AutoTavern-only 验收门禁。
 
 门禁（硬标准：0 failed / 0 crash / 0 invalid）：
-1. rust_tests        cargo test --release -p hsbg-engine（AutoTavern fork 全量）
+1. rust_tests        cargo test --release --no-fail-fast -p hsbg-engine（AutoTavern fork 全量；
+                     不加 --no-fail-fast 时遇到第一个失败的测试二进制就停，看不到后面的套件）
 2. python_tests      pytest tests（AZ/标准动作观测/数据/Rust 适配）
 3. engine_smoke      8 局全 bot 对局（hsbg_engine）
 4. tavernbench       vendored TavernBench 数据 + 评分复现（26/26）
-5. data_check        37.0.0.255790 AutoTavern schema 与生成器一致（缺上游 checkout 时 SKIP）
+5. data_check        37.0.0 生成链（模型输入表的来源）与生成器一致（缺上游 checkout 时 SKIP；
+                     引擎用的 37.0.2.256589 数据不在此列）
 6. az_smoke          MCTS 搜索 + 1 局自对弈 + 1 epoch（--fast 时 SKIP）
 
 用法：
@@ -81,7 +83,8 @@ def main(argv=None) -> int:
     cargo = _cargo()
     gates: List[Tuple[str, List[str], int, Dict[str, str] | None]] = []
     if cargo:
-        gates.append(("rust_tests", [cargo, "test", "--release", "--manifest-path", "rust/Cargo.toml", "-p", "hsbg-engine"], 600, None))
+        gates.append(("rust_tests", [cargo, "test", "--release", "--no-fail-fast",
+                                     "--manifest-path", "rust/Cargo.toml", "-p", "hsbg-engine"], 600, None))
     gates.append(("python_tests", [py, "-m", "pytest", "tests", "-q",
                                    "-o", "addopts=", "-p", "no:cacheprovider"], 600, None))
     gates.append(("engine_smoke", [py, "-c", (

@@ -18,11 +18,11 @@
 用法::
 
     # 正式 512 局面板（auto 难度曲线）
-    python scripts/human_panel_eval.py --checkpoint runs/champion_c0_1746.pt \
+    python scripts/human_panel_eval.py --checkpoint runs/b15_16m_dynamic_frozen_block2/model.pt \
         --games 512 --device cuda:7 --out runs/eval/human_panel.json
 
     # 开发 smoke（64 局，单面板）
-    python scripts/human_panel_eval.py --checkpoint runs/champion_c0_1746.pt \
+    python scripts/human_panel_eval.py --checkpoint runs/b15_16m_dynamic_frozen_block2/model.pt \
         --games 64 --smoke --device cuda:7 --quantile p90 --out /tmp/human_p90.json
 """
 

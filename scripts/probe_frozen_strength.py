@@ -9,7 +9,7 @@ learner = 指定 checkpoint（默认新冠军），seat0；其余座位按 arm �
 用法::
 
   PYTHONPATH=rust/python:. python scripts/probe_frozen_strength.py \
-      --checkpoint runs/champion_c0_2279.pt --device cuda:2 \
+      --checkpoint runs/b15_16m_dynamic_frozen_block2/model.pt --device cuda:2 \
       --games 60 --arms 0,1,2 --seed 91001 --out runs/library/probe_frozen.json
 """
 
@@ -66,7 +66,7 @@ def _play(arm: int, game_seed: int, learner, frozen, temperature: float, max_ste
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--checkpoint", default="runs/champion_c0_2279.pt")
+    ap.add_argument("--checkpoint", default="runs/b15_16m_dynamic_frozen_block2/model.pt")
     ap.add_argument("--arch", default="entity")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--games", type=int, default=60)

@@ -18,7 +18,7 @@
 日志：`history.jsonl`（逐 iteration 追加，O(1)；不再全量重写 `history.json`），
 `summary.json` 只存聚合信息；`--trainer-state` 可精确续训。
 
-超参照 `docs/MULTISTAGE_TRAINING.md` §12（AutoTavern 论文 Table 7 对齐）：
+超参照 `docs/_history/MULTISTAGE_TRAINING.md` §12（AutoTavern 论文 Table 7 对齐）：
 sims=0 / clip 0.2 / target KL 0.05 / λ=0.995 / entropy 0.002 / grad-clip 1.0 /
 lr 6e-6→5e-6 / 有效 minibatch = minibatch × grad_accum（8192）/ KL anchor β=0.1 前 100 iter。
 """
@@ -1805,13 +1805,13 @@ def main() -> int:
                          "默认 0=保持对称实现（逐位兼容旧 ckpt）")
     ap.add_argument("--move-guard", type=int, default=0, choices=[0, 1],
                     help="1=换位去抖守卫：采样前屏蔽「逆换位 / 同动作超限 / 本回合换位"
-                         "超 cap」的 Move 动作位（见 docs/MOVE_GUARD.md）。"
+                         "超 cap」的 Move 动作位（见 docs/_history/MOVE_GUARD.md）。"
                          "默认 0=关闭（与旧路径逐位等价）")
     ap.add_argument("--move-cap", type=int, default=3,
                     help="每回合换位次数上限：>=cap 后屏蔽全部 Move（默认 3；0=本回合禁止换位）")
     ap.add_argument("--move-repeat-limit", type=int, default=2,
                     help="同一 (from,to) 本回合出现 >=N 次后屏蔽（默认 2；1=不允许重复）")
-    # ── 流派（archetype）软偏置（默认关闭；见 docs/ARCHETYPE_BIAS.md）──
+    # ── 流派（archetype）软偏置（默认关闭；见 docs/_history/ARCHETYPE_BIAS.md）──
     ap.add_argument("--archetype-bias-coef", type=float, default=0.0,
                     help="流派软偏置系数：0=关闭（逐位等价旧路径）。对当前流派在当前 "
                          "turn 的偏好动作加 coef*相对增益 的 logit（只加不减、不屏蔽），"
@@ -1831,7 +1831,7 @@ def main() -> int:
     ap.add_argument("--opponent", default="bot", choices=["bot", "self", "weak"])
     ap.add_argument("--behavior", default="net", choices=["net", "mcts", "mixed"])
     # ── 搜索作为行为策略：μ=(1−ε)π+ε·π_search（默认 eps=0 = 关闭、逐位等价旧路径）──
-    #   见 hsbg/az/train/behavior_mix.py 与 docs/BEHAVIOR_MIX_PPO.md。
+    #   见 hsbg/az/train/behavior_mix.py 与 docs/_history/BEHAVIOR_MIX_PPO.md。
     ap.add_argument("--behavior-mix-eps", type=float, default=0.0,
                     help="关键决策以该概率改用 π_search 采样（μ=(1−ε)π+ε·π_search）；"
                          "0=关闭（默认，逐位等价旧路径）；建议 0.1–0.3")
@@ -1871,7 +1871,7 @@ def main() -> int:
     ap.add_argument("--power-alpha", type=float, default=0.25,
                     help="幂率核 α>=0（w_l=(1+l/κ)^(−α)）；仅 adv-estimator=power 生效")
     ap.add_argument("--power-kappa", type=float, default=10.0,
-                    help="幂率核 κ>0；离线推荐 α=0.25, κ=10（见 docs/CREDIT_ASSIGNMENT.md）")
+                    help="幂率核 κ>0；离线推荐 α=0.25, κ=10（见 docs/_history/CREDIT_ASSIGNMENT.md）")
     ap.add_argument("--power-normalize", type=int, default=1, choices=[0, 1],
                     help="1=horizon 归一化（§B.1）；离线诊断建议 A/B 用 0"
                          "（归一化会把早期 |A| 压成 ~1/L）")
@@ -1899,7 +1899,7 @@ def main() -> int:
     ap.add_argument("--rust-collector", type=int, default=0,
                     help="1=Rust 全采集器（BatchEnv 驱动，记录打包在 Rust）")
     ap.add_argument("--library-pool", default="",
-                    help="镜像对手库 JSONL（空=不用）；见 docs/LIBRARY_POOL_PLAN.md")
+                    help="镜像对手库 JSONL（空=不用）；见 docs/_history/LIBRARY_POOL_PLAN.md")
     ap.add_argument("--frozen-seats", type=int, default=0,
                     help="由冻结对手驱动的 bot 座位数（1–2 性价比最高；7=全部，慢 ~25x）")
     ap.add_argument("--frozen-opponent", default="",
@@ -1913,12 +1913,12 @@ def main() -> int:
                     help="脚本席阵容：auto（按 seed 稳定轮转）或逗号分隔的阵容 key"
                          "（见 python scripts/comp_scripts.py --list）")
     ap.add_argument("--trajectory-pool", default="",
-                    help="对手场面轨迹库目录（空=不用）；见 docs/LIBRARY_POOL_PLAN.md")
+                    help="对手场面轨迹库目录（空=不用）；见 docs/_history/LIBRARY_POOL_PLAN.md")
     ap.add_argument("--trajectory-p", type=float, default=0.0,
                     help="每局被轨迹镜像替换的概率（建议 0.1 起）")
     ap.add_argument("--mirror-snaps", default="",
                     help="回合末场面快照库目录（snap_*.json.gz；空=不用）；见 "
-                         "docs/MIRROR_SNAPSHOT_DESIGN.md")
+                         "docs/_history/MIRROR_SNAPSHOT_DESIGN.md")
     ap.add_argument("--mirror-seats", type=int, default=0,
                     help="回合末快照镜像的座位数：给 seat 1..N 注入（0=关闭，最大 7）")
     ap.add_argument("--mirror-p", type=float, default=0.0,
@@ -1959,7 +1959,7 @@ def main() -> int:
                          "状态 JSON 完全相同），实测采集侧 Python 成本降约四成。默认 0=旧路径")
     # ---- 对手强度课程：human-board 席数/概率/分位按累计 decisions 爬坡 ----
     #     默认（空 spec + adaptive=0）完全恒等：CollectConfig 里仍是 --human-board-* 的值。
-    #     见 docs/BOARD_RAMP.md。
+    #     见 docs/_history/BOARD_RAMP.md。
     ap.add_argument("--human-board-ramp", default="",
                     help="对手强度课程（席数/概率）：decisions:seats:p,...，例 "
                          "\"0:1:0.30,10M:2:0.50,20M:3:0.70,30M:5:0.90\"。按**累计 learner "
@@ -1994,7 +1994,7 @@ def main() -> int:
                     help="可选：离线质量统计 JSON（scripts/quality_monitor.py 输出）。给了就"
                          "优先用它的 survive_t12_ratio / tier_ge4_ratio 做门控指标；"
                          "空=用采集轨迹代理（max_turn>=12 / max_turn>=8）")
-    # ---- 势函数奖励塑形（默认关闭，见 docs/REWARD_SHAPING.md）----
+    # ---- 势函数奖励塑形（默认关闭，见 docs/_history/REWARD_SHAPING.md）----
     ap.add_argument("--shaping-coef", type=float, default=0.0,
                     help="势函数奖励塑形系数 λ；0=关闭（默认，records/GAE 与旧路径逐位等价）")
     ap.add_argument("--shaping-gamma", type=float, default=None,
@@ -2026,7 +2026,7 @@ def main() -> int:
                          "0.7 = 0.7·强度 + 0.3·名次")
     ap.add_argument("--shaping-tier-bonus", default="0,0,20,60,150,400,900",
                     help="按 tier 直接索引的奖励表（逗号分隔；索引 0=占位，越界按 0）")
-    # ---- 等级进度奖励（tier-target，默认关闭，见 docs/TIER_TARGET.md）----
+    # ---- 等级进度奖励（tier-target，默认关闭，见 docs/_history/TIER_TARGET.md）----
     ap.add_argument("--forced-upgrade", type=int, default=0, choices=[0, 1],
                     help="1=强制升本：买得起「升级+最便宜商品」时只允许升级（默认 0）")
     ap.add_argument("--forced-upgrade-margin", type=float, default=0.0,
@@ -2130,7 +2130,7 @@ def main() -> int:
                     help="目标条件样本装载方式：auto=manifest.samples.comp==active "
                          "时用 samples.jsonl+shard（不读 29GB）；raw=旧 ReplayDataset")
     ap.add_argument("--replay-sample-batch-size", type=int, default=128,
-                    help="目标样本 batch 大小（受 50/30/20 与 ≤15%/≤30% 配额约束）")
+                    help="目标样本 batch 大小（受 50/30/20 与 ≤15%%/≤30%% 配额约束）")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
     # ── B15 升本 soft bias（默认 None=未显式设置，由 env/默认解析；0=显式关闭）──
@@ -2211,7 +2211,7 @@ def main() -> int:
                     help="1=anchor 参考前向也用 --amp 的精度（bf16，实测约 1.8×）；"
                          "只影响 KL 正则项参考分布，默认 0=旧行为 fp32")
     ap.add_argument("--pi-coef", type=float, default=0.1)
-    # ---- 动作序列辅助任务（默认关闭，见 docs/ACTION_SEQUENCE_AUX.md）----
+    # ---- 动作序列辅助任务（默认关闭，见 docs/_history/ACTION_SEQUENCE_AUX.md）----
     ap.add_argument("--seq-coef", type=float, default=0.0,
                     help="动作序列辅助头（该 seat 在本 turn 内动作 multi-hot 的 BCE）权重；"
                          "0=关闭（默认，records→batch→loss 与旧路径逐字节等价）")
@@ -2221,7 +2221,7 @@ def main() -> int:
     ap.add_argument("--seq-ramp-total-decisions", type=float, default=0.0,
                     help="ramp 的 100%% 进度对应的累计 decisions（0=用 --stop-at-decisions，"
                          "再缺省 30M）")
-    # ---- 真实人类 BC 辅助正则（默认关闭，见 docs/BC_AUX.md）----
+    # ---- 真实人类 BC 辅助正则（默认关闭，见 docs/_history/BC_AUX.md）----
     ap.add_argument("--bc-coef", type=float, default=0.0,
                     help="真实人类对局（Firestone）BC 辅助 CE 权重（形态 A）；"
                          "0=关闭（默认，不加载 BC、不采样、loss 与旧路径逐位等价）")
@@ -2257,7 +2257,7 @@ def main() -> int:
     ap.add_argument("--dpo-coef", type=float, default=0.0,
                     help="upgrade 子集 one-sided DPO 系数（0=关闭，默认）；每 "
                          "--dpo-every 个 iteration 把 coef*L_dpo 加进同一次 backward，"
-                         "见 docs/DPO_UPGRADE.md")
+                         "见 docs/_history/DPO_UPGRADE.md")
     ap.add_argument("--dpo-beta", type=float, default=0.1,
                     help="DPO 温度 β（-logsigmoid(β·Δlogp)；默认 0.1）")
     ap.add_argument("--dpo-batch", type=int, default=128,
@@ -2269,7 +2269,7 @@ def main() -> int:
                     help="upgrade 样本来源 JSONL(.gz)（只读 action_type==upgrade 的行）；"
                          "默认 data/firestone_bc/bc_samples.jsonl.gz")
     # ---- 场面题（自对弈关键局面 + 人类参考解）与强度辅助头（默认关闭）----
-    # 见 docs/RESEARCH_PLAN_V2.md §4.1 与 docs/BOARD_PROBLEMS.md。
+    # 见 docs/_history/RESEARCH_PLAN_V2.md §4.1 与 docs/_history/BOARD_PROBLEMS.md。
     ap.add_argument("--problem-pool", default="data/board_problems/problems.jsonl",
                     help="场面题池（scripts/build_board_problems.py 产出）；"
                          "两个系数都为 0 时不读该文件")
@@ -2301,7 +2301,7 @@ def main() -> int:
                          "无法校准）、random=保持 nn.Linear 随机初始化（纯消融）")
     ap.add_argument("--strength-head-ridge", type=float, default=1.0,
                     help="离线拟合的 ridge 强度（乘以样本数；默认 1.0）")
-    # ---- 经济（金币）课程（默认关闭 = 逐位等价；见 docs/CURRICULUM_SCALING.md）----
+    # ---- 经济（金币）课程（默认关闭 = 逐位等价；见 docs/_history/CURRICULUM_SCALING.md）----
     ap.add_argument("--gold-curriculum", type=int, default=0,
                     help="1=启用经济课程（--curriculum-stage 仍为 none 时按 warmup 处理）；"
                          "默认 0=关闭")
@@ -2873,7 +2873,7 @@ def main() -> int:
             return 2
         print(f"[move-guard] 换位去抖守卫开启: cap={int(args.move_cap)} "
               f"repeat_limit={int(args.move_repeat_limit)} "
-              f"（逆换位 + 同动作超限 + 每回合 cap，见 docs/MOVE_GUARD.md）",
+              f"（逆换位 + 同动作超限 + 每回合 cap，见 docs/_history/MOVE_GUARD.md）",
               flush=True)
         if not int(args.lockstep):
             print("[info] 非 lockstep 路径：守卫在逐局采集（collect_ppo_records_parallel）"

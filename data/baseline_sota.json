@@ -113,12 +113,6 @@
    "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
    "bytes": 1754150,
    "role": "引擎卡表 37.0.2.256589"
-  },
-  "entry": {
-   "path": "scripts/train_entity_sync.py",
-   "sha256": "06d6f848d159cc3acd30d984bf49c12528ad3c2b6f08b41ae10ef15e7eb9bb3e",
-   "bytes": 297745,
-   "role": "训练入口"
   }
  },
  "recipe": {
@@ -1072,11 +1066,11 @@
    },
    "HSBRSIM_HUMAN_BOARD_CAP_JSON": {
     "value": "data/b13_model_p90.json",
-    "evidence": "仅文档：B15_AUDIT_AND_PLAN.md:683-686 写明冻结联赛为「5 人类盘面 cap1.15」；run 元数据与 train.log 均无记录"
+    "evidence": "评测侧已有实测支持（见 eval.reproduction）；训练侧仅有文档依据（B15_AUDIT_AND_PLAN.md:683-686 写明冻结联赛为「5 人类盘面 cap1.15」），run 元数据与 train.log 无记录"
    },
    "HSBRSIM_HUMAN_BOARD_CAP_FACTOR": {
     "value": "1.15",
-    "evidence": "仅文档，同上（human_board_pool.py:657 的默认值也是 1.15）"
+    "evidence": "评测侧已有实测支持；训练侧仅文档依据，另 human_board_pool.py:657 的默认值也是 1.15"
    },
    "HSBRSIM_HUMAN_BOARD_CAP_FLOOR": {
     "value": "5.0",
@@ -1108,7 +1102,13 @@
    "HSBRSIM_COMP_BUY_PARTNER",
    "HSBRSIM_COMP_PLAN_ONLY",
    "HSBRSIM_COMP_RERANK_K"
-  ]
+  ],
+  "entry_script": {
+   "path": "scripts/train_entity_sync.py",
+   "sha256_at_run": "<未记录：SOTA 训练时的版本为 git_head 7898248>",
+   "sha256_at_baseline": "afe4f8982a044f27d29c4f693d9f6cb324962425b1824f86495f5a98c6a99223",
+   "note": "仅供参考，不参与 check：训练入口会随修改变动，基线锁定的是配方（command/env）而不是脚本字节。"
+  }
  },
  "eval": {
   "script": "scripts/eval_sota_panel.sh",
@@ -1146,9 +1146,9 @@
   "cap": {
    "json": "data/b13_model_p90.json",
    "factor": 1.15,
-   "evidence": "仅文档；面板 JSON 不记录 cap 环境变量"
+   "evidence": "实测：2026-11-23 用本清单的环境变量（CAP_JSON=data/b13_model_p90.json、FACTOR=1.15、FLOOR=5.0）重跑 320 局，91 个键与原始面板相同、标量指标逐项相等；原始面板 JSON 本身不记录 cap 环境变量"
   },
-  "command_evidence": "原始命令行无处记录；参数取自面板 JSON 的记录项，cap 与设备为重建",
+  "command_evidence": "原始命令行无处记录。2026-11-23 用 scripts/eval_sota_panel.sh 的命令重跑，结果与原始面板逐项相同（runs/sota_eval/sota_block2_verify_320.json）；原始面板是带 --out 的完整输出",
   "metrics": {
    "mean_rank": 4.4875,
    "top4": 0.46875,
@@ -1157,7 +1157,14 @@
    "tier_ge4_ratio": 0.321875,
    "death_strength_p50": 555.0
   },
-  "decision_rule": "mean_rank 低于当前 SOTA 才刷新；否则 SOTA 不变，结果可入池（入池规则见 DECISIONS.md）"
+  "decision_rule": "mean_rank 低于当前 SOTA 才刷新；否则 SOTA 不变，结果可入池（入池规则见 DECISIONS.md）",
+  "reproduction": {
+   "date": "2026-11-23",
+   "script": "scripts/eval_sota_panel.sh",
+   "result": "runs/sota_eval/sota_block2_verify_320.json",
+   "result_sha256": "298edc41f8c90bd98ae081fe806269b5302b1bc1ebb556c0c364803d881f808b",
+   "matches_original": "键集相同（91 个）；标量指标逐项相等"
+  }
  },
  "pool": {
   "path": "data/sota_pool.json",
@@ -1188,5 +1195,8 @@
   "block2 训练时的 cap 环境变量只有文档依据。",
   "纯自博弈采集（--opponent self + lockstep 0）在当前入口不可用。",
   "搜索（hsbg/az/search.py、infer_search.py）拷贝局面后不重播种 RNG，会看到真实对局的未来；不得用作教师。"
- ]
+ ],
+ "verification": {
+  "smoke": "2026-11-23：bash scripts/train_baseline.sh（OUT=runs/_smoke_baseline SEED=99993 STOP_DECISIONS=1000000）rc=0，1,014,726 decisions / 24 iters / 421 s，illegal=0 truncated=0 restart=0；收尾 96 局面板 rank 4.49 / top4 50%"
+ }
 }

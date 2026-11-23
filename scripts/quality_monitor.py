@@ -9,8 +9,10 @@
 用法::
 
   PYTHONPATH=rust/python:. python scripts/quality_monitor.py \
-    --checkpoint runs/champion_c0_1746.pt --device cuda:2 --games 256 \
-    --seed-base 520000 --out runs/quality/champ_1746.json
+    --checkpoint runs/b15_16m_dynamic_frozen_block2/model.pt --device cuda:2 --games 256 \
+    --seed-base 520000 --out runs/quality/sota.json
+
+SOTA 判定口径（320 局、cap1.15、ban 饰品）请用 scripts/eval_sota_panel.sh，它固定了环境变量。
 """
 
 from __future__ import annotations
@@ -59,7 +61,7 @@ A_UPGRADE = 3
 A_CHOOSE = int(A_CHOOSE_)
 N_CHOICE = int(N_CHOICE_)
 
-#: 三连奖励 / Discover 目标卡（放大器 + 引擎卡，见 docs/CHAIN_FUNNEL.md §7）
+#: 三连奖励 / Discover 目标卡（放大器 + 引擎卡，见 docs/_history/CHAIN_FUNNEL.md §7）
 DISCOVER_TARGETS = {
     # 放大器（Titus / Drakkari / Gatekeeper，含金色版）
     "BG25_354", "BG25_354_G", "BG26_ICC_901", "BG26_ICC_901_G",
@@ -232,7 +234,7 @@ def _board_sig(game, seat: int = 0) -> list[str]:
 
 
 def _carrier_panel(rows: list, carrier_ids) -> dict:
-    """质量面板的载体三指标（docs/CARRIER_SCALING.md §4）。
+    """质量面板的载体三指标（docs/_history/CARRIER_SCALING.md §4）。
 
     - ``carrier_encounter_rate``：局级载体率（曾有主集合载体上场）；
     - ``casts_on_carrier_mean``：每局「目标选择命中载体」的施法次数；
@@ -307,7 +309,7 @@ def _pending_target_eids(pend: dict) -> list | None:
     ）。
 
     历史 bug：本脚本读的是 ``pending["options"]`` ⇒ 永远拿不到 Target 的候选
-    ⇒ ``casts_on_carrier`` 恒为 0（``docs/ECONOMY_SANDBOX.md`` §9.7）。这里先读
+    ⇒ ``casts_on_carrier`` 恒为 0（``docs/_history/ECONOMY_SANDBOX.md`` §9.7）。这里先读
     ``targets``，再回退 ``options``（旧数据 / 旧序列化里出现过元素为 ``{"eid": ..}``
     dict 的形态），两种都归一化成 eid 列表。
 
@@ -376,7 +378,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
             fidelity=str((q or {}).get("human_board_fidelity", "board") or "board"),
             fast_inject=bool((q or {}).get("human_board_fast_inject", False)))
 
-    # ── 载体审计（docs/CARRIER_SCALING.md）：局级载体率 + 对载体施法 ──
+    # ── 载体审计（docs/_history/CARRIER_SCALING.md）：局级载体率 + 对载体施法 ──
     carrier_ids = set((q or {}).get("carrier_ids") or [])
     #: Discover 选牌先验（--discover-bias）：只对选项里含目标卡的 choose 位加常数
     q_discover_w = float((q or {}).get("discover_bias", 0.0) or 0.0)
@@ -703,7 +705,7 @@ class _ArenaPolicy:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--checkpoint", default="runs/champion_c0_1746.pt")
+    ap.add_argument("--checkpoint", default="runs/b15_16m_dynamic_frozen_block2/model.pt")
     ap.add_argument("--arch", default="entity")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--games", type=int, default=256)
@@ -742,7 +744,7 @@ def main() -> int:
     ap.add_argument("--pair-freeze", type=int, default=0, choices=[0, 1],
                     help="1=有对子/差一张三连且买不起第三张时，本回合执行一次 freeze")
     ap.add_argument("--carriers", default="data/scaling/carriers.json",
-                    help="载体清单（docs/CARRIER_SCALING.md）；缺失时自动构建")
+                    help="载体清单（docs/_history/CARRIER_SCALING.md）；缺失时自动构建")
     ap.add_argument("--carrier-audit", type=int, default=1, choices=[0, 1],
                     help="1=面板里带 carrier_encounter_rate / casts_on_carrier_mean / "
                          "r(载体回合数, Σ12)")
@@ -756,7 +758,7 @@ def main() -> int:
                          "输出 longstrong.n/mean_rank/top4/win）")
     # ── 对手强度（人类战团注入）：默认关闭 -> 与旧版逐位一致 ──
     #    与训练采集同一条注入路径（human_board_pool.inject_turn），用于对照
-    #    「1 席 vs 2 席」「不同分位」下的存活率 / tier 分布（docs/BOARD_RAMP.md §4）。
+    #    「1 席 vs 2 席」「不同分位」下的存活率 / tier 分布（docs/_history/BOARD_RAMP.md §4）。
     ap.add_argument("--human-boards", default="",
                     help="人类战团 JSONL（空=不用；建议 "
                          "data/real_library/library_real_quasi_full.jsonl）")
@@ -1037,7 +1039,7 @@ def main() -> int:
         death_turns = [t for t, v in deaths.items() for _ in v]
     else:
         all_deaths, death_turns = [], []
-    # ── 对手强度对照指标（docs/BOARD_RAMP.md §4）───────────────────────────
+    # ── 对手强度对照指标（docs/_history/BOARD_RAMP.md §4）───────────────────────────
     # 「存活到 t12」= **learner 还活着的最大回合** >= 12。注意不能用「局的最大回合」：
     # learner 死后 bot 之间会继续打，局可以到 t15 —— 那样存活率恒 ~1，测不出强度差。
     # 「tier>=4」给两种口径：
@@ -1226,7 +1228,7 @@ def main() -> int:
                                   if row["turn"] == 12), None)),
            "tier_p50_t15": (next((row["tier_p50"] for row in summary
                                   if row["turn"] == 15), None)),
-           # tier≥5 比例（turn 9/12/15）：upgrade DPO 的主判据（docs/DPO_UPGRADE.md）
+           # tier≥5 比例（turn 9/12/15）：upgrade DPO 的主判据（docs/_history/DPO_UPGRADE.md）
            "tier_ge5_t9": (next((row["tier_ge5_ratio"] for row in summary
                                  if row["turn"] == 9), None)),
            "tier_ge5_t12": (next((row["tier_ge5_ratio"] for row in summary
@@ -1249,7 +1251,7 @@ def main() -> int:
                                          if row["turn"] == 12), None),
                "strength_t15_p50": next((row["ours_p50"] for row in summary
                                          if row["turn"] == 15), None)},
-           # ── 对手强度对照（docs/BOARD_RAMP.md §4；human_board_p=0 时指标为空）──
+           # ── 对手强度对照（docs/_history/BOARD_RAMP.md §4；human_board_p=0 时指标为空）──
            "survive_t12_ratio": (float(np.mean([t >= 12 for t in alive_turns]))
                                  if alive_turns else None),
            "survive_t15_ratio": (float(np.mean([t >= 15 for t in alive_turns]))

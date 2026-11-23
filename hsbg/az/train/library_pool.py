@@ -194,10 +194,10 @@ def capture_from_game(game: Any, *, checkpoint: str = "", source: str = "eval",
                       seats: Optional[Sequence[int]] = None) -> List[LibraryEntry]:
     """从一局已结束的对局里采集「强座位」的完整状态。
 
-    注意：必须在**对局进行中**按 turn 抓取（结束后状态已清空），见
-    `scripts/capture_library.py` 的用法。
+    未实现：抓取必须在**对局进行中**按 turn 进行（结束后状态已清空）。
+    原先配套的 ``scripts/capture_library.py`` 已随镜像对手库线路删除。
     """
-    raise NotImplementedError("按 turn 抓取请用 scripts/capture_library.py")
+    raise NotImplementedError("capture_from_game 未实现：镜像对手库线路已退役")
 
 
 __all__ = ["LibraryEntry", "LibraryPool", "board_strength", "board_signature",

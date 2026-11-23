@@ -26,7 +26,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 REAL_JSONL = ROOT / "data" / "real_library" / "library_real_degraded.jsonl"
-CKPT = ROOT / "runs" / "champion_c0_1746.pt"
+CKPT = ROOT / "runs" / "b15_16m_dynamic_frozen_block2" / "model.pt"  # 当前基线 SOTA（data/baseline_sota.json）
 
 #: 与 scripts/human_panel_eval.py 的 output schema 对齐（c0 面板键 + human 额外键）。
 PANEL_KEYS = {

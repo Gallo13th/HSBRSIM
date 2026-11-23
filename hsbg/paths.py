@@ -6,7 +6,7 @@ from pathlib import Path
 
 #: 仓库根目录（pyproject.toml 所在目录）
 ROOT = Path(__file__).resolve().parent.parent
-#: 官方 37.0.0.255790 派生数据
+#: 37.0.0.255790 生成链的派生数据（模型输入表的来源）；引擎数据在 rust/crates/hsbg-engine/data/cards.json（37.0.2.256589）
 DATA_DIR = ROOT / "data"
 #: 原始 hsdata（CardDefs.Bacon.xml 等；数据更新时使用）
 HSDATA_DIR = ROOT / "reversed"
