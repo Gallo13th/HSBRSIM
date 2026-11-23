@@ -1,6 +1,6 @@
 """截断局不得被当作终局写 value target（CPU / numpy-only，不依赖 GPU 与引擎）。
 
-背景（``docs/BUG_AUDIT_SOL.md`` §5.4）：``max_steps`` 用尽 / 引擎未结束的对局是
+背景（``docs/_history/BUG_AUDIT_SOL.md`` §5.4）：``max_steps`` 用尽 / 引擎未结束的对局是
 **truncated**，其记录 rank=0。两条构建路径都必须把它们丢掉，不能：
 1. 把 truncation 当 ``done``（会让 GAE 在截断处 bootstrap 失败/提前截断优势）；
 2. 把 rank=0 的终局效用当成 ``u(0)``/``u(1)`` 写进 reward（会污染价值目标）。

@@ -16,7 +16,7 @@
 4. :func:`bc_ce_loss`：旧的 245 维 class-balanced（动作类别频率倒数归一）+ MMR 加权
    CE，保留给对照/兼容测试；新训练路径使用分层目标。
 
-设计/数据质量/风险/启用方式见 ``docs/BC_AUX.md``。数据字段以
+设计/数据质量/风险/启用方式见 ``docs/_history/BC_AUX.md``。数据字段以
 ``data/firestone_bc/SCHEMA.md`` 与实际抽样为准（``action_index`` 已映射到 245 动作）。
 
 约束
@@ -116,7 +116,7 @@ BC_ACTION_CLASSES: Dict[str, int] = {
 #: 可选第 10 类：棋盘换位（Move 196..244）。默认**不启用**（9 类 = 历史行为）。
 #:
 #: 动机：9 类白名单完全不监督 Move 族，而 entity 的 Move logits 是棋盘 token 的
-#: 双线性项，容易随 trunk 漂移后在推理时抢占 argmax（见 ``docs/BC_PRETRAIN.md``
+#: 双线性项，容易随 trunk 漂移后在推理时抢占 argmax（见 ``docs/_history/BC_PRETRAIN.md``
 #: §5.1）。把 ``reposition`` 追加成第 10 类后，196..244 作为**一个类型**参与
 #: log-sum-exp 聚合 CE：模型既学会“什么时候该换位”，也被约束“非换位样本上
 #: 换位族的总概率不能过大”。

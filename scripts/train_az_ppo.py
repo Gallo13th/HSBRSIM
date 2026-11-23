@@ -103,7 +103,7 @@ def _parse_args() -> argparse.Namespace:
                     help="单座位单回合动作上限（超过且 EndTurn 合法则强制结束回合；"
                          "0=关闭。未训练网络防 Play/Cancel 死循环）")
     ap.add_argument("--move-guard", type=int, default=0, choices=[0, 1],
-                    help="1=换位去抖守卫（默认 0=关闭，逐位等价；见 docs/MOVE_GUARD.md）")
+                    help="1=换位去抖守卫（默认 0=关闭，逐位等价；见 docs/_history/MOVE_GUARD.md）")
     ap.add_argument("--move-cap", type=int, default=3,
                     help="每回合换位次数上限（默认 3；0=本回合禁止换位）")
     ap.add_argument("--move-repeat-limit", type=int, default=2,
@@ -120,7 +120,7 @@ def _parse_args() -> argparse.Namespace:
                     help="MCTS visit π 辅助 CE 权重 α（0=关闭，退化为纯 PPO）")
     ap.add_argument("--seq-coef", type=float, default=0.0,
                     help="动作序列辅助头（该 seat 在本 turn 内动作 multi-hot 的 BCE）权重；"
-                         "0=关闭（默认）。见 docs/ACTION_SEQUENCE_AUX.md")
+                         "0=关闭（默认）。见 docs/_history/ACTION_SEQUENCE_AUX.md")
     ap.add_argument("--seq-coef-ramp", default="",
                     help='按 decisions 比例的线性 ramp（如 "0.02@0,0.05@0.5"）；'
                          "本入口只跑一轮，ramp 进度取 0")
@@ -440,7 +440,7 @@ def main() -> int:
         report["seq"] = {"coef": float(seq_coef),
                          "loss": float(train_stats.get("seq_loss", 0.0)),
                          "note": "turn 内动作 multi-hot 的 BCE；标签含本回合后续动作（见 "
-                                 "docs/ACTION_SEQUENCE_AUX.md）"}
+                                 "docs/_history/ACTION_SEQUENCE_AUX.md）"}
         notes.append("已开启动作序列辅助头（--seq-coef>0）：标签=该 seat 在本 turn 内"
                      "实际执行过的动作集合 multi-hot，仅作辅助正则；forced 样本不参与。")
     report_path = os.path.join(args.out, "report.json")

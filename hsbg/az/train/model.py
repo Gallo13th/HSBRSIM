@@ -127,19 +127,19 @@ def build_net(hidden: int = 256, *, arch: str = "tiny", obs_floats: int = OBS_FL
     """构造策略网络：tiny（MLP）或 entity（AutoTavern 风格实体 Transformer）。
 
     ``seq_head=True`` 时额外构建「动作序列辅助头」（trunk -> 245 logits，
-    ``docs/ACTION_SEQUENCE_AUX.md``）；**默认 False = 不构建**，因此默认路径的参数量、
+    ``docs/_history/ACTION_SEQUENCE_AUX.md``）；**默认 False = 不构建**，因此默认路径的参数量、
     前向与 checkpoint 与之前完全一致。
 
     ``bc_card_head=True`` 时额外构建「卡牌身份头」（trunk -> ``bc_card_dim`` 类，
-    默认 = 卡表条目数 3983；``docs/BC_AUX.md`` 分层 BC）。**默认 False =
+    默认 = 卡表条目数 3983；``docs/_history/BC_AUX.md`` 分层 BC）。**默认 False =
     不构建**：``bc_coef=0`` 时模型参数/前向/checkpoint 与旧版本逐位一致。
 
     ``move_head_split=True`` 时 entity Move 段使用有向双投影（见
-    ``docs/POSITION_ACTION_AUDIT.md`` §6）；**默认 False = 不构建**，旧 checkpoint
+    ``docs/_history/POSITION_ACTION_AUDIT.md`` §6）；**默认 False = 不构建**，旧 checkpoint
     的 state_dict/前向完全不变。
 
     ``strength_head=True`` 时在 entity 上构建「场面强度辅助头」（t+3 log1p 强度回归 +
-    tier+1 二分类，见 ``docs/BOARD_PROBLEMS.md``）；**默认 False = 不构建**。
+    tier+1 二分类，见 ``docs/_history/BOARD_PROBLEMS.md``）；**默认 False = 不构建**。
     """
     if arch == "entity":
         from .entity_model import build_entity_net

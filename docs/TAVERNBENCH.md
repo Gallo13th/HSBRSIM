@@ -1,5 +1,7 @@
 # TavernBench 决策质量评测（HSBRSIM 集成指南）
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+
 > **定位**：TavernBench 是 AutoTavern 发布的 **LLM/Agent 决策质量基准**
 > （960 任务 / 40 场景 / 8 类别，其中 368 任务为论文固定评测集），
 > 自带评分代码、任务标签、模拟器状态与已发布模型答案。
@@ -302,7 +304,7 @@ runner 都是**可续跑**的（已答 id 跳过）；`run_tools` 需要本机�
 
 1. **不可直接互相换算**：TavernBench 的 `play`/`rule` 分数与 HSBRSIM 的
    self-play 名次/胜率不是同一口径；不要用 TavernBench 分数替代本项目的训练/策略评测结论
-   （评测口径见 `docs/TRAINING_RUNTIME_HANDOFF.md` §5 与 `hsbg/eval/**`）。
+   （评测口径见 `docs/_history/TRAINING_RUNTIME_HANDOFF.md` §5 与 `hsbg/eval/**`）。
 2. **不是 RL reward/训练信号**：它是离线静态题库的 LLM 评测，不提供环境
    rollout、奖励或梯度；`benchmarks/tavernbench` 只读，不被 `hsbg_engine`、
    `hsbg/**` 代码路径引用。

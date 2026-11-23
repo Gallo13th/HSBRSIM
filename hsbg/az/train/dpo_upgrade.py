@@ -1,7 +1,7 @@
 """upgrade 子集 DPO 成对损失（最小实现，**默认不接训练主循环**）。
 
 ``scripts/quality_monitor.py`` 实测 learner 的 tier 从 turn 9 起长期停在 4，而真实
-10k+ MMR 在 t9+ 会到 5–6（``docs/TIER_TARGET.md``）。本模块提供一条最小路径：把
+10k+ MMR 在 t9+ 会到 5–6（``docs/_history/TIER_TARGET.md``）。本模块提供一条最小路径：把
 「真实高 MMR 玩家在该局面选了 upgrade」当 chosen、「当前策略在 masked softmax 下的
 argmax」当 rejected，用 one-sided DPO 直接抬高 upgrade 的 log 概率：::
 

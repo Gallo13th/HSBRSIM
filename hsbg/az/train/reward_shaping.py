@@ -1,6 +1,6 @@
 """势函数奖励塑形（potential-based reward shaping，P0-8）。
 
-动机见 ``docs/REWARD_SHAPING.md``：现有奖励只看终局名次，弱 bot 局里「苟活不升级」
+动机见 ``docs/_history/REWARD_SHAPING.md``：现有奖励只看终局名次，弱 bot 局里「苟活不升级」
 也能进前四，形成保守局部最优。这里给 learner 每个决策加一项**势函数差**奖励，
 直接激励把战团做大、酒馆升级，同时（在 γ 一致的条件下）不改变最优策略。
 
@@ -12,7 +12,7 @@
 
 **γ_s 必须与训练 γ（``PPOConfig.gamma``，当前 1.0）一致**才满足势函数塑形的
 策略不变性；默认 ``shaping_gamma=None`` = 跟随训练 γ。历史实现硬编码 0.995 与
-训练 γ=1.0 不一致，会引入与策略相关的累积惩罚，见 docs/REWARD_SHAPING.md §3。
+训练 γ=1.0 不一致，会引入与策略相关的累积惩罚，见 docs/_history/REWARD_SHAPING.md §3。
 
 几个实现约定：
 
@@ -60,7 +60,7 @@ from .mirror_snapshots import board_strength
 
 #: 与训练默认 γ=1.0 对齐的塑形折扣（``shaping_reward`` 的兼容默认值）。
 #: **不要**把它当成「任务约定的 0.995」：历史实现的 0.995 与训练 γ=1.0 不一致，
-#: 会破坏望远镜求和（见 docs/REWARD_SHAPING.md §3）。:class:`RewardShaper` 的
+#: 会破坏望远镜求和（见 docs/_history/REWARD_SHAPING.md §3）。:class:`RewardShaper` 的
 #: 默认值是 ``shaping_gamma=None`` = 跟随 ``cfg.gamma``，本常量只用于纯函数默认。
 SHAPING_GAMMA = 1.0
 
@@ -198,7 +198,7 @@ def potential_log_strength_from_obs(features: Any, *, w_str: float = 1.0,
     """``Φ = w_str · log1p(Σ)/log1p(30000) [+ w_tier·tier_bonus]``。
 
     与 :func:`potential_from_obs` 的唯一差别是强度项走 **log**：整局望远镜求和 =
-    ``w_str·L(Σ_T)``（口径与 ``docs/ECONOMY_SANDBOX.md`` 的沙盒奖励、推理期叶值一致），
+    ``w_str·L(Σ_T)``（口径与 ``docs/_history/ECONOMY_SANDBOX.md`` 的沙盒奖励、推理期叶值一致），
     因此 ``shaping_coef=0.7`` 就是「0.7 强度」而不是「0.7×Σ（数百）」。默认
     ``w_tier=0``：tier 项在 log 口径下会盖过强度，不默认叠加。
     """

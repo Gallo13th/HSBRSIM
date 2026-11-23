@@ -1,6 +1,6 @@
 """场面题（board problems）单测：schema / 参考解匹配 / Move 守卫 / 可复现 / 标签。
 
-覆盖（``docs/BOARD_PROBLEMS.md``）：
+覆盖（``docs/_history/BOARD_PROBLEMS.md``）：
 
 1. **观测 round-trip**：``encode_obs``/``decode_obs`` 对 f32 逐位、f16 近似；合法掩码
    只由 ``legal`` 下标重建（不泄漏非法动作）；``sha256`` 随观测变化；

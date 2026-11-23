@@ -1,6 +1,6 @@
 """B15 V2：目标条件 replay 样本（target-conditioned，不伪造 action/mask/state）。
 
-设计依据：docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §5。用户 2026-11-17
+设计依据：docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §5。用户 2026-11-17
 口径：**没有完整成功局也可以做 replay** —— 只要求目标卡在历史观测里出现过，
 然后用真实决策点构造两类监督：
 

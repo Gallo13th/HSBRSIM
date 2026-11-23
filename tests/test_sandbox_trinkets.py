@@ -1,6 +1,6 @@
 """饰品（Trinket）选择 + 指数成长奖励在**纯经济沙盒**里的契约测试。
 
-覆盖（对应 ``docs/COMP_LINES_TINY.md`` §2/§3）：
+覆盖（对应 ``docs/_history/COMP_LINES_TINY.md`` §2/§3）：
 
 1. ``--sandbox-trinkets 1``：每局至少出现一次饰品选择，且选择动作**合法**、
    编码落在 ``Choose(0..3)`` = 动作 30..33（引擎 ``Pending::Trinket``）；

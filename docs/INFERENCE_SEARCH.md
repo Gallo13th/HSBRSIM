@@ -1,5 +1,7 @@
 # 推理期搜索：完整游戏 rollout 叶值 + π_search（评测接入 + human 面板 A/B）
 
+> **2026-11-23 注**：`hsbg/az/train/infer_search.py` 保留，`quality_monitor.py --infer-search 1` 仍可调用；本文提到的搜索标签与 A/B 脚本（`gen_search_labels_v2`、`infer_search_*_ab`、`train_search_*` 等）已随线路删除，需要时从 git 历史取回。另外 rollout 在 `game.copy()` 上做，不重播种 RNG，会看到已实现的未来；下文的增益数字不能直接当作可部署的收益。见 [CURRENT_STATE.md](CURRENT_STATE.md)。
+
 > **一句话**：把沙盒里验证过的搜索（候选动作 → π_base rollout 到回合末 → 叶值
 > `log1p(Σ)` → π_search）搬到**完整游戏的评测路径**上，只在关键决策覆盖动作、
 > **不改训练**。human 面板 256 局同 seed 配对：**mean rank 6.375 → 5.953

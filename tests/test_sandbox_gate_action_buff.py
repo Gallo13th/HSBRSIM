@@ -1,6 +1,6 @@
 """闸门 1/2 的契约测试：``--action-cap-per-gold K`` 与 ``--tavern-buff-scale S``。
 
-对应 ``docs/GATE_ACTION_BUFF.md``（结论）与 ``docs/COMPOUND_INCOME.md`` §5.2 的第 1/2 条：
+对应 ``docs/_history/GATE_ACTION_BUFF.md``（结论）与 ``docs/_history/COMPOUND_INCOME.md`` §5.2 的第 1/2 条：
 
 **闸门 1（动作额度 ∝ 收入）**
 - 语义：每回合有效动作上限 = ``action_cap + floor(回合开始金币 / K)``（``K=0`` = 关）；

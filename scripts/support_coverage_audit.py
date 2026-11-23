@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""离线支持覆盖审计（docs/EXPERT_INJECTION_THEORY.md §3）。
+"""离线支持覆盖审计（docs/_history/EXPERT_INJECTION_THEORY.md §3）。
 
 回答一个问题：**后期专家成长状态/动作，在 s15 当前策略的占用测度与动作支持里的
 比例是多少？** 全程离线（CPU 优先；不训练、不占训练卡）。

@@ -1,34 +1,47 @@
-# HSBRSIM — AutoTavern 引擎上的酒馆战棋 AlphaZero
+# HSBRSIM — AutoTavern 引擎上的酒馆战棋智能体
 
-把《炉石传说·酒馆战棋》做成可训练、可评估、可复现的 AlphaZero 智能体。
+把《炉石传说·酒馆战棋》做成可训练、可评估、可复现的智能体。
 
 **唯一模拟器**：`rust/` 的 `hsbg_engine`（[MCG-NJU/AutoTavern](https://github.com/MCG-NJU/AutoTavern)
-TavernGym 的 fork，MIT），数据基线 **37.0.0.255790**。
-**唯一训练/搜索栈**：`hsbg/az` —— 不完全信息 MCTS（PIMC/ISMCTS + PUCT）→ 8 座自对弈 → PPO。
-**唯一动作/观测契约**：245 主段 + 29 扩展 = 274 动作（训练/搜索只用前 245）+ 精确 mask；
-3227 floats + 124 cards（与 AutoTavern 逐位对齐）。
+TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
+**唯一动作/观测契约**：245 个离散动作（0..244，与 AutoTavern 逐位一致）+ 精确合法 mask；
+3227 floats + 124 cards。
+**唯一训练/搜索栈**：`hsbg/az`。
 
-> 全仓库只保留 AutoTavern 引擎 + 不完全信息 MCTS + 自对弈 + PPO 这一条路径。
+## 现在用的是什么方法
 
-## 架构
+**当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席冻结的网络 checkpoint
+加 5 席人类盘面注入，奖励只有终局名次。每块 10M decisions，块末用 320 局面板决定是否刷新 SOTA。
+
+- SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，320 局 rank 4.4875 / top4 46.875%。
+- 配方固化在 `data/baseline_sota.json`，训练入口 `scripts/train_baseline.sh`，评测入口 `scripts/eval_sota_panel.sh`。
+
+长期目标仍是不完全信息 MCTS + 自对弈 + PPO（`AGENTS.md`）。搜索栈（`hsbg/az/{search,belief,puct,env_api,policy}.py`）
+保留并有冒烟测试，但尚未进入训练主线，且有已知的 RNG 泄漏问题。详见 [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md)。
+
+## 目录
 
 ```text
 hsbg/
-├── env/                # 标准 profile：action_space_std（245 主段 + 29 扩展 = 274，训练只用 245）；obs_std（3227+124）
-├── az/                 # 唯一搜索/自对弈/训练栈
-│   ├── env_api.py      # 引擎鸭子接口：observe / legal_mask / step / state_json
-│   ├── belief.py       # determinization / 信念采样（公开信息）
-│   ├── puct.py         # PUCT 节点 / Dirichlet / visit 分布
+├── env/                # 标准 profile：action_space_std（245）、obs_std（3227+124）
+├── az/                 # 唯一搜索/训练栈
+│   ├── env_api.py      # 引擎鸭子接口：observe / legal_mask / step
+│   ├── belief.py       # determinization / 信念采样
+│   ├── puct.py         # PUCT 节点 / Dirichlet / 访问分布
 │   ├── search.py       # PIMC（Rust mcts_search 或 Python 对照）
-│   └── train/          # entity transformer、selfplay、PPO、评测、报告
-├── eval/               # 纯函数评测指标
-└── paths.py
-rust/                   # hsbg_engine：AutoTavern TavernGym fork（Rust + PyO3，37.0.0.255790）
-data/                   # 官方 37.0.0.255790 派生 + AutoTavern schema（data/p2）
-benchmarks/tavernbench/ # vendored TavernBench（960/368）
+│   └── train/          # entity transformer、采集、PPO、人类盘面注入
+├── live/               # Windows 实时代打（脚本式，不加载模型）
+└── eval/               # 纯函数评测指标
+rust/                   # hsbg_engine：AutoTavern TavernGym fork（Rust + PyO3）
+data/                   # 模型输入表、人类盘面库、阵容规格、基线清单
+benchmarks/tavernbench/ # 只读的 TavernBench 与评分复现
+scripts/                # 入口脚本：训练、评测、门禁、绘图、数据工具
+tests/                  # 测试
+docs/                   # 当前文档；历史报告在 docs/_history/
+tools/                  # 数据工具
 ```
 
-## 安装（一键）
+## 安装
 
 ```bash
 git clone https://github.com/Gallo13th/HSBRSIM.git && cd HSBRSIM
@@ -41,85 +54,49 @@ bash scripts/bootstrap.sh        # 装 Python 依赖 + 编译 Rust 引擎 + 跑�
 python -m pip install -e ".[train,dev,plot]"
 cd rust && python -m pip install -e . && cd ..    # 需要 Rust 1.98 + maturin（自动装）
 python -c "import hsbg_engine as E; print(E.game_version(), E.data_info())"
-# 37.0.0.255790 {'cards': 3983, ...}
+# 37.0.2.256589 {'cards': 3983, ...}
 ```
 
-## 一键开始训练
+## 训练
 
 ```bash
-bash scripts/train_stage1.sh --smoke             # 冒烟（tiny，2 分钟）
-bash scripts/train_stage1.sh --gpus 0 --decisions 5M
-bash scripts/train_stage1.sh --gpus 0,5,6,7 --decisions 30M   # 完整 stage-1
+bash scripts/train_baseline.sh --check                        # 基线文件完好、命令与清单一致
+OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh --dry-run
+OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh
+DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11   # 320 局，SOTA 判定
 ```
 
-没有现成 checkpoint 时会**自动先跑 BC 冷启动**，所以不需要任何私有权重。
-完整说明（要求、预期曲线、常见问题）见 [`docs/QUICKSTART.md`](docs/QUICKSTART.md)。
+权重与人类盘面库不入库；需要的本地文件清单见 [`docs/QUICKSTART.md`](docs/QUICKSTART.md)。
 
-## 快速开始
-
-```python
-import hsbg_engine as E
-g = E.Game(seed=1)
-while not g.is_over():
-    for p in range(g.num_players):
-        if g.needs_action(p):
-            g.step(p, g.bot_action(p))
-print(list(g.placements()))
-```
+## 门禁
 
 ```bash
-# 1) 门禁（Rust 测试 + Python 测试 + 8 局 smoke + TavernBench + AZ smoke）
-python scripts/verify_all.py --fast
-
-# 2) 搜索自对弈 + 监督训练 smoke（MCTS π -> entity/tiny 网络）
-python scripts/az_selfplay_smoke.py --games 2 --epochs 2 --arch tiny --device cpu
-
-# 3) PPO（MCTS 引导的自对弈轨迹 -> clipped PPO）
-python scripts/train_az_ppo.py --games 2 --epochs 1 --arch tiny --device cpu
-```
-
-## 关键契约
-
-- **引擎即权威**：规则/数值以 `hsbg_engine` + 官方 37.0.0.255790 数据为准；任何偏离登记 `rust/FORK.md`。
-- **动作**：0..244 与 AutoTavern 逐位一致；245..273 是 HSBRSIM 扩展（Unfreeze / 备用技能槽 / 备用选择槽 / FreezeSlot）。
-- **观测**：3227 floats + 124 cards，`layout()` 32 项与 AutoTavern 一致；卡牌下标跨数据版本不可复用。
-- **搜索**：只保留不完全信息 MCTS（PIMC + PUCT）与自对弈；其他搜索实现不再存在。
-- **训练**：MCTS 自对弈产生 `(obs, mask, π, action, rank)` → 策略/价值监督 + PPO 微调；评测固定 seed。
-- **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确存档。
-
-## 测试
-
-```bash
+python scripts/verify_all.py --fast                                    # Rust/Python 测试 + smoke + TavernBench
+python scripts/verify_all.py                                           # 再加搜索冒烟
 python -m pytest tests -q
-cargo test --release --manifest-path rust/Cargo.toml -p hsbg-engine
+cargo test --release --no-fail-fast --manifest-path rust/Cargo.toml -p hsbg-engine
 python scripts/run_tavernbench.py --check
+python scripts/baseline.py check
 ```
+
+当前门禁不是全绿：有 1 项 Rust 失败和 26 项 pytest 失败早于 2026-11-23 的清理，清单见
+[`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md)。`cargo test` 必须带 `--no-fail-fast`，否则看不到失败的套件之后的结果。
 
 ## 文档
 
-**现状与路线图**（先读这两份）：
+从这三份开始：
 
-- `docs/CURRENT_STATE.md` — **唯一现状来源**（基线 ckpt、评测口径、run 可信度、未决风险）
-- `docs/ROADMAP.md` — Phase-2 开发目标与实验判据
-- `docs/DECISIONS.md` — 配方决策流水（含 2026-11-04 的续训/comp_fit/清理决策）
-- `docs/INTERFACE_AUDIT.md` / `docs/AUTOTAVERN_REFERENCE.md` — 接口契约与上游对标
-- `docs/TRAINING_STACK.md` / `docs/COMP_SCRIPTS_TRAINING.md` — 训练栈取证 / 固定阵容脚本接入分析
-- `docs/README.md` — 全部当前有效文档索引；历史报告在 `docs/_history/`
+- [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md) —— **唯一现状来源**（基线、门禁、未决风险）
+- [`docs/TRAINING.md`](docs/TRAINING.md) —— 训练与评测的操作指南
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) —— 配方决策流水
 
-**设计与契约**：
+其余：[`docs/README.md`](docs/README.md)（索引）、[`docs/ROADMAP.md`](docs/ROADMAP.md)（待办与判据）、
+[`AGENTS.md`](AGENTS.md)（协作契约）、[`docs/_history/`](docs/_history/README.md)（历史报告，含已否决线路的结论）。
 
-- `docs/ARCHITECTURE.md` — 分层与数据流
-- `docs/ENGINE.md` — `hsbg_engine` fork/数据/构建
-- `docs/ACTION_OBS.md` — 动作/观测契约
-- `docs/AZ_MCTS_SELFPLAY_DESIGN.md` / `docs/AZ_IMPERFECT_SEARCH_DESIGN.md` — MCTS/自对弈设计
-- `docs/AZ_AUTOTAVERN_MODEL_TRANSFER.md` — AT entity 模型迁移记录（网络结构/pointer head 对齐与对照）
-- `docs/TRAINING.md` — 训练快速指南
-- `docs/TRAINING_DESIGN.md` — **完整训练系统设计**（搜索/叶评估/吞吐/剪枝/PPO）
-- `docs/TRAINING_PLAN_V2.md` — **v2 计划**（entity 14.8M / 异步 actor-learner / 重搜做题 / 冷启动联赛）
-- `docs/MULTISTAGE_TRAINING.md` — **多 stage 与数据预算**（BC/PPO 实测曲线、吞吐预算、S1–S3）
-- `docs/TRAINING_RUNTIME_HANDOFF.md` — **接手文档**（BC 数据来源 / 对手课程 / actor 架构 / 决策与评分示例）
-- `docs/AT_LAYOUT_CONTRACT.md` — **AT 3227/124/245 数据与动作契约**
-- `docs/ACTOR_RUST_OPTIONS.md` — **Rust actor / GIL 分析与方案**
-- `docs/VERIFICATION.md` — 门禁与预期
-- `docs/TAVERNBENCH.md` — 决策基准
+## 关键契约
 
+- **引擎即权威**：规则/数值以 `hsbg_engine` + 37.0.2.256589 数据为准；任何偏离登记 `rust/FORK.md`。
+- **动作**：0..244 与 AutoTavern 逐位一致；245..273 只在 Python 侧声明，引擎未实现。
+- **观测**：3227 floats + 124 cards；卡牌下标跨数据版本不可复用。
+- **基线**：训练从 `data/baseline_sota.json` 出发；改配方要另存清单并在 `DECISIONS.md` 登记。
+- **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确存档。

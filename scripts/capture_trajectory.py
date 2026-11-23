@@ -12,7 +12,7 @@
 2. **回合末场面快照**（``--emit-snapshots``）：``snap_*.json.gz``，训练侧
    ``--mirror-snaps/--mirror-seats/--mirror-p`` 用它做「回合末场面镜像对手」：
    每回合结束（EOT 完成、combat 之前）记录 ``(turn, seat, player_json, held_pool_parts)``，
-   注入走引擎 ``Game.apply_turn_snapshots``（设计见 ``docs/MIRROR_SNAPSHOT_DESIGN.md``，
+   注入走引擎 ``Game.apply_turn_snapshots``（设计见 ``docs/_history/MIRROR_SNAPSHOT_DESIGN.md``，
    文件 schema 见 ``hsbg/az/train/mirror_snapshots.py``）。
 
 产物格式（每局一个 gzip JSON）::

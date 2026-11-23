@@ -1,6 +1,6 @@
 """势函数奖励塑形（potential-based shaping）单测。
 
-覆盖（见 ``docs/REWARD_SHAPING.md``）：
+覆盖（见 ``docs/_history/REWARD_SHAPING.md``）：
 
 1. tier 表解析 / 越界 / 非法值安全；
 2. Φ 手算数值（board Σ(atk+hp) + tier bonus）与空 board / 缺字段；

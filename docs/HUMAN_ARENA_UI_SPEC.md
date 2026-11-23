@@ -1,5 +1,7 @@
 # 人类对战 UI 设计规格（审校版）
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+
 ## 0. 范围、证据与状态定义
 - 目标：支持连续手打几十局；仅设计，不改引擎、动作契约或训练代码。基线为 37.0.0.255790。
 - 已核对：[现实现](<../scripts/human_arena.py>)、[使用说明](<HUMAN_ARENA.md>)、[动作](<../hsbg/env/action_space_std.py>)、[观测](<../hsbg/env/obs_std.py>)、[卡表](<../rust/crates/hsbg-engine/data/cards.json>)、[引擎视图](<../rust/crates/hsbg-engine/src/debug.rs>)及[编码](<../rust/crates/hsbg-engine/src/obs.rs>)。

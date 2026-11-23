@@ -1,4 +1,4 @@
-"""后期参考解修正（``--late-ref-policy fixed``）单测（``docs/BOARD_PROBLEMS.md`` §14）。
+"""后期参考解修正（``--late-ref-policy fixed``）单测（``docs/_history/BOARD_PROBLEMS.md`` §14）。
 
 覆盖：
 

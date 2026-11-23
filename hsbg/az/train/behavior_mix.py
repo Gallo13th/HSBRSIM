@@ -5,7 +5,7 @@
 推理期搜索（``infer_search.InferSearcher``，t6 口径：1 回合叶值 / top-8 /
 carrier_or_spell / 每回合 ≤6）已经被证明能在**开启搜索时**改善名次
 （`docs/INFERENCE_SEARCH.md`）。要把这份能力的**状态分布**学回策略，第二条路线
-（第一条 ExIt 蒸馏触到 KL 上限即停，见 `docs/SEARCH_EXIT.md`）是把搜索直接放进
+（第一条 ExIt 蒸馏触到 KL 上限即停，见 `docs/_history/SEARCH_EXIT.md`）是把搜索直接放进
 **行为策略**：在关键决策点以概率 ``ε`` 从 ``π_search`` 采样、否则从 ``π`` 采样。
 
 这样轨迹的真实采样分布是
@@ -23,7 +23,7 @@ carrier_or_spell / 每回合 ≤6）已经被证明能在**开启搜索时**改�
                         {\\mu_{\\theta_{old}}(a_t\\mid s_t)},
 
 用 ``π_old`` 当分母会得到 ``E_{a~μ}[(π/π_old)Â] ≠ E_{a~π}[Â]``，偏差随 ``ε`` 与
-``KL(π_S‖π)`` 增大（`docs/SEARCH_DISTILL_THEORY.md` §4.5）。
+``KL(π_S‖π)`` 增大（`docs/_history/SEARCH_DISTILL_THEORY.md` §4.5）。
 
 因此本模块负责三件事：
 

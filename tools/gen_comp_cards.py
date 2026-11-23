@@ -115,7 +115,7 @@ def availability(n2i: dict, names, *, seeds: int = 40, cfg_json: str = "") -> di
 
     这一步是必要的：当前规则集的卡池只含**与大厅种族匹配**的随从，无种族的 T5 卡
     （提图斯·瑞文戴尔 / 达卡莱附魔师 / 布莱恩·铜须）其实**从不出现在商店里**——
-    B11 前三轮"买放大器"完全空转就是因为它（见 docs/B11_DESIGN.md）。
+    B11 前三轮"买放大器"完全空转就是因为它（见 docs/_history/B11_DESIGN.md）。
     """
     sys.path.insert(0, os.path.join(ROOT, "rust", "python"))
     import hsbg_engine as E  # noqa: PLC0415

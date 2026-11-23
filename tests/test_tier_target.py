@@ -1,6 +1,6 @@
 """等级进度奖励（tier-target reward）单测。
 
-覆盖（见 ``docs/TIER_TARGET.md``）：
+覆盖（见 ``docs/_history/TIER_TARGET.md``）：
 
 1. 目标表解析 / 格式化 / 非法输入 fail-fast；
 2. 未达标扣分（每回合只扣一次）；

@@ -1,5 +1,8 @@
 # AutoTavern 论文的训练方案（原文核对）
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+> §9–10 是 2026-10-27 的差距快照（当时的结论「KL anchor 未实现」「对手全是同一个 bot」「无卡牌文本表示」都已过时），保留作历史记录。
+
 > 来源：Changlian Ma, Limin Wang，*Build, Don't Play: Self-Improving LLM Research Agents
 > Develop a Hearthstone Battlegrounds AI That Rivals Top Players*，**arXiv:2610.33845v1**
 >（2026-10-24，南京大学 / 上海人工智能实验室）。核对方式：抓取 arXiv HTML 全文

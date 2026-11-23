@@ -1,7 +1,7 @@
-"""幂率/分数阶资格迹与 **forward advantage** 核（默认关闭；见 docs/CREDIT_ASSIGNMENT.md）。
+"""幂率/分数阶资格迹与 **forward advantage** 核（默认关闭；见 docs/_history/CREDIT_ASSIGNMENT.md）。
 
 本模块只提供纯函数，不 import torch / 引擎，CPU 可测。它对应
-``docs/RESEARCH_PLAN_V2.md`` §B.1–§B.3：
+``docs/_history/RESEARCH_PLAN_V2.md`` §B.1–§B.3：
 
 1. **后向资格迹**（trace，不是 PPO advantage）::
 

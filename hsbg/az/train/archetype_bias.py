@@ -56,7 +56,7 @@
 
 ``archetype_detected`` / ``archetype_name`` / ``bias_applied`` 等字段由
 :meth:`ArchetypeBias.to_meta` 产出，按 worker 汇总用
-:func:`aggregate_archetype_bias`。字段语义见 ``docs/ARCHETYPE_BIAS.md``。
+:func:`aggregate_archetype_bias`。字段语义见 ``docs/_history/ARCHETYPE_BIAS.md``。
 """
 
 from __future__ import annotations

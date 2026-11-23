@@ -8,7 +8,7 @@
 | commit | `1c2086a997afde46d68c6c5992cab194ddcfce88`（AutoTavern 1.1.0 / TavernGym 1.1.0，Battlegrounds **37.0.2**） |
 | 许可 | MIT（`LICENSE` / `NOTICE` / `CITATION.cff` 原样保留） |
 | 引擎数据 | AutoTavern schema，官方 **37.0.2.256589**（3983 卡，ID 与顺序同 37.0.0） |
-| fork 日期 | 2026-10-26；**2026-11-04 升级到 37.0.2** |
+| fork 日期 | 2026-10-26；**2026-11-05 升级到 37.0.2**（提交 `263f3f2`） |
 
 ## 2. 重命名
 
@@ -30,7 +30,7 @@
 5. **构建**：macOS `cargo build --release` 的 `-undefined dynamic_lookup` 链接参数；maturin 兼容。
 6. **回合末场面快照镜像**（新增能力，默认不启用）：`src/snapshot.rs` 的 `Game::apply_turn_snapshots(snaps, advance)` +
    PyO3 `Game.apply_turn_snapshots`（同时暴露只读 `Game.pool_balance()` / `pool_species_violations()` /
-   `invariant_violations()` 与 `snapshot_schema_version()`）。语义与白名单见 `docs/MIRROR_SNAPSHOT_DESIGN.md`
+   `invariant_violations()` 与 `snapshot_schema_version()`）。语义与白名单见 `docs/_history/MIRROR_SNAPSHOT_DESIGN.md`
    「实现状态」：字段白名单替换 + typed EID 重映射 + `pool_delta_unknown`（旧持有物按 pool parts 归还、
    注入实体 `pool_copies=0`）。不改变任何既有机制/数值与默认行为（无调用时零影响）。
 7. **人类战团（board-only）注入**（新增能力，默认不启用）：`src/snapshot.rs` 的
@@ -49,7 +49,7 @@
   不再由 `tools/p2_data/gen_carddb_37.py` 生成，禁止手改。
 - 当前数据版本：`37.0.2.256589`；`game_version()` 实测返回该值。
 - 换数据：替换 JSON → `cd rust && python -m pip install -e .` → `cargo test --release -p hsbg-engine`。
-- **37.0.2 升级**（2026-11-04）：公开接口不变（245 动作 / 3227+124 观测 / state_json / seed 确定性）；
+- **37.0.2 升级**（2026-11-05）：公开接口不变（245 动作 / 3227+124 观测 / state_json / seed 确定性）；
   变化集中在随从/法术/饰品数值、池成员、大厅 t7–9 类型保底、Dark Gift 规则与 Kiri's Eclipse/Minion Bait。
   旧 37.0.0 checkpoint 可直接加载（卡表顺序不变）。
 
@@ -63,11 +63,13 @@ cargo test --release -p hsbg-engine
 python -m pytest ../tests/test_rust_engine.py -q
 ```
 
-当前：Rust 39 套件全绿；Python 适配测试全绿；`N_ACTIONS=245`、`OBS_FLOATS=3227`、`OBS_CARDS=124`。
+当前（2026-11-23 实测）：43 个集成测试文件；`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`
+1 项失败（2026-11-16 起就有，原因未定位），其余全部通过。默认的 `cargo test` 遇到第一个失败的测试二进制就停，
+要看到全貌必须加 `--no-fail-fast`。`N_ACTIONS=245`、`OBS_FLOATS=3227`、`OBS_CARDS=124`。
 
 ## 6. 规则权威
 
-- 机制/数值以 `hsbg_engine` + 官方 37.0.0.255790 数据为准；AutoTavern 是第三方重建，不是官方服务端。
+- 机制/数值以 `hsbg_engine` + 官方 37.0.2.256589 数据为准；AutoTavern 是第三方重建，不是官方服务端。
 - 任何机制修正必须：写失败测试 → 改 Rust → 跑全量 Rust 测试 → 记录到本文件（动机/证据/影响）。
 - 不保留其它引擎作为 fallback。
 
@@ -80,7 +82,7 @@ python -m pytest ../tests/test_rust_engine.py -q
 - 传播路径：训练入口 `--tier-upgrade-discount N` → 环境变量 `HSBG_TIER_UPGRADE_DISCOUNT` →
   `hsbg/az/train/game_rules.py::game_config_json()` → `E.Game(seed, config_json=...)`
   （采集 worker / 评估 / collector 的全部创建点）。
-- 依据与 A/B 判据：`docs/ECONOMY_CEILING.md` §5①（s28 系列：升本与盘子零和；A2 判据 t9 tier p50≥5、
+- 依据与 A/B 判据：`docs/_history/ECONOMY_CEILING.md` §5①（s28 系列：升本与盘子零和；A2 判据 t9 tier p50≥5、
   t9 Σ≥280、death≥11、human≤6.30）。
 
 ## 2026-11-05 `sell_minion` 越界防御 + 目标侧校验（B03 采集崩溃修复）
@@ -109,7 +111,7 @@ python -m pytest ../tests/test_rust_engine.py -q
 - 传播：训练入口 `--gold-bonus-turn "5:1,7:1,9:3"` → `HSBG_GOLD_BONUS_TURNS` → `game_config_json()` → 全部 `E.Game(config_json=...)`。
 - **2026-11-07 `RulesConfig::banned_trinkets: Vec<String>`（默认空）**：生成饰品报价时
   `flow.rs::trinket_offer` 的候选集里直接剔除这些 card id（按 `CardDef.id` 字符串比对）。
-  用途：`docs/B07_DESIGN.md §9` 的「加重护手（`BG36_MagicItem_414`）禁用」对照实验——
+  用途：`docs/_history/B07_DESIGN.md §9` 的「加重护手（`BG36_MagicItem_414`）禁用」对照实验——
   该饰品回合结束 +1/+1 且每回合翻倍，会让低本阵容把属性滚到 5 倍以上，干扰"升本换核心"的评估。
 - 传播：环境变量 `HSBRSIM_BAN_TRINKETS="id1,id2"` → `hsbg/az/train/game_rules.banned_trinkets()`
   → `game_config_json()` → 全部 `E.Game(config_json=...)`；训练/评测同时生效。

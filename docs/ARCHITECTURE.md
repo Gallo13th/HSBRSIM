@@ -1,5 +1,9 @@
 # 架构（AutoTavern-only）
 
+> 2026-11-23 注：下面的「一次决策」与「自对弈 / 训练」两张图是 AlphaZero 方向的**设计目标**。
+> 当前训练基线是纯 PPO（单 learner + 冻结对手 + 人类盘面注入，`--sims 0`），不走搜索；
+> 见 [TRAINING.md](TRAINING.md)。两张图描述的模块都保留并有冒烟测试。
+
 ```text
 scripts/ (train/eval/verify)
         │
@@ -8,17 +12,32 @@ hsbg/az/                          ← 唯一搜索 / 自对弈 / 训练栈
 ├── belief.py     determinization / 信念采样（只用公开信息）
 ├── puct.py       PUCT 选择 / Dirichlet 根噪声 / visit 分布
 ├── search.py     PIMC：每个隐藏世界一棵树，根 visit 跨世界聚合
-├── policy.py     叶评估器（uniform / heuristic / bot prior / net / rollout）与基线 agent
+├── policy.py     叶评估器（uniform / heuristic / bot prior / rollout）与基线 agent
 └── train/        entity transformer / 数据 / selfplay / PPO / 评测 / 报告
         │
 hsbg/env/                        ← 唯一动作/观测 profile
-├── action_space_std.py           0..244 AutoTavern 逐位一致；245..273 扩展
+├── action_space_std.py           0..244 AutoTavern 逐位一致；245..273 扩展（引擎未实现）
 └── obs_std.py                    3227 floats + 124 cards；layout() 32 项
         │
 rust/ hsbg_engine                ← 唯一模拟器（AutoTavern TavernGym fork）
-        │  observe / legal_mask / state_json（PyO3）
-data/ + data/p2/                 ← 官方 37.0.0.255790 派生 + AutoTavern schema
+        │  observe / legal_mask / state_json（PyO3）；数据 37.0.2.256589
+data/ + data/p2/                 ← 人类盘面库、阵容规格、基线清单；data/p2 是冻结的模型输入表（37.0.0 生成链）
 benchmarks/tavernbench/          ← 静态决策基准（只读 vendored）
+```
+
+## 当前基线：一块训练的数据流
+
+```text
+scripts/train_baseline.sh
+  │ 读 data/baseline_sota.json → 渲染命令（只允许块级覆盖）+ 环境变量白名单
+  ▼
+scripts/train_entity_sync.py
+  ├─ ProcessActorPool：16 个 actor 进程，每局 lockstep 批量前向
+  │    learner 1 席（产生轨迹）；2 席冻结网络；5 席每回合注入人类盘面（cap1.15）
+  ├─ PPOTrainer：GAE(λ=0.995)、clip 0.2、target KL 0.02、rank-utility value
+  └─ 块末：model.pt / trainer.pt / history.jsonl / BLOCK_INFO.txt
+  ▼
+scripts/eval_sota_panel.sh → quality_monitor.py（320 局）→ 与 SOTA 比较
 ```
 
 ## 数据流：一次决策

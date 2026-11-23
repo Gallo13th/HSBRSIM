@@ -1,6 +1,6 @@
 """B15 V2：final-lineup match reward（``M/S/G/F/r_match`` 纯函数）。
 
-设计依据：docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §6。要点：
+设计依据：docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §6。要点：
 
 - 只在**终局帧**、只对**active comp** 给分（禁止 best-of-25 跨套漂移）；
 - ``M`` 只看**已上场** board（hand 不计，防囤卡）；没碰到任何目标核心 -> ``engage=0``；

@@ -1,4 +1,4 @@
-"""场面题**质量审计**单测（``docs/BOARD_PROBLEMS.md`` §13.3）。
+"""场面题**质量审计**单测（``docs/_history/BOARD_PROBLEMS.md`` §13.3）。
 
 覆盖：
 

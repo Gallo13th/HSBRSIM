@@ -27,7 +27,7 @@ after_n       「施放 N 个法术后」                              Felboar  
 
 主集合（``primary``）= 池内 + 已实现 + tier<=6 + 成长（+身材/永久 buff）。
 文档口径的窄集合（``narrow``）= 5 张 ``cast a spell on this`` + Felboar
-（``docs/SCALING_SIGNAL.md`` §2.3），用于复现 6–9% 的历史读数。
+（``docs/_history/SCALING_SIGNAL.md`` §2.3），用于复现 6–9% 的历史读数。
 
 本模块只读：不改引擎、不训练、不写 checkpoint。
 
@@ -85,7 +85,7 @@ N_BOARD = 7
 N_CHOICE = 16
 SPELL_KINDS = ("tavern_spell", "spell")
 
-#: 文档（docs/SCALING_SIGNAL.md §2.3）的窄口径：5 张 cast-a-spell-on-this + Felboar
+#: 文档（docs/_history/SCALING_SIGNAL.md §2.3）的窄口径：5 张 cast-a-spell-on-this + Felboar
 NARROW_IDS = (
     "BG36_762", "BG36_762_G",
     "BG36_703", "BG36_703_G",

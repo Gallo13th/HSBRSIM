@@ -131,7 +131,7 @@ def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,
     """构造 EntityAZNet（torch 模块）。
 
     ``seq_head=True`` 时在 global token 上加一个 245 维的「动作序列辅助头」
-    （``forward_aux()`` 返回其 logits；见 ``docs/ACTION_SEQUENCE_AUX.md``）。
+    （``forward_aux()`` 返回其 logits；见 ``docs/_history/ACTION_SEQUENCE_AUX.md``）。
     默认 False：不构建，参数量/前向/checkpoint 与之前完全一致。
 
     ``bc_card_head=True`` 时在 global token 上加「卡牌身份头」（3983 类，分层 BC）；
@@ -139,13 +139,13 @@ def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,
 
     ``strength_head=True`` 时在 global token 上加「场面强度辅助头」
     （``Linear(d, 2)``：t+3 战团 log1p 强度回归 + tier+1 二分类；见
-    ``docs/BOARD_PROBLEMS.md``）。**默认 False**：不创建参数，前向/state_dict 与旧版
+    ``docs/_history/BOARD_PROBLEMS.md``）。**默认 False**：不创建参数，前向/state_dict 与旧版
     逐位一致（``strength_aux_coef=0`` 逐位等价）。
 
     ``move_head_split=True`` 时把 Move 段（196..244）的对称点积
     ``hb_i · hb_j`` 换成两个独立投影 ``move_from(hb_i) · move_to(hb_j)``，
     使 ``logit(i→j) - logit(j→i)`` 不再只由 ``move_bias`` 的反对称部分决定
-    （见 ``docs/POSITION_ACTION_AUDIT.md`` §6）。默认 False：不创建新参数，
+    （见 ``docs/_history/POSITION_ACTION_AUDIT.md`` §6）。默认 False：不创建新参数，
     前向与旧 checkpoint 逐位一致。
     """
     torch = _torch()

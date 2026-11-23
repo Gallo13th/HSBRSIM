@@ -1,83 +1,79 @@
-# ROADMAP — Phase-2：从历史最优基线到可复现的强模型
+# ROADMAP — 从基线出发
 
-> 制定日期 2026-11-04。所有阶段以 `docs/CURRENT_STATE.md` 的现状与评测口径为准；
-> 每阶段必须预注册判据、唯一变量、回退方式，否则不合并进主线。
+> 2026-11-23 重写。基线与现状见 `CURRENT_STATE.md`；每项改动都必须预注册判据、唯一变量、回退方式，
+> 并在 `DECISIONS.md` 登记。下面的优先顺序是清理时的建议，**待用户确认**。
 
-## 0. 总目标
+## 已完成（2026-11-23）
 
-在 AutoTavern 的 `hsbg_engine` 上，用「不完全信息自对弈 + 策略/价值学习」训练一个**实时可更新、
-可复现、可量化**的酒馆战棋智能体，并以冻结人类面板为唯一主终点持续提升。
+- 基线重置：SOTA block2 的权重、命令、环境变量、评测口径固化为 `data/baseline_sota.json`（D-20261123-01）。
+- 320 局面板逐项复现；新 launcher 冒烟通过。
+- 清理：陈旧镜像、退役线路、旧产物（D-20261123-03），释放约 362 GB。
+- 修复 `train_entity_sync.py --help` 崩溃（D-20261123-06），7 个 pytest 用例转绿。
 
-**当前定位**：历史最优 `s61/ckpt_020026719`（rank 6.083、strength 323.5、top4 14.6%）。
-**本轮（B01）**：`runs/az_entity_s73` —— 精确续训 20M，先验证「续训语义修复」本身，再谈算法改动。
+## P0 · 门禁转绿
 
-## P0（当前最高优先）· 模型 vs engine bot 稳定性门禁
+现状：Rust 1 项失败、pytest 19 项失败（清单在 `CURRENT_STATE.md` §7）。判据：`verify_all.py --fast` 0 failed。
 
-> 用户指令（2026-11-04）："模型连稳定追到 engine bot 都做不到的话不考虑其他。"
-> 因此任何新特性（脚本对手、新奖励、搜索、架构改动）都排在**这个门禁之后**。
+按影响排序：
 
-- **口径**：`quality_monitor.py`（8 席全是引擎 bot，无人类盘面注入），256+ 局，固定 seed；
-  报告 `mean_rank / top4 / win`，同时 `illegal=0 / truncated=0`。
-- **门禁**：8 bot 面板 `mean_rank ≤ 2.0`、`top4 ≥ 95%`、`win ≥ 50%`（256 局）。不达标 → 只做
-  「让它稳定压过 bot」的训练/数据工作，不做其它方向。
-- **当前状态**：见 `docs/CURRENT_STATE.md` §9（2026-11-04 12:0x 实测）。
+1. **`test_fast_injection.py::test_fast_inject_stdlib_backend_identical`** —— 直接关系到基线（`--human-board-fast-inject 1`）。
+   查清 fast 路径与参考路径在哪一步不一致；如果是 fast 路径错了，修代码并重跑 SOTA 的 320 局面板确认数字不变。
+2. **`test_az_ppo.py::test_ppo_trainer_state_roundtrip`** —— 仅凭 trainer 状态文件重建 `PPOConfig` 会失败。
+   主入口因为显式传 `config` 不受影响，但「精确续训」只靠这一条路径保证。修法：把 `comp_match_schema` 变成
+   `PPOConfig` 的字段，或保存时排除动态属性。
+3. **Rust `cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`** —— 断言「无动作可做时
+   mask 全 False」，与 11-08 的空 mask 修复（强制放行 `A_CANCEL`）方向相反。需要 engine 负责人裁定哪边是对的；
+   改引擎要按 `AGENTS.md` 先写失败测试并登记 `rust/FORK.md`。
+4. **9 项沙盒测试**（`test_sandbox_*`、`test_economy_*` 等）—— 被测模块只是 `infer_search.py` 的依赖。
+   要么修到通过，要么把 `infer_search` 对沙盒的依赖拆掉后连同模块一起退役。
+5. **6 项 `test_human_arena_*`、`test_ceiling_aux`、`test_move_guard`** —— 断言的是旧的 HTML 文本或旧的头维度。
+   逐个判断是测试过时还是功能回归，过时的改断言，回归的修代码；不得为了变绿直接删。
 
+## P1 · 用基线配方重跑联赛
 
-## P1（已完成 2026-11-04 01:15）· B01 判定
+背景：动态冻结联赛里只有 block3 是同配方对照，其余 7 块混入了三个变量（D-20261123-02），联赛本身有没有用还没有干净的证据。
 
-- **做什么**：s73 vs s61 在**新 seed**（740000）上做 512 对同口径评测；同时报告
-  `death_strength_p50`、`tier_ge5_t15`、`survive_t12_ratio`、`tier≥4`、top4。
-- **结果**：96 局 rank 6.208 vs 6.083（Δ+0.125）；512 局 rank 6.275 vs 6.385（Δ−0.109）；
-  两个 seed 的 |Δ|<0.3 且方向相反 ⇒ **噪声、不可判**。描述性正向：strength +24/+41、512 top4 +2.7pp、
-  tier≥5@t15 +0.9pp；描述性负向：tier≥4 −6.3/−3.9pp。**没有证明变强，也没有证明退化。**
-- **产出**：`runs/az_entity_s73/REPORT.md`、`docs/CURRENT_STATE.md` §7、`DECISIONS` D-20261104-05。
-- **结论**：s73 `model.pt`（sha256 `9c3969…`）可作为下一块起点；`s61` 仍是「已评测点中的最佳」。
+- 做法：从 SOTA 起训 2–3 块，每块 10M，冻结对手按池抽取；唯一变量 = 冻结对手的选择。
+- 判据：320 局面板 `mean_rank` 低于 4.4875，且与 SOTA 的配对差 95% CI 不含 0。
+- 回退：SOTA 权重不动；未刷新的块只入池或不留。
 
+## P2 · 给 SOTA 补上统计基础
 
-## P2 · 破解 plateau 的第一候选：anchor-KL 支配与 entropy 冻结
+- 现状：4.4875 来自单个 320 局面板，没有 CI；block5 的 4.522 与它未必可分。
+- 做法：用第二个不重叠的 seed 面板（如 `SEED_BASE=520320`）再评一次 SOTA 与 block5，报告两面板的均值与配对 bootstrap CI。
+- 判据：此后每个 SOTA 判定至少两个 seed 面板；`eval_sota_panel.sh` 的 sidecar 里记录 seed。
 
-- **证据**（astra，`docs/ASTRA_REVIEW_2026-11.md` §4）：s61 的 `β·anchor_kl` 与 policy 项同量级
-  （约 58%），`kl_early_stopped` 0/285 次触发，entropy 0.743–0.763 几乎不变；信任域实际由 anchor 决定。
-- **实验**：2 臂 × 10M（A 保持 β=0.1 / B 降 β 或缩短 anchor_iterations），同起点同 seed、其余逐字相同。
-- **判据**：机制门 = `kl_early_stopped` 出现 >0 且 entropy 有下降；止损 = entropy<0.65 或 value_loss>1.75 连续 10 iter；
-  效果门 = 1024 对配对评测 Δrank CI 上界 <0 或强度指标 +20% 且 CI 下界 >0。
-- **成本**：~2×20-25 min 训练 + 1h 评测（GPU 3,4,5/6 + eval cuda:1）。
+## P3 · 搜索的 RNG 重播种
 
-## P3 · 固定阵容脚本（**已取消作为训练对手**，只保留评测/探针）
+- 现状：`search.py`、`belief.py`、`infer_search.py` 在 `game.copy()` 之后不重播种，搜索会看到真实对局的未来。
+- 做法：Python 层加重播种接口（上游 TavernBench 的做法是改 `state_json` 里的 `rng.s` 再 `from_json`），
+  加一条「搜索世界与真实对局的随机流独立」的测试，再做重播种前后的 A/B。
+- 判据：测试通过；A/B 的增益在重播种后仍然存在，才允许把搜索用于训练。任何搜索教师方案在此之前不予考虑。
 
-- **已实现**：注册表 15→28、V2 决策树、探针（D-20261104-06）；训练侧 `--script-seats`
-  可用（D-20261104-07）。
-- **取消（D-20261104-09）**：用户否决作为 PPO 对手——脚本席使采集 3.3× 变慢
-  （10,260→3,090 dec/s），而 pilot A/B 的 rank 变化在噪声内；8 席对弈显示脚本强度≈bot、
-  尾部更紧，但**没有强到值得付吞吐代价**。
-- **现状**：`--script-seats 0` 为默认；脚本只用于 `scripts/comp_full_probe.py`、
-  `scripts/eight_script_bots.py`、eval 参照等离线用途。
-- **重新评估条件**：只有在 P0 门禁通过、且出现「脚本席几乎零开销」的实现（≤1.1×）时，
-  才考虑重新开启。
+## P4 · 精简训练入口
 
+- 现状：`train_entity_sync.py` 有 342 个参数，约 260 个属于默认关闭的退役线路。
+- 做法：单独一个任务。每拆一组，用 `train_baseline.sh --dry-run` 确认渲染出的命令不再引用被拆的参数，
+  并用固定 seed 的冒烟确认逐位一致。
+- 判据：基线块的同 seed 冒烟 history 逐字节相同；`tests/` 里对应退役线路的测试随代码一起删除并列出。
 
+## P5 · 两个数据版本的一致性
 
+- 现状：引擎是 37.0.2.256589，模型的卡牌文本表来自 37.0.0（`data/p2/cards_37.json`，2832 张卡的条目不同）。
+- 先做分析，不改表：统计 SOTA 对局里出现的卡有多少张文本或静态特征在两个版本间不同。
+- 改表会改变模型输入，等于换基线；要做的话另开清单并在 `DECISIONS.md` 登记。
 
-## P4 · 实时更新模拟环境（版本跟随）
+## P6 · 流程与合规
 
-- **现状**：数据链路 raw → `data/p2/MANIFEST` → `cards_37.json` → rust `cards.json` 已 byte-identical；
-  `tools/p2_data/gen_carddb_37.py --check` 幂等；但 `verify_all --fast` 的 data_check 默认静默 SKIP（缺 `../AutoTavern`）。
-- **目标**：新补丁（37.x → 38.x）落地流程化：更新 raw → 生成 MANIFEST/cards → rust 数据 → 契约测试 → 金标面板重跑；
-  明确**卡牌下标跨版本不可复用**，旧 ckpt 必须做映射或重训。
-- **验收**：数据版本三处一致 + `cargo test` + `pytest` 全绿 + `gen --check` 幂等；给出一键脚本与回滚。
-
-## P5 · 搜索/AlphaZero 对齐（大工程，非今晚）
-
-- **现状**：主线 `--sims 0`（无 MCTS），与 AGENTS.md 的 AZ 目标存在差距；AutoTavern 论文口径 310M decisions/stage。
-- **风险先验**：PIMC 的 `game.copy()` 必须重播种 RNG（论文 +23.6 在 reseed 后为 −0.65±1.14）；
-  我们的 `belief.py`/`infer_search.py` 是同一模式，做搜索前必须先过 reseed A/B。
-- **进入条件**：P2/P3 至少一个给出正信号，或 P1 判定当前 PPO 路线在同等预算下无进展（按 REVIEW_PLATEAU §7 止损条款）。
+- 人类对局数据（`data/real_library/obs/`、Firestone）的来源与授权没有记录；对外分享或入库前需要确认。
+- 37.0.2 的引擎数据无法在仓库内重新生成（本机没有对应的 hsdata 快照）。换版本前先补上拉取流程。
+- 纯自博弈采集在当前入口不可用（OOM 或卡住）；要走自对弈需要换 `BatchEnv` 或重做采集路径。
 
 ## 工程护栏（长期）
 
-- 门禁：`cargo test -p hsbg-engine` + `pytest tests` + `tavernbench --check` + `verify_all --fast` 全绿；
-  当前 pytest 6 失败正在修（T11）。
-- 训练：只用 `scripts/train_block_clean.sh`（并行拒绝 / OUT 锁 / 精确续训 / 结束自动评测）；
-  禁止再出现 parallel chain / 手写 `ls -t eval/ckpt_*` 选起点。
-- 评测：每个结论必须带「库 + 席位 + quantile + 局数 + seed」；开发面板（420000）不得混入主曲线。
-- 文档：`CURRENT_STATE.md` 是唯一现状来源；历史报告进 `docs/_history/`；决策进 `docs/DECISIONS.md`。
+- 训练只用 `scripts/train_baseline.sh`；SOTA 判定只用 `scripts/eval_sota_panel.sh`；改配方另存清单并登记。
+- 评测结论必须带「面板、局数、seed、cap、ban」；96 局面板不用于判定。
+- 环境变量会影响采集（cap、ban、各项偏置）。手工运行训练或评测时，用 launcher 或 `baseline.py env` 的白名单，
+  不要依赖 shell 里的残留值。
+- `CURRENT_STATE.md` 是唯一现状来源；改结论先写 `DECISIONS.md`；一次性报告写完就归档，不再往里追加。
+- 禁止 `git reset --hard`、`git clean`、`git checkout -- .`、全仓格式化；禁止并行启动训练。

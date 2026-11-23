@@ -5,7 +5,7 @@
 「这些卡当时是否**可选**」的证据等级，供 ``scripts/b15_offer_coverage.py``
 与 ``scripts/b15_build_comp_replay.py`` 共用。
 
-口径（docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §3）：
+口径（docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §3）：
 
 - 只认**观察到的可选**：shop 槽 present + ``mask[A_BUY+i]``；choice 槽 present +
   ``mask[A_CHOOSE+j]``。board/hand 只作 ``owned`` 次级证据，**永不**计入分子。

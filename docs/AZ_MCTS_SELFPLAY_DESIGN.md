@@ -1,5 +1,8 @@
 # 逐步 MCTS + 自对弈训练设计（HSBRSIM / AZ-MCTS）
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+> 实现状态（2026-11-23 核对）：现有的是 `rust/crates/hsbg-engine/src/search.rs` 的单文件 PUCT 核和 Python 的 PIMC 对照；本文里的 ISMCTS、Rust 侧 chance 节点重采样、批量叶评估、虚拟损失、`crates/hsbg-search/` 模块树都没有实现。另外 `Game.copy()` 之后不重播种 RNG，搜索会偏向「已实现的未来」。搜索尚未进入训练主线，见 [CURRENT_STATE.md](CURRENT_STATE.md)。
+
 > 状态：**设计文档（v0.2）**，2026-10-26。本文先固化“完整流程 + 数学形式化 + 公式推导”，
 > 开发计划在本文评审后另行讨论。
 >

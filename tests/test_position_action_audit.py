@@ -1,6 +1,6 @@
 """换位动作（Move / reposition，196..244）全链路回归。
 
-覆盖 docs/POSITION_ACTION_AUDIT.md 的四条链路，任何一层把换位静默掩掉都会失败：
+覆盖 docs/_history/POSITION_ACTION_AUDIT.md 的四条链路，任何一层把换位静默掩掉都会失败：
 
 1. 动作空间：``hsbg.env.action_space_std`` 的 Move 段编码 = ``196 + from*7 + to``；
 2. 引擎：``Game.legal_mask`` 在 ≥2 随从时置位 ``n*(n-1)`` 个换位位、``Game.step`` 接受并

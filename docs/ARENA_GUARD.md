@@ -8,7 +8,7 @@
 相关实现：`hsbg/az/train/move_guard.py`（规则唯一实现，训练/部署共用）、
 `scripts/arena_agent.py`（竞技场 `act` 接入 + 回合识别）、
 `scripts/quality_monitor.py --policy arena`（离线驱动部署路径做度量）、
-`tests/test_arena_move_guard.py`（15 项单测）、`docs/MOVE_GUARD.md`（训练侧规则）。
+`tests/test_arena_move_guard.py`（15 项单测）、`docs/_history/MOVE_GUARD.md`（训练侧规则）。
 
 ## 1. 为什么部署必须带守卫
 

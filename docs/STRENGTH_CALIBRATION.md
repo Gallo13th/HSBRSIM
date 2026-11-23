@@ -1,5 +1,7 @@
 # 牌面强度校准：真实 10k+ MMR 观测 vs 自采镜像库
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+
 > **状态**：只读校准，未训练、未用 GPU、未改引擎。
 > **产物**：脚本 [`scripts/calibrate_strength.py`](../scripts/calibrate_strength.py)、
 > 数据 [`data/real_library/strength_calibration.json`](../data/real_library/strength_calibration.json)、

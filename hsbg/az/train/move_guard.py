@@ -25,7 +25,7 @@
   选中的换位次数（用于核对去抖效果）。
 
 **默认关闭**（``CollectConfig.move_guard=False``）：不构造本对象、不碰 mask、
-不新增 record/meta 字段 —— 与旧路径逐位等价。规则见 ``docs/MOVE_GUARD.md``。
+不新增 record/meta 字段 —— 与旧路径逐位等价。规则见 ``docs/_history/MOVE_GUARD.md``。
 """
 
 from __future__ import annotations
@@ -216,7 +216,7 @@ class MoveGuard:
 
     # -- meta ---------------------------------------------------------------
     def to_meta(self) -> Dict[str, Any]:
-        """统计 -> 采集 meta 字段（键名与 ``docs/MOVE_GUARD.md`` 一致）。"""
+        """统计 -> 采集 meta 字段（键名与 ``docs/_history/MOVE_GUARD.md`` 一致）。"""
         return {
             "move_guard": True,
             "move_cap": int(self.cap),

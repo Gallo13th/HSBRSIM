@@ -1,4 +1,4 @@
-"""动作序列辅助任务单测（``docs/ACTION_SEQUENCE_AUX.md``）。
+"""动作序列辅助任务单测（``docs/_history/ACTION_SEQUENCE_AUX.md``）。
 
 覆盖（不依赖引擎；torch 相关用例在缺 torch 时 skip）：
 

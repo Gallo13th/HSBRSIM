@@ -20,7 +20,7 @@
 * **去重**：``(turn, 排序后的 (card, atk, hp) 多重集)``。
 * **按 turn 分桶**：输出按 ``(turn, strength, signature)`` 排序，同 turn 连续。
 
-严格门会筛掉本数据集全部行（见 docs/LIBRARY_POOL_PLAN.md §H）；``--allow-unready``
+严格门会筛掉本数据集全部行（见 docs/_history/LIBRARY_POOL_PLAN.md §H）；``--allow-unready``
 是显式的诊断模式：仍做结构校验，但允许两个质量标志为 false，并在记录里写
 ``quality: "degraded"`` 与 ``degraded_reasons``。**不要把 degraded 库当作 ready 库用。**
 

@@ -458,13 +458,13 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     **势函数奖励塑形**（``cfg.shaping_coef != 0``；默认 0 = 零影响）：每个 learner 决策
     前读一次 Φ(s)（``observe`` 快路径，约 1.5–2 µs），它同时是上一决策的 Φ(s')；把
     ``F = λ(γΦ(s') - Φ(s))`` 写到该决策 record 的 ``reward`` 字段（局末 Φ=0）。
-    见 ``docs/REWARD_SHAPING.md``。
+    见 ``docs/_history/REWARD_SHAPING.md``。
 
     **等级进度奖励**（``cfg.tier_target_coef != 0``；默认 0 = 零影响）：每局一个
     :class:`~hsbg.az.train.tier_target.TierTargetTracker`；learner 每个新回合起点读一次
     ``tier``，未达 ``tier_target_table[turn]`` 时给该回合第一条 decision 扣
     ``coef*tier_penalty``，首次达标一次性加 ``coef*tier_bonus``（每档一次）。增量在
-    势函数终局回填之后统一叠加到 ``record["reward"]``。见 ``docs/TIER_TARGET.md``。
+    势函数终局回填之后统一叠加到 ``record["reward"]``。见 ``docs/_history/TIER_TARGET.md``。
     """
     if str(gamemode) not in ("bot", "weak"):
         raise ValueError(f"lockstep 只支持 bot/weak，收到 {gamemode!r}")
@@ -578,7 +578,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     mirror_targets = (mirror_seats(int(mirror_seats_count), N_PLAYERS, seat)
                       if mirror_on else [])
     # 脚本席必须是纯脚本阵容：镜像快照/人类战团注入都不得占用这些座位，
-    # 否则脚本席会被快照替换（A/B 不再干净）。见 docs/COMP_SCRIPT_SEATS.md。
+    # 否则脚本席会被快照替换（A/B 不再干净）。见 docs/_history/COMP_SCRIPT_SEATS.md。
     if mirror_on and frozen_set:
         mirror_targets = [s for s in mirror_targets if s not in frozen_set]
     # ── 人类战团（board-only）注入（默认关闭） ──────────────────────────────
@@ -1065,7 +1065,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
-    # 搜索行为混合统计（默认关闭 -> 空 dict，不新增键；见 docs/BEHAVIOR_MIX_PPO.md）。
+    # 搜索行为混合统计（默认关闭 -> 空 dict，不新增键；见 docs/_history/BEHAVIOR_MIX_PPO.md）。
     _bm = policy.behavior_mix_meta()
     if _bm:
         meta["behavior_mix"] = _bm

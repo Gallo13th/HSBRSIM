@@ -13,7 +13,7 @@
 
 为什么手写而不用 BC 模型
 ------------------------
-``docs/COMPOUND_CHAINS.md`` 的结论是模型在沙盒里几乎不买放大器、元音成长接近线性。
+``docs/_history/COMPOUND_CHAINS.md`` 的结论是模型在沙盒里几乎不买放大器、元音成长接近线性。
 这里把「人类怎么打复利」写成显式优先级，用来区分两件事：
 **环境表达不出复利** 还是 **策略没学会复利**。
 
@@ -86,7 +86,7 @@ BUY_RANGE = range(A_BUY, A_BUY + N_SHOP)
 SELL_RANGE = range(A_SELL, A_SELL + N_BOARD)
 PLAY_RANGE = range(A_PLAY, A_PLAY + 10 * N_POS)
 
-# ── 放大器清单（卡名匹配 → 实际 card id；见 docs/COMPOUND_SCRIPT.md）───────
+# ── 放大器清单（卡名匹配 → 实际 card id；见 docs/_history/COMPOUND_SCRIPT.md）───────
 #   卡名匹配结果（37.0.0.255790 引擎卡表）：
 #     "Brann Bronzebeard"        → BG_LOE_077（普通）/ TB_BaconUps_045（金色 3 次）
 #     "Titus Rivendare"          → BG25_354 / BG25_354_G
@@ -873,7 +873,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--gold-per-turn", type=int, default=30)
     ap.add_argument("--action-cap", type=int, default=40)
     ap.add_argument("--gold-cap", type=int, default=99,
-                    help="注入后的金币上限（0 = 不封顶；见 docs/COMPOUND_INCOME.md）")
+                    help="注入后的金币上限（0 = 不封顶；见 docs/_history/COMPOUND_INCOME.md）")
     ap.add_argument("--turn", type=int, default=15)
     ap.add_argument("--max-refresh", type=int, default=4)
     ap.add_argument("--spell-hold", type=int, default=1)

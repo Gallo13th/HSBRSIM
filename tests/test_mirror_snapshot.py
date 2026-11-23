@@ -1,6 +1,6 @@
 """回合末场面快照镜像对手：引擎侧 + 采集 + 训练侧注入的 CPU 单测（无 GPU / 无 torch）。
 
-覆盖（对应 ``docs/MIRROR_SNAPSHOT_DESIGN.md`` §8 与任务清单）：
+覆盖（对应 ``docs/_history/MIRROR_SNAPSHOT_DESIGN.md`` §8 与任务清单）：
 
 1. 字段白名单：``board``/``tier`` 被替换，``health``/``alive``/``placement``/``hero`` 保留；
 2. EID：注入后全局（board/hand/shop/hand_queue）EID 无重复，且与源帧的 EID 不同；

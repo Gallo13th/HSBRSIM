@@ -1,6 +1,6 @@
 """等级进度奖励（tier-target reward）：按回合设定「应该达到的酒馆等级」并直接改 reward。
 
-动机见 ``docs/TIER_TARGET.md``：``scripts/quality_monitor.py`` 的实测显示，champion 与
+动机见 ``docs/_history/TIER_TARGET.md``：``scripts/quality_monitor.py`` 的实测显示，champion 与
 s8b@10M 的 learner tier 从 **turn 9 起恒为 4**，而真实 10k+ MMR 在 t9+ 会到 5–6 级；
 战团强度只有真实 p50 的 0.03–0.37。现有势函数塑形（``reward_shaping.py``）**没有改变**
 tier 行为：升一级要花 9–11 金币、瞬间 Φ 可能下降，长期收益不在 Φ 里。所以这里改用
@@ -43,7 +43,7 @@ import numpy as np
 
 from hsbg.env.obs_std import GLOBAL_FIELD_INDEX, GLOBAL_FIELD_SCALE
 
-#: 默认目标曲线：turn -> 期望 tier（见 docs/TIER_TARGET.md 的诊断依据）。
+#: 默认目标曲线：turn -> 期望 tier（见 docs/_history/TIER_TARGET.md 的诊断依据）。
 DEFAULT_TIER_TARGET_TABLE: Dict[int, int] = {7: 4, 9: 5, 12: 6}
 
 #: 默认目标曲线字符串（CLI/记录用）。
@@ -220,7 +220,7 @@ class TierTargetTracker:
     """
 
     #: ``tier_spread=True`` 时「未达标惩罚」不再只落在回合第一条 decision 上，而是
-    #: **均分到该回合所有 learner decision**（docs/OBS_CREDIT_DISCUSSION.md 命题 2/§A：
+    #: **均分到该回合所有 learner decision**（docs/_history/OBS_CREDIT_DISCUSSION.md 命题 2/§A：
     #: 惩罚应该落在"没有选择升级/没有预留金币"的那一串动作上，而不是回合起点）。
     #: 默认 False = 旧行为逐位不变。
 

@@ -1,5 +1,8 @@
 # AlphaZero 风格**不完全信息**搜索原型（PIMC / determinization + PUCT）设计
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+> 实现状态（2026-11-23 核对）：`Game.copy()` 连同 RNG 状态一起复制，Python 层没有重播种接口，所以每个 determinization 世界与真实对局共享同一条随机流；本文的方差分析假设的独立 chance 采样并不存在。determinization 也没有覆写对手的奥秘、饰品、任务计数和共享卡池。用搜索做训练信号之前必须先解决，见 [CURRENT_STATE.md](CURRENT_STATE.md)。
+
 > 状态：**v0.1 原型报告**（task-2），2026-10-26 23:5x。范围：Python 原型 + Rust 搜索核复用 +
 > 固定 seed 小规模质量验证；**不是**最终 Rust 搜索核（最终核设计见
 > [AZ_MCTS_SELFPLAY_DESIGN.md](AZ_MCTS_SELFPLAY_DESIGN.md) §7）。

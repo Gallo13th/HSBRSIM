@@ -1,6 +1,6 @@
 """回合末场面快照镜像库（引擎 `Game.apply_turn_snapshots` 的数据层 + 训练侧注入驱动）。
 
-设计：``docs/MIRROR_SNAPSHOT_DESIGN.md``。本模块只依赖 ``hsbg_engine``（不需要 torch），
+设计：``docs/_history/MIRROR_SNAPSHOT_DESIGN.md``。本模块只依赖 ``hsbg_engine``（不需要 torch），
 因此采集/注入/冒烟都能在没有 GPU 的机器上跑。
 
 **帧的定义**：轨迹座位 ``s`` 在回合 ``T`` 的快照 = 该座位所有动作已完成、EOT effects

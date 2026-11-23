@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """构造**场面题**（board problems）：在当前权重的自对弈关键局面上出题。
 
-设计见 ``docs/RESEARCH_PLAN_V2.md`` §4.1 与 ``docs/BOARD_PROBLEMS.md``。核心不是「拿人类
+设计见 ``docs/_history/RESEARCH_PLAN_V2.md`` §4.1 与 ``docs/_history/BOARD_PROBLEMS.md``。核心不是「拿人类
 轨迹做 BC」，而是：
 
 1. 用**当前 s14 权重**按训练分布 rollout（人类战团 5 席 p0.9 + 镜像 2 席 p0.2 +
@@ -283,7 +283,7 @@ def main() -> int:
                     help="统计 JSON 路径（默认 <out 去扩展>.meta.json）")
     ap.add_argument("--limit-games", type=int, default=0,
                     help="只跑前 N 局（0=全部；调试用）")
-    # ── 后期参考解修正（docs/BOARD_PROBLEMS.md §14；默认 current = 逐位等价）──
+    # ── 后期参考解修正（docs/_history/BOARD_PROBLEMS.md §14；默认 current = 逐位等价）──
     ap.add_argument("--late-ref-policy", default="current",
                     choices=["current", "fixed"],
                     help="current=原参考解（默认，逐位等价）；fixed=t>=10 只用 "

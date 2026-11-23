@@ -1,6 +1,6 @@
 """续训 / 评测链的契约回归（CPU-only；不起训练、不用 GPU、不依赖引擎）。
 
-对应 ``docs/BUG_AUDIT_SOL.md``：
+对应 ``docs/_history/BUG_AUDIT_SOL.md``：
 
 - **P1-1**：``--checkpoint``（model-only ckpt）与 ``--trainer-state``（``PPOTrainer.save``）
   语义不同 —— 前者**没有**任何可续训状态，后者才有；

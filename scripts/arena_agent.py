@@ -15,7 +15,7 @@ cards=int32[447]、action_mask=uint8[245]。协议明确 v1 的 3227/124 是 v2 
 
 动作索引 **原样透传**：竞技场 manifest 声明的 245 动作布局与 hsbg_engine 逐字节相同
 （``action_layout_sha256 = be2e9758…e674bd``，含 196..244 的 49 个 ``Move { from, to }``），
-所以本地选出的换位动作不需要任何转换。见 docs/POSITION_ACTION_AUDIT.md。
+所以本地选出的换位动作不需要任何转换。见 docs/_history/POSITION_ACTION_AUDIT.md。
 
 模型/映射路径可用环境变量覆盖：
 ``ARENA_MODEL``（默认 ``runs/az_entity_kl_30m/model_30m.pt``）、

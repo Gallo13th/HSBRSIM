@@ -2,7 +2,7 @@
 
 回归的 bug：引擎 `Pending::Target` 序列化键是 **`targets`**
 （`rust/crates/hsbg-engine/src/debug.rs`），而脚本读 `pending["options"]`
-⇒ 候选列表恒为空 ⇒ `casts_on_carrier_mean` 恒为 0（`docs/ECONOMY_SANDBOX.md` §9.7）。
+⇒ 候选列表恒为空 ⇒ `casts_on_carrier_mean` 恒为 0（`docs/_history/ECONOMY_SANDBOX.md` §9.7）。
 这里用两种 pending 结构（新 `targets` / 旧 `options`）锁住兼容读取。
 """
 

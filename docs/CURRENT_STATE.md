@@ -1,151 +1,230 @@
-# CURRENT_STATE — 2026-11-04（Phase-2 起点）
+# CURRENT_STATE — 2026-11-23（基线重置）
 
-> **2026-11-10 更新**：B13 已完结（`runs/az_stage300m_b13`）；B14（31 套攻略规格驱动的
-> `comp_plan_bias`）的设计与交接见 `docs/B14_DESIGN.md` 与 `docs/DEV_STATUS_2026-11-10.md`。
-> 本文件 §2 之后的 s59–s73 数字是旧口径历史，不再代表当前主线。
-
-> 本文件是**唯一现状来源**；历史过程与已被取代的方案见 `docs/_history/`。
+> 本文件是**唯一现状来源**；历史过程与已被取代的方案在 [`_history/`](_history/README.md)。
 > 每个数字都带口径；没有口径的数字一律不引用。
+> 本次基线重置的决策见 [DECISIONS.md](DECISIONS.md) D-20261123-01 起 6 条；清理的完整记录见
+> [_history/CLEANUP_BASELINE_RESET_2026-11-23.md](_history/CLEANUP_BASELINE_RESET_2026-11-23.md)。
 
 ## 0. 一句话
 
-- **引擎**：`rust/` 的 `hsbg_engine`（AutoTavern TavernGym fork），数据基线 **37.0.0.255790**；
-  动作 0..244 与 AutoTavern 逐位一致，245..273 为 Python 侧声明、引擎未实现；观测 3227 floats + 124 cards。
-- **训练栈**：`hsbg/az` + `scripts/train_entity_sync.py` —— entity transformer（384d/8L/8H，16,436,034 参数）、
-  8 座自对弈、PPO（clip 0.2、GAE λ=0.995 γ=1.0、rank-utility value、anchor-KL 0.1、target-KL 0.02）。
-  当前主线 **`--sims 0`（无 MCTS）**，对手为 bot + 3 席人类赢家盘面注入（p=0.9，board 保真）。
-- **历史最优基线**：`runs/az_entity_s61/eval/ckpt_020026719.pt`
-  （sha256 `a2bd7f0c58b0722c5d1fe4e662334bde9ce3d114a06d754aff441ec3c0f4478c`；
-  与 `runs/az_entity_s61/model.pt` 逐张量相同；s61 块内 20,026,719 decisions，文档口径累计 30.07M）。
-- **本次 Phase-2 Block-01**：`runs/az_entity_s73`，从上述 ckpt **精确续训** 20M decisions
-  （`--checkpoint` + `--trainer-state`），clean recipe，`comp_fit=0`，seed 27301。
-  **已完成**：20,016,527 decisions / updates 566 / 2743s；最终 `model.pt` sha256
-  `9c39693cca1d8813410bb54954ef374396659111394d297ab9a6d7230d9b2082`。结果见 §7。
-- **历史最优的评测**（`scripts/eval_panel.sh`：96 局、seed 520000、5 席 p0.9、full、p75）：
-  mean_rank **6.083**、top4 14.6%、death_strength_p50 **323.5**、tier≥4 66.7%、survive12 11.5%。
+- **引擎**：`rust/` 的 `hsbg_engine`（AutoTavern TavernGym fork），数据 **37.0.2.256589**（3983 卡）。
+  动作 0..244 与 AutoTavern 逐位一致；245..273 只在 Python 侧声明，引擎未实现。观测 3227 floats + 124 cards。
+- **训练方法**：纯 PPO，单 learner。对手是 2 席冻结的网络 checkpoint 加 5 席人类盘面注入（full、p75、p0.9、cap1.15）。
+  奖励只有终局名次；`--sims 0`；没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
+- **SOTA**：`runs/b15_16m_dynamic_frozen_block2/model.pt`，sha256 `9ee2b16c77cadf258f8bc5c64729a1fddda5757fa4a9db60995c74eac7908be5`。
+  320 局面板 rank **4.4875** / top4 **46.875%**。
+- **基线**：配方固化在 `data/baseline_sota.json`。训练入口 `scripts/train_baseline.sh`，
+  SOTA 判定 `scripts/eval_sota_panel.sh`。操作见 [TRAINING.md](TRAINING.md)。
+- **门禁**：不是全绿。Rust 1 项失败、pytest 19 项失败，都早于这次清理或与其无关（§7）。
 
-## 1. 三个评测口径（不可混用）
+## 1. SOTA 与评测口径
 
-| 口径 | 命令/位置 | 规模 | 库/席位 | seed | 用途 |
-|---|---|---|---|---|---|
-| 冻结面板（主口径） | `scripts/eval_panel.sh` → `runs/eval_panel/<tag>.json` | 96 局（可扩 512/1024） | `library_real_quasi_full.jsonl`，5 席，p0.9，full，p75 | 520000 | 与历史数字可比；发布结论只用它 |
-| 训练内 dev 曲线 | `--eval-async 1 --eval-device cuda:1` | 96 局 | human 面板，8 席，quantile auto | 420000 | 只看趋势，**不可与冻结面板混算** |
-| 独立 exam | `runs/exam/`、730xxx 四块面板 | 4×512 | 旧口径 | 730001+ | 历史显著性检验，本轮不再复用 |
+### 1.1 数字
 
-**分辨率**（astra/REVIEW_PLATEAU）：96 局单模型 SE≈0.146，两 ckpt 未配对 MDE80≈0.58；
-`|Δrank|<0.3` 记噪声、0.3–0.6 不可判、>0.6 才叫信号。单块 20M 的期望位移≈0.2，**不能用 96 局证明改善**。
-主看 `death_strength_p50`（eval_panel 打印的 `strength`）、`by_turn[15].tier_ge5_ratio`、`survive_t12_ratio`。
+| 面板 | 规模 | rank | top4 | win | survive12 |
+|---|---|---:|---:|---:|---:|
+| **SOTA 判定面板**（cap1.15，无搜索） | 320 局，seed 520000 | **4.4875** | **46.875%** | 14.69% | 53.44% |
+| 库内标准面板（不带 cap） | 96 局，seed 520000 | 4.302 | 52.1% | — | — |
 
-## 2. 历史 run 可信度（s59–s73）
+SOTA 判定面板的出处是 `runs/b15_search_eval/dynamic_block2_320.json`（2026-11-22 01:45）。
+2026-11-23 用 `scripts/eval_sota_panel.sh` 重跑，91 个键相同、标量指标逐项相等
+（`runs/sota_eval/sota_block2_verify_320.json`）。原始面板不带 CI，这是一个 320 局单面板的点估计。
 
-| run | 块内 decisions | 起点 | 冻结面板 | 判定 |
-|---|---:|---|---|---|
-| s59 5M/10M | 5.0M/10.0M | BC 冷启动 | 6.396 / 6.458 | 有效（早期点） |
-| s60b 10M | 10.0M | s59 | 6.406 | 有效 |
-| **s61 10M/20M** | 10.0M/20.0M | s60b | 6.292 / **6.083** | **有效；20M 为历史最优** |
-| s62 | 5.98M（失败） | s61 | —（无 eval ckpt） | **作废**（训练被并发链/评测 skip 打断） |
-| s63 | 88k（失败） | s61 | 与 s61_20m 逐字节相同 | **作废**（chain 复评旧 ckpt） |
-| s64 | — | s61 | 空 JSON | **作废**（eval 被杀） |
-| s65 / s72 | 各 ~10M | s61 | s72_10m 6.302 | **作废**（两条并行链抢 GPU；Lead 已停机） |
-| **s73** | 20M（本轮） | s61（精确续训） | 见 `runs/az_entity_s73/REPORT.md` | 本轮结果 |
+### 1.2 三种面板不可混用
 
-`runs/CHAIN_300M.csv` 的 60M/80M 两行是**复评旧 ckpt 的错账**，不得当曲线点使用。
+| 面板 | 命令 | 对手 | 用途 |
+|---|---|---|---|
+| SOTA 判定 | `scripts/eval_sota_panel.sh` | 5 席人类盘面 full p75 p0.9，**cap1.15**，ban 饰品 | 决定是否刷新 SOTA |
+| 库内标准 | `scripts/eval_panel.sh`（launcher 收尾自动跑） | 同上但不带 cap，96 局 | 只看趋势 |
+| 训练内 dev | `train_entity_sync.py --eval-*` | `library_real_degraded`，8 席，分位 auto，96 局 | 只看趋势 |
 
-## 3. 续训语义（本轮修复的核心）
+同一个 B13 在带 cap 与不带 cap 的 96 局面板上是 5.302 对 5.688。96 局的 SE 约 0.10–0.15，判不了 0.3 以内的差异。
 
-- `--checkpoint`：只恢复 `model + meta(norm)`（`train_entity_sync.py:2821-2824`）。
-- `--trainer-state`：额外恢复 optimizer/Adam、scheduler/updates、RNG（`ppo_trainer.py:412-437`）。
-  **只有同时给两者才是精确续训**；只给 `--checkpoint` 会让每块从 lr 基准重启（3×20M ≠ 1×60M）。
-- `anchor` 在恢复后重新 `set_anchor()` 到当前策略（`train_entity_sync.py:3203`），与旧块一致。
-- `--eval-drain 1`：收尾等待末次评测落盘；`0` 会 kill 在跑评测（s61 的 20M 评测因此缺失）。
-- `--gpu-free-check 1` 会把「已用显存 > 1GiB」的卡从 actor 列表剔除（共享卡慎用；本轮用 0）。
+### 1.3 冻结对手池（`data/sota_pool.json`）
 
-## 4. 本轮唯一变量与证据
+| 成员 | checkpoint | 320 局 rank / top4 |
+|---|---|---|
+| block2（SOTA） | `runs/b15_16m_dynamic_frozen_block2/model.pt` | 4.4875 / 46.9% |
+| 20M | `runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_020020446.pt` | 4.666 / 45.6% |
+| 50M | `runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_050014872.pt` | 4.716 / 45.9% |
+| old80M | `runs/b15_16m_frozen_league_300m_v3/eval/ckpt_080009795.pt` | 4.803 / 40.6% |
+| old110M | `runs/b15_16m_frozen_league_300m_v3/eval/ckpt_110023474.pt` | 4.788 / 38.4% |
+| block5 | `runs/b15_16m_dynamic_frozen_block5/model.pt` | 4.522 / 48.1% |
 
-相对 `runs/next_block.sh` 只改 5 处（其余 233 个 flag 逐字保留）：
-`--out runs/az_entity_s73`、`--seed 27301`、`--eval-device cuda:1`、`--eval-drain 1`、`--gpu-free-check 1→0`，
-并新增 `--trainer-state runs/az_entity_s61/trainer.pt`。**没有**开 comp_fit / shaping / 辅助头。
-smoke（`runs/_smoke_p2b01`）已证明：`loaded updates=285 lr=1.114e-6`、`resume start_iter=285`、
-history 从 iter 285 起、保存后 `updates=290`、optimizer `step=2575`（=2565+10）。
+block5 的 rank 没有超过 SOTA，但 top4 与 survive12 更高，所以入池。
 
-## 5. 未决与风险
+## 2. 基线配方
 
-1. **anchor-KL 支配**：s61 的 `β·anchor_kl` 与 policy 项同量级、`kl_early_stopped` 0/285 次触发、
-   entropy 0.74–0.76 冻结 → 下一候选 A/B（2 臂 × 10M），本轮不动。
-2. **固定阵容脚本**：`comp_fit` 已实测无效（T1 四臂 6.4688–6.5938，n=128 无法判）、且只在 t≤9 累计、
-   候选实跑仅 2 套 ⇒ 本轮不开；脚本只作评测参照（合法率 1.000）。
-3. **门禁**：pytest 有 6 个失败（5 fixture + 1 flaky，见 `docs/INTERFACE_AUDIT.md`），修复中。
-4. **搜索**：主线是 sims=0 的 PPO 自对弈；AutoTavern 论文口径为 310M decisions/stage、24,576 局/评测点。
-5. **PIMC/RNG**：`belief.py`/`infer_search.py` 用 `game.copy()` 时必须重播种 RNG（论文 +23.6 在 reseed 后为 −0.65±1.14）。
+完整内容在 `data/baseline_sota.json`，这里只列要点。命令逐字取自 SOTA run 的 `BLOCK_INFO.txt`（342 项参数）。
 
-## 6. 运行态
+| 项 | 取值 |
+|---|---|
+| 采集 | lockstep，192 局/iteration，16 个 actor 进程，`--sims 0` |
+| 对手 | `--frozen-seats 2`；`--human-board-seats 5`、p0.9、`full`、`p75`、`--human-board-fast-inject 1` |
+| PPO | epochs 1，minibatch 512 × grad-accum 4，lr 3e-6（`lr_min_ratio` 0.5），clip 0.2，target KL 0.02，λ 0.995，γ 1.0，entropy 0.001 |
+| 关闭 | `move_guard 0`、`anchor_beta 0`、`forced_upgrade 0`、`comp_buy_bias 0`、`comp_plan_w 0`、`bc_coef 0`、`dpo_coef 0`、`pi_coef 0` |
+| 环境变量 | `HSBRSIM_BAN_TRINKETS=BG36_MagicItem_414`；`HSBRSIM_HUMAN_BOARD_CAP_JSON=data/b13_model_p90.json`；`HSBRSIM_HUMAN_BOARD_CAP_FACTOR=1.15` |
 
-- 训练：`runs/az_entity_s73`（GPU 3,4,5 actor / cuda:6 learner / cuda:1 eval，24 进程，shm pipeline）。
-- 守护：`scripts/train_block_clean.sh`（并行拒绝、OUT 锁、结束自动 `eval_panel.sh`）。
-- 停机/清理：历史链 `scripts/chain_300m.sh`、`scripts/auto_chain.py` 已停用；
-  `auto_chain.py` 中的 rogue `/tmp/cleanup.sh` 调用已移除，`/tmp/cleanup.sh` 已禁用。
-- 仓库体积：`runs/` 207G → 7.0G（`docs/CLEANUP_DONE.md`），历史权重已清理、元数据保留。
+环境变量的证据等级：ban 饰品有 launcher 和面板 JSON 两处落盘证据；cap 的两个变量在评测侧已有实测支持
+（重跑逐项相同），在训练侧只有文档依据（当时的 run 元数据与 `train.log` 都没有记录）。
 
-## 7. B01 结果（2026-11-04 01:15）
+一块只允许改这些：输出目录、seed、decisions 上限、时长、起点权重、trainer 状态、冻结对手、GPU 布局。
+`python scripts/baseline.py check` 会校验权重与输入的 sha256，并确认渲染出的命令与清单只差这些参数。
 
-训练（20,016,527 decisions，45.7 min，rc=0）：dec/s p50 10,628（p5 8,679 / p95 11,912）；
-KL p50 0.0025 / max 0.0152（未触发早停）；entropy 0.755→0.744（无坍缩）；
-illegal=0 / truncated=0 / restart=0 / OOM=0；in-training eval 2 submitted / 2 completed。
-**过程指标健康，说明「精确续训」路径可用。**
+### 2.1 训练一块
 
-| 面板 | 模型 | rank | top4 | death_strength_p50 | tier≥4 | tier_ge5_t15 | survive12 |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 96 局 / seed 520000（canonical） | s61（基线） | 6.083 | 14.6% | 323.5 | 66.7% | 6.06% | 11.46% |
-| 同上 | **s73（B01）** | **6.208** | 14.6% | **347.5** | 60.4% | 4.41% | 11.46% |
-| 512 局 / seed 740000（新 seed） | s61 | 6.385 | 9.8% | 293 | 61.3% | 9.59% | 13.67% |
-| 同上 | **s73** | **6.275** | **12.5%** | **334** | 57.4% | 10.53% | 13.28% |
+```bash
+bash scripts/train_baseline.sh --check
+OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh --dry-run
+OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh          # 10M decisions，fresh optimizer
+DEVICE=cuda:2 bash scripts/eval_sota_panel.sh runs/b15_block11/model.pt b15_block11
+```
 
-**判定（按 `ASTRA_REVIEW_2026-11.md` §3.3）**：
-- rank：两个 seed 的 Δ 为 **+0.125 / −0.109**，都远小于 0.3 且方向相反 ⇒ **噪声，不可判**；
-- 描述性方向：强度 +24 / +41（+7% / +14%）、512 局 top4 +2.7pp、tier≥5@t15 +0.9pp；
-  tier≥4 −6.3pp / −3.9pp；survive12 基本持平。**这些都不是显著结论**。
-- 结论：B01 证明「精确续训 20M 可稳定跑完且不退化」，但**没有证明变强**；
-  下一块要么继续从 s73 续训并累积到 ≥60M，要么先做 P2 的 anchor-KL A/B（见 ROADMAP）。
+刷新 SOTA 的条件是 320 局 `mean_rank` 低于当前值，且面板干净（`panel_free` 与 `clean` 为真）。
+刷新后要同时更新 `data/baseline_sota.json`、`data/sota_pool.json`，并在 `DECISIONS.md` 登记。
 
-产物：`runs/az_entity_s73/REPORT.md`、`runs/eval_panel/az_entity_s73_panel.json`、
-`runs/eval_panel/{s61,s73}_seed740000.json`；panel JSON sha256 见 REPORT。
+### 2.2 已验证
 
-## 9. 能力门禁：vs engine bot（P0，2026-11-04 12:19）
+- 冒烟（2026-11-23）：`OUT=runs/_smoke_baseline SEED=99993 STOP_DECISIONS=1000000`，rc=0，1,014,726 decisions，
+  24 iterations，421 s；`illegal_actions=0`、`truncated_games=0`、`restarts=0`；冻结对手每轮约 4,100 个决策。
+  收尾的 96 局面板 rank 4.49 / top4 50%。
+- SOTA 之后训练栈的改动只有一次提交（`faae6f7`）：`parallel_collect.py` 删掉 comp 匹配奖励的辅助函数，
+  `process_pool.py` 加多冻结对手轮换；lockstep 主路径未改。
 
-口径：`quality_monitor.py`，8 席全是引擎 bot、**无人类盘面注入**，64 局，seed 620000。
+## 3. 血统
 
-| 模型 | mean_rank | top4 | win | death_strength_p50 | tier≥4 |
-|---|---:|---:|---:|---:|---:|
-| stage @40M（当前） | **1.844** | **98.4%** | 39.1% | 723 | 93.8% |
-| s73（50M 累计） | 1.875 | 98.4% | 40.6% | 738.5 | 95.3% |
+```text
+runs/az_stage300m_b13_base.pt                      （来源无记录）
+  → runs/az_stage300m_b13          eval/ckpt_080005726.pt    B13 的 80M 点
+  → runs/b15_16m_cap_ppo_100m      eval/ckpt_020043328.pt    干净 PPO 100M 的 20M 峰值
+  → runs/b15_16m_frozen_league_300m_v3   80M / 110M          冻结联赛（旧池成员）
+  → runs/b15_16m_frozen_league_110_anchor0   20M / 50M       取消 KL anchor
+  → runs/b15_16m_dynamic_frozen_block2   SOTA
+```
 
-- 8 人局随机 win=12.5%；模型对 bot 的 win≈40%（3.2× 随机），mean_rank≈1.85/8。
-- **判定**：`mean_rank ≤2.0`、`top4 ≥95%` 两条门禁**已通过**；`win ≥50%` 未达（8 人局
-  冠军本身方差大，64 局 SE≈6pp）。结论：**模型已经稳定压过 engine bot**；此前看到的
-  rank≈6.2 是「5 席人类 10k+ 盘面」面板，不是 bot 强度。
-- 用户指令（2026-11-04）：在稳定压过 bot 之前不考虑其它特性；按本数据，基本盘已达标，
-  后续新特性仍需先过 P0（或按用户指定更严的 win 门禁）。
-- 备注：segfault 恢复后（11:46）in-training eval ckpt 使用**进程内** decisions 命名，
-  40M 的 canonical 点需要一次 ckpt/记录重标（训练本身不受影响）。
+每一步的 sha256 都与下一步 `BLOCK_INFO` 里记录的值吻合，记在 `data/baseline_sota.json` 的 `files` 里。
+这 10 个权重文件是 `runs/` 下仅存的权重；其余 1,623 个权重与 npz 已在清理时删除，日志保留。
 
-## 8. 固定阵容脚本（2026-11-04 完整实现 + 脚本席接入 — 对手用途已取消）
+## 4. 动态冻结联赛的实际情况
 
-- **完整实现**（`scripts/comp_scripts.py`，commit `5d54814`）：`COMPS` 15→**28** 套
-  （roles.json 的 26 套 implementable 全覆盖：A–N + f_dragon + 13 套新 key）；V2 决策树对所有套生效
-  （核心窗口退出 `max(8, earliest core tier)`、`_v2_can_roll` hp>20/升后余 3 金、t2/t3–7 曲线升本、
-  核心∪载体∪enabler 不卖、t13+ 撤经济位、饰品按 spec.trinkets）。
-  探针 28 套 ×（hybrid/pure）×10 局：43,078 决策、**非法 0**、确定性 28/28；hybrid t15 Σ 62–314、
-  pure 49–86（纯脚本经济仍弱于 bot 兜底）。产物 `runs/comp_scripts/full_probe.json`、`docs/COMP_SCRIPTS_FULL.md`。
-- **正确接入**（commit `31d61bf`）：`--script-seats 0..3 --script-comps auto|A,C`；脚本席 =
-  `CompOpponentPolicy`（每 seat 独立 CompPolicy、固定阵容、hybrid）作为 lockstep 大厅的对手席
-  （seat 1..N），**只改对手分布，不改奖励/PPO 数学**；人类战团/镜像/轨迹注入均排除脚本席；
-  history 记录 `frozen_opponent/frozen_seats/frozen_decisions`。
-- **pilot A/B**（`docs/COMP_SCRIPT_AB.md`，seed 27401，s73 精确续训，各 10M）：
-  control dec/s 10,260；treatment dec/s 3,090（脚本席 8.23M 决策，**采集 3.3× 慢**，非法 0）。
-  512 局 seed 741024：treatment−control **rank −0.066**、strength +6.5、top4 −2.15pp；
-  96 局 seed 520000：**rank −0.240**、strength +61.5、survive12 +5.2pp。
-  **两面板方向偏好但都在噪声内（|Δ|<0.3），不能宣称改善；也无退化信号。**
-- **默认**：`--script-seats 0`（opt-in）。下一步：优化逐决策 `view_of` 的 CPU 成本
-  （缓存/仅关键决策调用），再做 ≥1024 对配对 A/B。
+2026-11-21 至 11-22 的做法：每块 10M decisions，从 SOTA 权重以 fresh optimizer 起训，冻结对手取当前 SOTA 或池成员，
+块末跑 320 局决定是否刷新。
 
+| 块 | 冻结对手 | 320 局 rank / top4 | 配方 | 判定 |
+|---|---|---|---|---|
+| block1 | 20M | 5.119 / 34.1% | 同 SOTA | 失败 |
+| **block2** | 20M | **4.4875 / 46.9%** | — | **SOTA** |
+| block3 | block2 | 4.766 / 42.2% | 同 SOTA | 失败 |
+| block4_v2 | block2 + 50M | 4.675 / 43.75% | **不同** | 失败 |
+| block5 | 50M + old80M | 4.522 / 48.1% | **不同** | 入池 |
+| block6 | old110M + block5 | 4.7125 / 43.4% | **不同** | 失败 |
+| block7 | block5 + old110M | 4.556 / 45.3% | **不同** | 失败 |
+| block8 | 50M + 20M | 4.7875 / 42.5% | **不同** | 失败 |
 
+「不同」指 block4_v2 到 block8 用的是 `faae6f7` 之后的 launcher，其中 `--move-guard 1`、`--human-board-sample auto`、
+`--anchor-beta 0.1`（全程）被写死，与 SOTA 的 0 / p75 / 0 相反（D-20261123-02）。
+所以只有 block3 是同配方对照；联赛本身有没有收益，目前没有干净的证据。
+11-23 的 `b15_16m_selfplay_block9`、`b15_16m_selfplay_block10_30m` 同样带着写死的值，没有见到 320 局记录。
+
+## 5. 已退役线路
+
+结论都已登记；细节在 `docs/_history/` 下各线路的设计文档。代码大多还在（主脚本顶层 import），基线中全部关闭。
+
+| 线路 | 结论 |
+|---|---|
+| 势函数奖励塑形、tier-target 奖励 | 通路有效、无可测收益（D-20261030-01、-03） |
+| BC 预训练 warm-start、全模型 BC / 蒸馏 | 强度或名次崩溃；BC 辅助正则中性（D-20261030-05，B09、B15） |
+| upgrade DPO、流派软偏置、move guard | s 系列曾采纳；SOTA 配方里全为 0（D-20261123-04） |
+| 镜像快照、镜像对手库、轨迹库 | 终审不通过，未启用 |
+| 强制升本、买卡规则、`comp_fit`、阵容脚本席、`comp_plan_bias` | 升本问题解决但其余中性或无效（B08–B14） |
+| 冻结克隆对手（B04） | 明确更差，157M 停 |
+| 长强局 advantage 加权（B06） | 目标指标变差，关闭 |
+| 阵容课程（B15） | 严格口径 0 合格；7 轮评审无一放行 |
+| 搜索蒸馏、搜索标签训练、ExIt、小专家课程 | 未迁移；搜索教师因 RNG 泄漏不可用 |
+| 复利 / 经济 / 战斗沙盒 | 完全不迁移 |
+| Firestone 混池、Firestone BC、12000 复盘 BC | 稀释高回合样本或无提升，不接入 |
+| 90M 外部模型、TavernAgent v0.3、GRPO pilot | 未超过 SOTA / 适配失败 / 无稳定信号 |
+
+反复出现的工程问题比算法问题更值得防：以为开了其实没开（`COMP_BUY_PARTNER` 没 export、ramp 没传入、
+辅助头的训练目标在进程间丢失）、评测与训练的环境变量不同源、评到错误的权重。
+launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈希，都是为了堵这类问题。
+
+## 6. 暂停中的线路
+
+- **B15 回放课程**：模块、脚本、测试保留（`hsbg/az/train/{comp_replay,comp_curriculum,target_*,replay_capture,
+  observed_offers,version_lock,free_protocol,upgrade_action_bias}.py`），默认关闭。评审记录在 `docs/_history/`。
+  它的 capture 数据（原 `artifacts/`，237 GB）已删除，重启用需要重新采集。
+- **GRPO pilot**：`scripts/grpo_comp_pilot.py`；结论是暂停不接入。
+- **实时代打**（`hsbg/live/`）：Windows 上的脚本式机器人，不加载模型，与训练栈没有代码连接。
+  `live_pilot.py`、`live_bridge_pilot.py`、`hsbg/live/turn_search_live.py` 目前 import 会失败（依赖仓库里不存在的模块）。
+
+## 7. 门禁现状（2026-11-23 实测）
+
+| 项 | 改前（HEAD `768c732`） | 改后 |
+|---|---|---|
+| `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败；932 项通过 | 相同 |
+| `pytest tests -q` | 1 个收集错误 + 27 项失败 | **19 项失败**，0 收集错误 |
+| `run_tavernbench.py --check` | 26/26 | 26/26 |
+| `train_baseline.sh --check` | — | 通过 |
+
+清理没有引入新的失败；减少的 9 项是 1 个收集错误、1 项随线路删除的测试、7 项因修复 `--help` 崩溃而通过的测试。
+
+### 7.1 Rust：1 项
+
+`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`：断言「无动作可做时 mask 全 False」，
+与 11-08 的空 mask 修复（付费饰品单买不起时强制放行 `A_CANCEL`）方向相反。哪边是对的还没有裁定。
+
+### 7.2 pytest：19 项
+
+| 数量 | 测试 | 原因 |
+|---:|---|---|
+| 9 | `test_sandbox_gate_action_buff`、`test_sandbox_hand_slot`、`test_sandbox_trinkets` | 沙盒模块（只作为 `infer_search.py` 的依赖保留）的行为断言 |
+| 6 | `test_human_arena_ui`、`test_human_arena_undo`、`test_human_arena_v2` | 断言的是旧的 HTML 文本 |
+| 1 | `test_fast_injection::test_fast_inject_stdlib_backend_identical` | **fast 注入路径与参考路径不一致**；基线用的是 fast 路径 |
+| 1 | `test_az_ppo::test_ppo_trainer_state_roundtrip` | 仅凭 trainer 状态重建 `PPOConfig` 失败（`comp_match_schema` 是构造后加的属性） |
+| 1 | `test_ceiling_aux::test_attach_ceiling_head_zero_init` | 测试还按 1 维头写，实现已是 4 维 |
+| 1 | `test_move_guard::test_lockstep_meta_has_guard_stats` | `move_guard=0` 时的 meta 断言 |
+
+`test_fast_injection` 这一项与当前方法直接相关，应最先查清（见 [ROADMAP.md](ROADMAP.md) P0）。
+
+## 8. 未决风险
+
+1. **搜索的 RNG 泄漏**。`hsbg/az/search.py`、`belief.py`、`train/infer_search.py` 在 `game.copy()` 之后不重播种，
+   搜索世界与真实对局共享同一条随机流：搜索里 Refresh 看到的商店就是真实对局随后会刷出的商店，战斗与 Discover 同理。
+   另有残余隐藏信息（对手奥秘、饰品、任务计数、共享卡池）没有被 determinization 覆写。
+   在修复并加上「随机流独立」的测试之前，搜索不能用作教师，基于搜索的诊断也要打折看。
+2. **SOTA 的统计基础**。单个 320 局面板、没有 CI；block5 与它未必可分。
+3. **强度差距**。按 `docs/_history/BOARD_PROBLEMS.md` 的口径（10 月底的模型），t15 强度约为真实 10k+ 玩家的 3–4%；
+   当前 SOTA 没有用同一口径重新量过。
+4. **训练侧的 cap 只有文档依据**（§2）。
+5. **两个数据版本并存**。引擎是 37.0.2.256589，模型的卡牌文本表来自 37.0.0（`data/p2/cards_37.json`），
+   2832 张卡的条目不同。改动这张表等于换基线。
+6. **训练入口的参数面**。342 个 argparse 参数里约 260 个属于默认关闭的退役线路。它们在基线里全是 0，
+   但任何一次误开都会让块偏离配方。
+7. **纯自博弈采集不可用**（32 个 actor OOM，16 个起来后没有第一个 iteration）。要走自对弈需要换采集路径。
+8. **fork 基点的记录对不上**。`rust/FORK.md` 写上游 commit `1c2086a` 是 TavernGym 1.1.0，
+   而本地那份同 commit 的快照里 `Cargo.toml` 是 1.0.0。没有上游 checkout 可以核对。
+9. **人类数据的授权没有记录**。`data/real_library/obs/`（Firestone 脱敏副本）等数据的使用许可与再分发条款在仓库里查不到。
+10. **37.0.2 的引擎数据无法在仓库内重新生成**（本机没有对应的 hsdata 快照）。
+
+## 9. 本地文件
+
+不入库、但基线依赖的文件：
+
+| 文件 | 用途 | 备份 |
+|---|---|---|
+| `data/real_library/library_real_quasi_full.jsonl` | 训练用的人类盘面库 | `checkpoints/baseline_sota_block2/inputs/` |
+| `data/real_library/library_real_degraded.jsonl` | 训练内评测的默认库 | 同上 |
+| `runs/` 下 10 个权重（§3 与 §1.3） | SOTA、池成员、血统锚点 | SOTA 的两个在 `checkpoints/baseline_sota_block2/` |
+| `runs/b15_search_eval/`、`runs/sota_eval/`、`runs/eval_panel/`、`runs/b15_sota_report/` | 评测证据 | 无 |
+
+`checkpoints/` 被 `.gitignore` 排除，备份只在本机。换机器时拷过去，再跑 `python scripts/baseline.py check`。
+`_incoming/`（第三方外部资产，已评估为不接入）留在本机，不入库。
+
+## 10. 仓库卫生（清理后）
+
+- 入库文件 2844 → 765，入库体积 472.5 MB → 40.6 MB。`scripts/` 下不再有整仓镜像，只剩 110 个入口与工具脚本。
+- `docs/` 顶层 42 份现行文档，126 份在 `_history/`。现行文档之间没有断链。
+- `runs/` 7.6 GB：10 个权重（0.74 GB）加旧实验的日志；`data/` 1.2 GB；`artifacts/` 已清空。
+- 已知遗留：`hsbg/live/` 的 3 个 import 断链文件；保留代码的 docstring 里约 20 处提到已删除的脚本；
+  `.git` 里 443 MB 松散对象未 gc。

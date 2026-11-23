@@ -35,7 +35,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SPEC = os.path.join(ROOT, "data", "comp_bias.json")
 
-#: 打分常量（与文档一致；改这里要同步 docs/B14_DESIGN.md）
+#: 打分常量（与文档一致；改这里要同步 docs/_history/B14_DESIGN.md）
 W_BEN = 0.5
 W_LOOP = 0.25
 W_AMP = 0.5

@@ -2,7 +2,7 @@
 
 目的
 ----
-完整游戏里「终局名次」对施法缩放**没有梯度**（``docs/SCALING_SIGNAL.md``：控制存活后
+完整游戏里「终局名次」对施法缩放**没有梯度**（``docs/_history/SCALING_SIGNAL.md``：控制存活后
 r≈0），而人类强度 99% 来自缩放（``runs/ceiling_probe/REPORT.md``）。所以先在一个
 **只有金币与酒馆**的 MDP 里学会「金币 → 载体 → 施法 → 复利」，再回到完整游戏。
 
@@ -34,7 +34,7 @@ r≈0），而人类强度 99% 来自缩放（``runs/ceiling_probe/REPORT.md``�
     让"买这张牌抬了多少身材"立刻有梯度。
   - ``--sandbox-reward-mix "tier:0.1,carrier:0.2,tavern:0.05,spells:0.05,gold:0.02"``
     在每回合奖励上加 tier / 载体数 / 酒馆永久 buff / 施法数 / 剩余金币项。
-- **金币**（``--gold-mode``，见 ``docs/COMPOUND_INCOME.md``）：
+- **金币**（``--gold-mode``，见 ``docs/_history/COMPOUND_INCOME.md``）：
   - ``fixed``（默认，= 旧的 ``set``）：每回合开始把 seat 0 的金币**重置**为
     ``--gold-per-turn N``。这是与真实经济的主要偏差（真实收入会随饰品/载体增长）。
   - ``add``：**不覆写**引擎收入，在本回合引擎给的金币上再加
@@ -57,7 +57,7 @@ r≈0），而人类强度 99% 来自缩放（``runs/ceiling_probe/REPORT.md``�
 - **闸门 2：酒馆永久 buff 可 farm**（``--tavern-buff-scale S``，默认 1.0 = 引擎原样）：
   把「酒馆永久 buff 的增量」（``stats.tavern_atk/tavern_hp`` + 元素/种族两项）在
   **酒馆侧显式加乘数**。**这是 Python 侧的近似实现**（不改 Rust，见
-  ``docs/GATE_ACTION_BUFF.md`` §2）：引擎的计量器 ``stats.tavern_*`` 保持 1×，
+  ``docs/_history/GATE_ACTION_BUFF.md`` §2）：引擎的计量器 ``stats.tavern_*`` 保持 1×，
   沙盒在「回合开始刷新后」与「每次 Refresh 之后」把每张酒馆随从的永久 buff 部分
   按 ``S×`` 补足（用 ``debug edit_minion`` 直接加 ``(S−1)×aura``），因此
   买走的就是「S 倍酒馆 buff」的随从；同回合内新产生的 buff 增量只按 1× 计
@@ -215,7 +215,7 @@ class SandboxConfig:
     #: 让策略愿意升到 t5/t6 —— Titus/Drakkari 是 tier5、Gatekeeper 是 tier6，
     #: tier 不够就根本刷不到这几张放大器（完整对局实测 tier p50 只有 4）。
     tier_reward_coef: float = 0.0
-    # ── exp_growth 奖励参数（"几何级数/指数成长"口径；见 docs/COMP_LINES_TINY.md §3）
+    # ── exp_growth 奖励参数（"几何级数/指数成长"口径；见 docs/_history/COMP_LINES_TINY.md §3）
     #: 终局强度的权重 w1（``L_T = log1p(Σ_T)/log1p(strength_ref)``）
     growth_w_final: float = 1.0
     #: 超线性增长权重 w2：``Σ_{t>=growth_from} max(0, ΔlnΣ_t − growth_slope_base)``。
@@ -237,7 +237,7 @@ class SandboxConfig:
     #: 饰品（Trinket）开关：``None`` = 引擎默认（第 6 回合小饰品 / 第 9 回合大饰品，
     #: 每档 4 选 1，**与改动前的沙盒逐位一致**）；``True`` = 显式钉住 6/9 回合 + 4 选项；
     #: ``False`` = 关掉饰品（两个阈值推到 999）。饰品选择在引擎里是
-    #: ``Pending::Trinket``，编码为 ``Choose(0..3)`` = 动作 30..33（见 docs/COMP_LINES_TINY.md §2）。
+    #: ``Pending::Trinket``，编码为 ``Choose(0..3)`` = 动作 30..33（见 docs/_history/COMP_LINES_TINY.md §2）。
     trinkets: Optional[bool] = None
     #: ``True`` = 开局 tier6 + 升级免费（与 ``engine_ceiling_probe --cheat tier6``
     #: 同口径：``upgrade_costs=[0]*6`` + 每回合 ``debug set_player tier=6``）。
@@ -751,7 +751,7 @@ class EconomySandbox:
                 gold = min(int(self.cfg.gold_cap), gold)
             cmd["gold"] = int(gold)
         self.g.debug(json.dumps(cmd))
-        # 度量：本回合注入项 + 回合开始的实际金币（Σ/金币 分母；见 docs/COMPOUND_INCOME.md）
+        # 度量：本回合注入项 + 回合开始的实际金币（Σ/金币 分母；见 docs/_history/COMPOUND_INCOME.md）
         self._turn_gold_income = int(n)
         self._turn_gold_start = int(self._gold())
         # 闸门 1：本回合的有效动作上限 = base + floor(回合开始金币 / K)（K=0 → base）
@@ -991,7 +991,7 @@ class EconomySandbox:
 
         **默认走 ``player_json`` 快路径**（实测 0.10 ms / 次，``view()`` + ``json.loads``
         是 0.99 ms / 次）：``measure()`` 每回合末调用一次，是沙盒最大的单点开销之一。
-        两者的字段逐项等价（见 ``docs/SANDBOX_ECON.md`` §2）：
+        两者的字段逐项等价（见 ``docs/_history/SANDBOX_ECON.md`` §2）：
         board/stats/gold/tier 全是原始 int；唯一需要换算的是 board 的 ``card`` 是
         **cid（卡序号）**，用 ``catalog_json`` 的 ``cid → id`` 表映射（缓存）；
         饰品 id 需要 ``view()``，按 raw ``trinkets``（eid 列表）做缓存，
@@ -1072,7 +1072,7 @@ class EconomySandbox:
             "refreshes": int(st.get("refreshes") or 0),
             # 金色卡（三连奖励的产物）：真实高强战团 62.1% 身材来自 ``_G``
             "goldens": int(sum(1 for m in board if bool(m.get("golden")))),
-            # 收入度量（Σ/金币 的分母；docs/COMPOUND_INCOME.md）：
+            # 收入度量（Σ/金币 的分母；docs/_history/COMPOUND_INCOME.md）：
             #   gold_income = 本回合沙盒**注入**的金币（不含引擎自然/饰品收入）
             #   gold_start  = 本回合开始实际拿到的金币（= 引擎补币 + 饰品回合开始收入 + 注入）
             "gold_income": int(self._turn_gold_income),
@@ -1429,7 +1429,7 @@ def growth_shape(sigma_by_turn: Dict[int, int], *,
     | ``growth_dlog_late_mean`` | t ≥ ``late_from`` 的 Δln(1+Σ) 均值（每回合对数斜率） |
     | ``growth_exp_ratio`` | ``exp(growth_dlog_late_mean)`` = 指数段每回合的几何倍数 |
 
-    真实人类基线（10k+ 局，``docs/CARRIER_SCALING.md``）：t12 Σ=4458、t15 Σ=26516
+    真实人类基线（10k+ 局，``docs/_history/CARRIER_SCALING.md``）：t12 Σ=4458、t15 Σ=26516
     → ``ratio_12_15 = 5.95``、``growth_dlog_late_mean ≈ ln(5.95)/3 = 0.59``。
     """
     turns = sorted(int(t) for t in sigma_by_turn)
@@ -1637,7 +1637,7 @@ def summarize(episodes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         "carrier_rate": float(np.mean([1.0 if float(e.get("carriers_t15") or 0) > 0 else 0.0
                                        for e in episodes])) if episodes else 0.0,
         "carriers_p50": _pct(col("carriers_t15"), 50),
-        # 「载体在场回合数」= 该局 boards 上至少 1 张载体的招募末回合数（docs/CARRIER_SCALING.md §4）
+        # 「载体在场回合数」= 该局 boards 上至少 1 张载体的招募末回合数（docs/_history/CARRIER_SCALING.md §4）
         "carrier_turns_mean": float(np.mean([
             sum(1 for r in (e.get("rows") or []) if int(r.get("carriers") or 0) > 0)
             for e in episodes])) if episodes else 0.0,
@@ -1648,7 +1648,7 @@ def summarize(episodes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         "return_mean": float(np.mean(col("return"))) if episodes else 0.0,
         "decisions_mean": float(np.mean(col("decisions"))) if episodes else 0.0,
     }
-    # ── 收入 / Σ 每金币（docs/COMPOUND_INCOME.md 的核心口径）────────────────
+    # ── 收入 / Σ 每金币（docs/_history/COMPOUND_INCOME.md 的核心口径）────────────────
     # 分母 = 整局拿到的金币（``gold_total_income``）；分子用 t12 Σ（与文档的 2.9 / 9.9
     # 同口径）与 t15 Σ 各报一次。
     if any("gold_total_income" in e for e in episodes):
@@ -1670,7 +1670,7 @@ def summarize(episodes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             if episodes else 0.0
     # 「目标流派核心牌在场数」只有在环境配了 ``core_ids`` 时才出现（默认不新增键）：
     # 核心牌 = ``data/scaling/compound_cards.json`` 里该流派的核心集（见
-    # docs/COMPOUND_CHAINS.md）。度量口径与 ``carriers`` 完全平行。
+    # docs/_history/COMPOUND_CHAINS.md）。度量口径与 ``carriers`` 完全平行。
     if any("core_t15" in e for e in episodes):
         cc = col("core_t15")
         out["core_t15_p50"] = _pct(cc, 50)
@@ -1781,7 +1781,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--tavern-buff-scale", dest="tavern_buff_scale", type=float,
                     default=1.0,
                     help="闸门 2：酒馆永久 buff 的增量整体缩放（1.0 = 引擎原样；"
-                         ">1 = 上界探针，Python 侧近似实现，见 docs/GATE_ACTION_BUFF.md）")
+                         ">1 = 上界探针，Python 侧近似实现，见 docs/_history/GATE_ACTION_BUFF.md）")
     ap.add_argument("--num-players", type=int, default=8)
     ap.add_argument("--sandbox-reward", dest="reward", default="log_strength",
                     choices=["log_strength", "auc_strength", "final_strength",

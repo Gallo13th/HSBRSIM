@@ -182,7 +182,7 @@ python scripts/human_arena.py --to-npz runs/human_play --npz-out data/human_bc/h
 # 可选 --skip-hero-select：过滤英雄选择阶段
 ```
 
-输出 npz 的字段与 `scripts/train_compound_bc.py::load_npz` 对齐：`obs (n,3351)` float32
+输出 npz 的字段按 BC 数据格式（合并布局，前 3227 浮点 + 后 124 卡牌 id）：`obs (n,3351)` float32
 （前 3227 观测 + 后 124 卡牌 id）、`cards int16`、`mask (n,245) bool`、`action int64`、
 `turn/tier/gold/episode_id`；另存 `features float16` 便于复用现有工具。
 训练时按 `--data <npz>` 直接读，`episode_id` 用于按局切 holdout。

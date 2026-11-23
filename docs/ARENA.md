@@ -1,5 +1,7 @@
 # TavernArena 在线竞技场接入
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+
 > 目标：用本仓库训练出的 checkpoint，在 TavernArena（`https://rizling.top`）的在线环境里做评估。
 > 模型完全本地推理，**只上传动作**；密钥只从环境变量 `ARENA_API_KEY` 读取，绝不入库。
 

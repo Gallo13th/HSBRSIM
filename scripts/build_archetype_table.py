@@ -9,7 +9,7 @@
 - ``data/archetype/archetype_table.json``：每流派的**动作偏好表**（按 turn 分桶：
   买哪些卡 / 何时升 tier / 何时 reroll / 战团种族构成）+ 全局基线（用于算相对增益）；
 - ``data/archetype/archetype_metrics.json``：分组交叉验证指标 + 标签分布（写进
-  ``docs/ARCHETYPE_BIAS.md`` 的数字来源）。
+  ``docs/_history/ARCHETYPE_BIAS.md`` 的数字来源）。
 
 特征口径（训练 = 推理）
 =======================
@@ -784,7 +784,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--max-turn", type=int, default=15)
     ap.add_argument("--hero-vocab", type=int, default=0,
                     help="英雄 one-hot 词表大小 K（默认 0=不用；实测 K>=8 会过拟合，"
-                         "见 docs/ARCHETYPE_BIAS.md §分类器消融）")
+                         "见 docs/_history/ARCHETYPE_BIAS.md §分类器消融）")
     ap.add_argument("--no-hero", action="store_true",
                     help="等价于 --hero-vocab 0（保留旧消融入口）")
     ap.add_argument("--class-weight", type=int, default=0, choices=[0, 1],

@@ -121,7 +121,7 @@ def log_strength_from_features(features: Any) -> np.ndarray:
     """features[n,3227] → ``L(Σ) = log1p(Σ)/log1p(30000)``（与沙盒/叶值同一曲线）。
 
     只用于「0.7·强度 + 0.3·名次」的终局强度项；要求 features 是**原始编码**
-    （未做输入标准化）。Σ 用 ``docs/ECONOMY_SANDBOX.md`` §1 的 board 块口径：
+    （未做输入标准化）。Σ 用 ``docs/_history/ECONOMY_SANDBOX.md`` §1 的 board 块口径：
     ``board[i,0] > 0.5`` 表示有随从，atk/hp 乘以 10 还原。
     """
     arr = np.asarray(features, dtype=np.float32)
@@ -322,7 +322,7 @@ class CollectConfig:
     temperature: float = 1.0       # 网络采样温度（logits / τ）
     pi_epsilon: float = 0.0        # mixed 行为分布中网络概率权重 ε
     #: ── 搜索作为行为策略（μ=(1−ε)π+ε·π_search；默认 0 = 关闭、逐位等价旧路径）──
-    #: 见 ``hsbg/az/train/behavior_mix.py`` 与 ``docs/BEHAVIOR_MIX_PPO.md``。
+    #: 见 ``hsbg/az/train/behavior_mix.py`` 与 ``docs/_history/BEHAVIOR_MIX_PPO.md``。
     #: 关键决策点以概率 ``behavior_mix_eps`` 用 ``InferSearcher`` 的 π_search 采样；
     #: records 额外写 ``logp_mu``/``logp_pi``，PPO 的 ratio 分母改用 ``logp_mu``。
     behavior_mix_eps: float = 0.0
@@ -350,7 +350,7 @@ class CollectConfig:
     #: 单座位单回合决策数上限（超过且 EndTurn 合法则强制结束回合；0=关闭）。
     #: 未训练网络容易陷入 Play/Cancel 循环，默认 40 保证采集/评测能走到终局。
     max_actions_per_turn: int = 40
-    #: ── 换位去抖守卫（默认关闭；见 docs/MOVE_GUARD.md）──
+    #: ── 换位去抖守卫（默认关闭；见 docs/_history/MOVE_GUARD.md）──
     #: True=采样前清掉「逆换位 / 重复超限 / 本回合换位超 cap」的 Move 动作位，
     #: 再按剩余合法动作采样。**默认 False = 不构造守卫、不碰 mask、不新增
     #: record/meta 字段，与旧路径逐位等价。**
@@ -379,7 +379,7 @@ class CollectConfig:
     trajectory_p: float = 0.0
     #: 回合末场面快照镜像库（目录）、镜像座位数（给 seat 1..N 注入）与每座位每回合注入概率。
     #: 默认关闭（mirror_p=0）：走引擎 `Game.apply_turn_snapshots`，见
-    #: docs/MIRROR_SNAPSHOT_DESIGN.md 与 hsbg/az/train/mirror_snapshots.py。
+    #: docs/_history/MIRROR_SNAPSHOT_DESIGN.md 与 hsbg/az/train/mirror_snapshots.py。
     mirror_snaps: str = ""
     mirror_seats: int = 0
     mirror_p: float = 0.0
@@ -420,9 +420,9 @@ class CollectConfig:
     leaf_wait_ms: float = 2.0
     #: 动作序列辅助任务：采集侧是否产出 turn 内动作 multi-hot 标签（``seq_target``）。
     #: **默认 False = 不产出、不占内存**（records→batch→loss 与旧路径完全一致）；
-    #: 打开后 batch 会多 ``[n,245] uint8`` 标签，见 docs/ACTION_SEQUENCE_AUX.md。
+    #: 打开后 batch 会多 ``[n,245] uint8`` 标签，见 docs/_history/ACTION_SEQUENCE_AUX.md。
     seq_aux: bool = False
-    #: ── 势函数奖励塑形（默认关闭；见 docs/REWARD_SHAPING.md）──
+    #: ── 势函数奖励塑形（默认关闭；见 docs/_history/REWARD_SHAPING.md）──
     #: λ：塑形系数。**0 = 关闭**：不读状态、不写 record，采集/打包/GAE 与旧路径逐位一致。
     shaping_coef: float = 0.0
     #: 塑形折扣 γ_s；**None（默认）= 跟随训练 γ**（``PPOConfig.gamma``，当前 1.0）。
@@ -437,7 +437,7 @@ class CollectConfig:
     shaping_mode: str = "sigma"
     #: 逗号分隔的 tier 奖励表，**按 tier 直接索引**（索引 0 为占位；越界按 0）。
     shaping_tier_bonus: str = "0,0,20,60,150,400,900"
-    #: ── 等级进度奖励（tier-target，默认关闭；见 docs/TIER_TARGET.md）──
+    #: ── 等级进度奖励（tier-target，默认关闭；见 docs/_history/TIER_TARGET.md）──
     #: 系数：**0 = 关闭**（不读状态、不写 record、不新增 meta 键，旧路径逐位一致）。
     #: 非 0 时在 learner 每个新回合起点按 ``tier_target_table`` 检查 tier：
     #: 未达标扣 ``coef*tier_penalty``，首次达标一次性加 ``coef*tier_bonus``。
@@ -552,7 +552,7 @@ class CollectConfig:
     tier_bonus: float = 0.15
     #: 目标曲线 ``turn:tier``（逗号分隔），默认 ``7:4,9:5,12:6``。
     tier_target_table: str = "7:4,9:5,12:6"
-    #: ── 流派（archetype）软偏置（默认关闭；见 docs/ARCHETYPE_BIAS.md）──
+    #: ── 流派（archetype）软偏置（默认关闭；见 docs/_history/ARCHETYPE_BIAS.md）──
     #: 系数：**0 = 关闭**（不构造对象、不碰 logits、不新增 meta 键，旧路径逐位等价）。
     #: 建议 0.5–2.0：对「当前流派在当前 turn 的偏好动作」加 ``coef * 相对增益`` 的 logit，
     #: **只加不减、不屏蔽任何合法动作**（PPO 仍可偏离）。
@@ -579,7 +579,7 @@ class CollectConfig:
     #: 记录行为策略 logprob（配合 collect 侧 bias）：写 logp_mu=log μ(a)（PPO ratio 分母）
     #: 与 logp_pi=log π(a)（KL/approx_kl 口径）。默认 0 = 不写字段（逐位等价）。
     record_logp_mu: int = 0
-    #: ── 经济（金币）课程（默认 none + 1.0 = 逐位等价；见 docs/CURRICULUM_SCALING.md）──
+    #: ── 经济（金币）课程（默认 none + 1.0 = 逐位等价；见 docs/_history/CURRICULUM_SCALING.md）──
     #: 阶段名（none/warmup/anneal）只用于 meta/history 记录；采集侧真正用的是
     #: ``curriculum_gold_mult``（训练入口按累计 decisions 求值后的**当前**倍数）。
     curriculum_stage: str = "none"
@@ -596,7 +596,7 @@ class CollectConfig:
 # ══════════════════════════════════════════════════════════════════════════
 # 4b. 对手强度课程（human-board 席数/概率/分位按累计 learner decisions 爬坡）
 #
-# 动机（docs/BOARD_RAMP.md）：s15 的训练分布是「5 席 × p0.9（fidelity=full）」，
+# 动机（docs/_history/BOARD_RAMP.md）：s15 的训练分布是「5 席 × p0.9（fidelity=full）」，
 # 200 局 tier 分布 t1..t6 = 822/706/483/96/3/3 回合 —— 模型整局停在 tier1–3；
 # 规则教师（scripts/carrier_teacher.py）在同分布下 0/200 局活到 t12，在 7-bot
 # 宽松分布下能活到 t12。载体（11 张施法成长随从）多在 tier4–6，所以「对手太强
@@ -1227,7 +1227,7 @@ class PPOConfig:
     bc_samples_path: str = ""
     #: 每个 PPO（微）minibatch 抽取并编码的 BC 样本数。
     #: 默认 128（原 256）：BC 前向与 PPO 主前向同图编译时，128 的固定形状更省时，
-    #: 且实测分层 BC loss 与 256 无实质差异（见 docs/BC_AUX.md §12）。
+    #: 且实测分层 BC loss 与 256 无实质差异（见 docs/_history/BC_AUX.md §12）。
     bc_batch: int = 128
     #: BC 采样周期：1=每个 PPO 微批都算（默认）；N>1 时每 N 个微批算一次 BC，
     #: 同时把该步的 BC 权重乘 N 以保持等效平均权重（``bc_coef * N``）。
@@ -1242,7 +1242,7 @@ class PPOConfig:
     #: 1=编（默认，见 docs/TRAINING_COMPILE.md）；0=BC 保持 eager（A/B 基线）。
     bc_compile: int = 1
     #: upgrade 子集 one-sided DPO 正则（自我对比：chosen=人类 upgrade 动作，
-    #: rejected=当前策略 masked argmax；见 docs/DPO_UPGRADE.md）。
+    #: rejected=当前策略 masked argmax；见 docs/_history/DPO_UPGRADE.md）。
     #: **0 = 关闭（默认）**：不加载 upgrade 池、不采样、不算 loss，stats 里不出现
     #: ``dpo_*`` 字段（与未接 DPO 的旧版本逐位等价）。>0 时每 ``dpo_every`` 个
     #: iteration 抽 ``dpo_batch`` 条 upgrade 样本，把 ``dpo_coef * dpo_pair_loss``
@@ -1260,7 +1260,7 @@ class PPOConfig:
     #: upgrade 样本池路径（默认仓库 ``data/firestone_bc/bc_samples.jsonl.gz``）：
     #: 只读 ``action_type=="upgrade"`` 的行（见 :mod:`hsbg.az.train.dpo_upgrade`）。
     dpo_samples: str = "data/firestone_bc/bc_samples.jsonl.gz"
-    #: **场面题**监督（``docs/RESEARCH_PLAN_V2.md`` §4.1 / ``docs/BOARD_PROBLEMS.md``）：
+    #: **场面题**监督（``docs/_history/RESEARCH_PLAN_V2.md`` §4.1 / ``docs/_history/BOARD_PROBLEMS.md``）：
     #: 在自对弈关键局面（每回合起点 + 决策分叉点）上用人类参考动作分布做 soft-label CE。
     #: **0 = 关闭（默认）**：不加载题目池、不采样、不前向新头、stats 里不出现
     #: ``problem_*`` 字段（与旧版逐位等价）。>0 时每个 iteration 抽 ``problem_batch``
@@ -2000,7 +2000,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
         raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_estimator!r}")
     if adv_mode not in ("gae", ""):
         # 幂率/几何核：替换 GAE 内部时间核；GAE 默认路径完全不进这里，
-        # records/meta 与旧版逐位一致（见 docs/CREDIT_ASSIGNMENT.md）。
+        # records/meta 与旧版逐位一致（见 docs/_history/CREDIT_ASSIGNMENT.md）。
         mode = "geom" if adv_mode == "geom" else "power"
         advantages, returns, _diag = compute_credit(
             rewards, values, dones, mode=mode, gamma=float(gamma),
@@ -3843,7 +3843,7 @@ def _normalize_pi(result: Any, mask: np.ndarray) -> Optional[np.ndarray]:
     return masked_normalize(arr, np.asarray(mask, dtype=bool))
 
 
-#: 复利结构先验的目标卡（放大器 + 引擎卡；与 docs/CHAIN_FUNNEL.md §7 同口径）
+#: 复利结构先验的目标卡（放大器 + 引擎卡；与 docs/_history/CHAIN_FUNNEL.md §7 同口径）
 _REP_AMP_IDS = frozenset({
     "BG25_354", "BG25_354_G", "BG26_ICC_901", "BG26_ICC_901_G",
     "BG36_640", "BG36_640_G",
@@ -4057,7 +4057,7 @@ class PPOSelfPlayPolicy(Policy):
         self.forced_actions = 0
         self.search_calls = 0
         self.search_failures = 0
-        # 换位去抖守卫（默认关闭 -> 不构造对象、零开销；见 docs/MOVE_GUARD.md）
+        # 换位去抖守卫（默认关闭 -> 不构造对象、零开销；见 docs/_history/MOVE_GUARD.md）
         # 强制升本守卫（默认关闭 -> 恒等，逐位不变）
         self._fguard = ForcedUpgradeGuard(self.config)
         self._cguard = CompBuyBias(self.config)
@@ -4117,7 +4117,7 @@ class PPOSelfPlayPolicy(Policy):
                                      self.config, "move_repeat_limit",
                                      DEFAULT_MOVE_REPEAT_LIMIT)))
                        if bool(getattr(self.config, "move_guard", False)) else None)
-        # 流派软偏置（默认 coef=0 -> 不构造对象、零开销；见 docs/ARCHETYPE_BIAS.md）
+        # 流派软偏置（默认 coef=0 -> 不构造对象、零开销；见 docs/_history/ARCHETYPE_BIAS.md）
         self._abias = None
         _ab_coef = float(getattr(self.config, "archetype_bias_coef", 0.0) or 0.0)
         if _ab_coef > 0.0:
@@ -5467,7 +5467,7 @@ __all__ = [
     "PPOSelfPlayPolicy",
     "collect_ppo_batch",
     "aggregate_archetype_bias",
-    # ── 对手强度课程（docs/BOARD_RAMP.md）──
+    # ── 对手强度课程（docs/_history/BOARD_RAMP.md）──
     "BOARD_RAMP_MODES",
     "BOARD_RAMP_QUANTILES",
     "BOARD_RAMP_SURVIVE_TURN",

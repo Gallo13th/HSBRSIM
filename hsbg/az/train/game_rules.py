@@ -1,6 +1,6 @@
 """游戏规则覆盖（A/B 实验）：通过引擎配置 JSON 传参，默认无覆盖（逐位等价）。
 
-目前只支持 ``tier_upgrade_discount``（docs/ECONOMY_CEILING.md §5 的「降升级费」实验）；
+目前只支持 ``tier_upgrade_discount``（docs/_history/ECONOMY_CEILING.md §5 的「降升级费」实验）；
 由环境变量 ``HSBG_TIER_UPGRADE_DISCOUNT`` 控制（未设置/0 = 原行为）。
 """
 from __future__ import annotations

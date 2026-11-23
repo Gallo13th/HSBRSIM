@@ -3,7 +3,7 @@
 # `--bot-panel-games` 完全一致（seed 620000 / move-guard 1 / cap 3 / repeat 2）。
 #
 # 用途：终点判定时把局数放大到 384，让「长且强」子集样本 n 从 ~7 提到 ~28
-# （docs/B03_DESIGN.md §5.2 要求 n>=24 才算统计可读）。
+# （docs/_history/B03_DESIGN.md §5.2 要求 n>=24 才算统计可读）。
 #
 # 用法：bash scripts/eval_bot_panel.sh <checkpoint> <run_tag> [games] [seed]
 #   例：bash scripts/eval_bot_panel.sh runs/az_stage300m_b01/snapshots/step_004451/model.pt \

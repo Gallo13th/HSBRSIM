@@ -5,8 +5,8 @@
 > 单点噪声当结论、杀掉别人在跑的训练。
 >
 > 本文是 [AGENTS.md](../AGENTS.md) §4「写范围」的**扩展与操作化**，不修改其契约。
-> 事实底稿在 [PROJECT_MEMORY.md](PROJECT_MEMORY.md)；决策流水在 [DECISIONS.md](DECISIONS.md)；
-> 实验台账在 [EXPERIMENTS.md](EXPERIMENTS.md)。
+> 事实底稿在 [PROJECT_MEMORY.md](_history/PROJECT_MEMORY.md)；决策流水在 [DECISIONS.md](DECISIONS.md)；
+> 实验台账在 [EXPERIMENTS.md](_history/EXPERIMENTS.md)。
 
 ---
 
@@ -75,7 +75,7 @@
 
 ---
 
-## 3. 实验台账（`docs/EXPERIMENTS.md`）
+## 3. 实验台账（`docs/_history/EXPERIMENTS.md`）
 
 所有**占过 GPU/CPU 的 run**（含失败、含 40 iter 的 A/B）都进表；不训练的评测/审计/数据构建
 放在台账 §3「评测 / 审计（不训练，不占 GPU）」小节。
@@ -101,7 +101,7 @@
 ### 4.1 必读的 5 个文件（按顺序，约 20 分钟）
 
 1. [AGENTS.md](../AGENTS.md) — 契约、命令、写范围、验收。
-2. [PROJECT_MEMORY.md](PROJECT_MEMORY.md) — 目标/主指标/当前配方/已证伪路线/数据资产。
+2. [PROJECT_MEMORY.md](_history/PROJECT_MEMORY.md) — 目标/主指标/当前配方/已证伪路线/数据资产。
 3. [AGENT_TEAM.md](AGENT_TEAM.md)（本文）§4–§6 — 禁止事项 + 门禁 + 一致性守则。
 4. [DECISIONS.md](DECISIONS.md) **最近 3 条** — 上一阶段为什么这么改；再看 `状态: 观察中` 的条目。
 5. 当前 run 的**现场**：`ps -eo pid,etime,cmd | grep train_entity_sync | grep -v grep` +
@@ -130,7 +130,7 @@
    一个 A/B 只允许一个预注册判据、一次检验。
 4. **不许用 64 局 human 面板下结论**（SE ≈ 0.35，能"证明"任何东西）；256 局只用于**监控**，
    正式判定要 512 局或 exam 2,048 配对。
-5. **不许把开发面板 420000 当封存 exam**；它已被反复查看（[REVIEW_PLATEAU.md](REVIEW_PLATEAU.md) §1）。
+5. **不许把开发面板 420000 当封存 exam**；它已被反复查看（[REVIEW_PLATEAU.md](_history/REVIEW_PLATEAU.md) §1）。
    封存判定用 730001/730513/731025/731537，且同一 checkpoint 不得在 exam 上选了再看。
 6. **不许把 `--human-board-fidelity full` 说成「真实完整状态」**：它是「准完整可得字段」，
    仍是 board+hand+部分 counters（gold/gems/attachments/player counters/shop 不可得）。
@@ -158,7 +158,7 @@
 
 > **不追 0.1 名次的统计裁决**：512 局的单模型 SE 是 0.09–0.17，n=2048 的 MDE 是 0.0898。
 > 所以「+0.10」这个量级的判定必须靠**工程判据**（点估计 + CI 上界 + 机制指标 + 硬约束），
-> 不要指望 p 值，也不要用更多局数去换一个「显著」（[REVIEW_PLATEAU.md](REVIEW_PLATEAU.md) §3、§6）。
+> 不要指望 p 值，也不要用更多局数去换一个「显著」（[REVIEW_PLATEAU.md](_history/REVIEW_PLATEAU.md) §3、§6）。
 
 ### 5.2 A/B 的最低工艺
 
@@ -247,7 +247,7 @@
 1. **把「配置级暴露率」当实测**（§2.4 的 ≈41–64% 是推算；审计值只有 4.59%）。
 2. **把 `fidelity=full` 当真实完整状态**（gold/gems/attachments/player counters/shop 全缺）。
 3. **用 64/96 局的 tier 或强度比下结论**（64 局 1 个百分点 = 0.64 局，
-   [DPO_UPGRADE.md](DPO_UPGRADE.md) §6.4 有明确噪声说明）。
+   [DPO_UPGRADE.md](_history/DPO_UPGRADE.md) §6.4 有明确噪声说明）。
 4. **拿开发面板 420000 当封存 exam**（已被反复查看，最小值有选点偏差）。
 5. **在在跑的 run 上「看一眼再改」**（同一 checkpoint 边看边改 = 显著性失效）。
 6. **忘了 run 的 `model.pt` 每 iter 都在重写**（跨时间对比必须用快照副本）。

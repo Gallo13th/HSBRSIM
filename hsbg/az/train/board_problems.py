@@ -1,8 +1,8 @@
 """场面题（board problems）：在**自对弈关键局面**上出题，用人类参考动作分布 + 短程
-战团强度标签做辅助监督（``docs/RESEARCH_PLAN_V2.md`` §4.1 / ``docs/BOARD_PROBLEMS.md``）。
+战团强度标签做辅助监督（``docs/_history/RESEARCH_PLAN_V2.md`` §4.1 / ``docs/_history/BOARD_PROBLEMS.md``）。
 
 **为什么不是 BC。** BC 预训练失败的根因是「人类回放的状态分布 ≠ 自对弈状态分布」
-（``docs/BC_PRETRAIN.md`` §9.4）。本模块只从**当前策略自己的轨迹**里取关键局面
+（``docs/_history/BC_PRETRAIN.md`` §9.4）。本模块只从**当前策略自己的轨迹**里取关键局面
 （每回合起点 + 决策分叉点），人类数据仅作「标准解的来源之一」：按 ``(turn, tier)``
 匹配 Firestone 动作分布 top-k，并要求候选动作在**当前局面的合法掩码**内。
 
@@ -748,7 +748,7 @@ DEFAULT_TURN_WEIGHT = 1.0
 # ══════════════════════════════════════════════════════════════════════════
 # 3b. 后期参考解修正（``--late-ref-policy fixed``）
 # ══════════════════════════════════════════════════════════════════════════
-# 为什么需要（docs/BOARD_PROBLEMS.md §13.5）：t13–t15 的参考 top-1 有 65–77% 是
+# 为什么需要（docs/_history/BOARD_PROBLEMS.md §13.5）：t13–t15 的参考 top-1 有 65–77% 是
 # ``reroll``、``buy`` 质量 < 8%。turn 加权等于教「刷酒馆」。这里提供三个**只在
 # ``fixed`` 模式、只对 t >= turn_min`` 生效的修正，全部有显式记录、默认关闭：
 #

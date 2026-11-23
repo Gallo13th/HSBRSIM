@@ -21,7 +21,7 @@
 - **数字**：bot 面板从 C0 2.279（s4 末）→ 1.768（s6 末，top4 97.1%）；human 面板当时尚无（后补）。
 - **结论**：采纳。**但这次改动没有单变量证据**，后续所有「变强」都混着对手分布变化，写报告时必须声明。
 - **是否回退**：不回退。回退方式 = `--mirror-seats 0 --human-board-seats 0`（等价纯 bot）。
-- **链接**：[HUMAN_BOARD_OPPONENT.md](HUMAN_BOARD_OPPONENT.md) §1–§2、[MIRROR_SNAPSHOT_DESIGN.md](MIRROR_SNAPSHOT_DESIGN.md)、[STAGE6_REPORT.md](STAGE6_REPORT.md)
+- **链接**：[HUMAN_BOARD_OPPONENT.md](HUMAN_BOARD_OPPONENT.md) §1–§2、[MIRROR_SNAPSHOT_DESIGN.md](_history/MIRROR_SNAPSHOT_DESIGN.md)、[STAGE6_REPORT.md](_history/STAGE6_REPORT.md)
 
 ---
 
@@ -39,7 +39,7 @@
 - **结论**：**采纳关闭**。γ 对齐修复本身成立（整局偏置 29%→0），但「γ 对齐的塑形」相对关闭
   **没有可测收益**；λ=1e-3 的量级不可接受。
 - **是否回退**：不回退（若要保留稠密信号，λ 必须降到 2e-5~5e-5，见文档 §10.2）。
-- **链接**：[REWARD_SHAPING.md](REWARD_SHAPING.md) §10.3
+- **链接**：[REWARD_SHAPING.md](_history/REWARD_SHAPING.md) §10.3
 
 ---
 
@@ -58,7 +58,7 @@
   guard=1 评测下换位/换位回合 19.91→2.31、空转 24.6%→3.8%。
 - **结论**：采纳 **C**（只开守卫）。**明确否决 `--move-head-split`**。
 - **是否回退**：不回退；`--move-guard 0` 即逐位回到旧行为。
-- **链接**：[MOVE_GUARD.md](MOVE_GUARD.md) §7.3–§8
+- **链接**：[MOVE_GUARD.md](_history/MOVE_GUARD.md) §7.3–§8
 
 ---
 
@@ -75,7 +75,7 @@
 - **结论**：不采纳。**通路通、收益无**；短板是信用分配（惩罚加在错误的 decision 上），不是系数。
 - **是否回退**：不适用（从未进主线）。若重试：改到回合末/分摊到全回合，或直接给 upgrade 正奖励，
   且预算 ≥300 iter。
-- **链接**：[TIER_TARGET.md](TIER_TARGET.md) §7–§8
+- **链接**：[TIER_TARGET.md](_history/TIER_TARGET.md) §7–§8
 
 ---
 
@@ -95,7 +95,7 @@
   判据要按「下游 turn」读。
 - **是否回退**：回退 = `--dpo-coef 0`。失效判据：t12/t15 tier≥5 不升 / human Δ>+0.15 /
   bot Δ>+0.15 / picks_upgrade>90% / accept_rate<10% / loss 20 步不动。
-- **链接**：[DPO_UPGRADE.md](DPO_UPGRADE.md) §6.5–§7.2
+- **链接**：[DPO_UPGRADE.md](_history/DPO_UPGRADE.md) §6.5–§7.2
 
 ---
 
@@ -113,7 +113,7 @@
   Move 概率质量确实压得住（20.9%→5.8%），但**回放状态分布 ≠ 自对弈分布**。
 - **结论**：不采纳。BC 只能当**小权重辅助正则**（0.004/every4），不能做 warm-start 起点。
 - **是否回退**：不适用。重试前提：在 on-policy 状态上做 Move 正则 / 冻结 board-token 参数 / 先归一化 logits 尺度。
-- **链接**：[BC_PRETRAIN.md](BC_PRETRAIN.md) §9.3–§9.4
+- **链接**：[BC_PRETRAIN.md](_history/BC_PRETRAIN.md) §9.3–§9.4
 
 ---
 
@@ -130,7 +130,7 @@
   s12_20M Δ vs s9d **−0.0894 [−0.1436, −0.0342]**。
 - **数字**：配置级暴露 ≈(5/7)×0.9 = **64%**（扣除 `pending_choice` 拒绝后 ≈41%）；human −0.09。
 - **结论**：采纳（s12/s13/s14 沿用）。**但「剂量 → 面板」的因果仍未被单独检验**——
-  这是 [PROJECT_MEMORY.md](PROJECT_MEMORY.md) §7-7 的 open question。
+  这是 [PROJECT_MEMORY.md](_history/PROJECT_MEMORY.md) §7-7 的 open question。
 - **是否回退**：不回退。回退 = `--human-board-seats 2 --human-board-p 0.3`。
 - **链接**：[PRESSURE_AUDIT.md](PRESSURE_AUDIT.md) §3.4、[runs/exam/SUMMARY.md](../runs/exam/SUMMARY.md) §3
 
@@ -167,7 +167,7 @@
   bot +0.0703；t12 强度比 −0.0006、t15 **−0.0051**；**t14 p50 腰斩 −40%**、t13/t14 p90 −11~17%。
 - **结论**：不采纳。混池**稀释 t14**，且 512 局 CI 下界 −0.031 已排除「改善 ≥0.10」。
 - **是否回退**：不适用。若再试：只在「高回合上限补充」小权重（<0.1）下另开预算足够的 A/B。
-- **链接**：[FIRESTONE_MIX_AB.md](FIRESTONE_MIX_AB.md) §0、§3–§5
+- **链接**：[FIRESTONE_MIX_AB.md](_history/FIRESTONE_MIX_AB.md) §0、§3–§5
 
 ---
 
@@ -187,8 +187,8 @@
 - **结论**：**采纳降级**——用 2,048 配对（52 min 墙钟）而不是 65,536 局；理由是 MDE 已≈目标效应，
   再扩样本只会在「0.1 名次」量级上继续买精度，运营成本（数 GPU·小时）不划算。
   **同时确认：开发面板的细粒度排序不可复现，只有配对差可复现。**
-- **是否回退**：不回退。若要把「≥0.10 改善」写进结论，仍需按 [REVIEW_PLATEAU.md](REVIEW_PLATEAU.md) §4.3 扩容。
-- **链接**：[REVIEW_PLATEAU.md](REVIEW_PLATEAU.md) §4、[runs/exam/SUMMARY.md](../runs/exam/SUMMARY.md) §9
+- **是否回退**：不回退。若要把「≥0.10 改善」写进结论，仍需按 [REVIEW_PLATEAU.md](_history/REVIEW_PLATEAU.md) §4.3 扩容。
+- **链接**：[REVIEW_PLATEAU.md](_history/REVIEW_PLATEAU.md) §4、[runs/exam/SUMMARY.md](../runs/exam/SUMMARY.md) §9
 
 ---
 
@@ -208,7 +208,7 @@
 - **结论**：采纳 **0.5**（保守、可随时关、与其他 shaping 正交）；**不采纳 1.5**（需 ≥300 iter 才能判）。
   **硬护栏不做**（5 条前置判据一条未满足）。
 - **是否回退**：回退 = `--archetype-bias-coef 0`。
-- **链接**：[ARCHETYPE_BIAS.md](ARCHETYPE_BIAS.md) §7–§8
+- **链接**：[ARCHETYPE_BIAS.md](_history/ARCHETYPE_BIAS.md) §7–§8
 
 ---
 
@@ -246,7 +246,7 @@
 - **数字**：s73 实测 ~9.5–10.8k dec/s（24 进程 / GPU 3,4,5），20M 预计 ~50–60 min。
 - **结论**：采纳。**今后任何块间续训必须带 `--trainer-state`**；只给 `--checkpoint` 的 run 只能标「热启动」。
 - **是否回退**：不回退；回退 = 去掉 `--trainer-state`（等价旧语义，但结论只能按「热启动」写）。
-- **链接**：[TRAINING_STACK.md](TRAINING_STACK.md) §2、[CURRENT_STATE.md](CURRENT_STATE.md) §3、`tests/test_resume_contract.py`
+- **链接**：[TRAINING_STACK.md](_history/TRAINING_STACK.md) §2、[CURRENT_STATE.md](CURRENT_STATE.md) §3、`tests/test_resume_contract.py`
 
 ---
 
@@ -266,7 +266,7 @@
   8M 时 Φ↑ 但 strength_t15 不↑ 即停。
 - **结论**：不采纳。**脚本的价值是「不随训练漂移的尺子」**，不是教师/势函数。
 - **是否回退**：不适用（从未进主线）。重试前提见 ROADMAP P3。
-- **链接**：[COMP_SCRIPTS_TRAINING.md](COMP_SCRIPTS_TRAINING.md)、[ASTRA_REVIEW_2026-11.md](ASTRA_REVIEW_2026-11.md) §2、[COMP_SCRIPTS.md](COMP_SCRIPTS.md) §0
+- **链接**：[COMP_SCRIPTS_TRAINING.md](_history/COMP_SCRIPTS_TRAINING.md)、[ASTRA_REVIEW_2026-11.md](_history/ASTRA_REVIEW_2026-11.md) §2、[COMP_SCRIPTS.md](_history/COMP_SCRIPTS.md) §0
 
 ---
 
@@ -285,7 +285,7 @@
 - **数字**：s73 单块稳定 ~10k dec/s，无重启、无 illegal、无 truncated。
 - **结论**：采纳。**禁止再用 `ls -t eval/ckpt_*` 选起点**；块间只从 `$OUT/model.pt` 或显式 ckpt 续训。
 - **是否回退**：不回退。
-- **链接**：[CLEANUP_PLAN.md](CLEANUP_PLAN.md)、[CURRENT_STATE.md](CURRENT_STATE.md) §6
+- **链接**：[CLEANUP_PLAN.md](_history/CLEANUP_PLAN.md)、[CURRENT_STATE.md](CURRENT_STATE.md) §6
 
 ---
 
@@ -304,7 +304,7 @@
   strength 323.5、tier≥4 66.7%、survive12 11.5%。
 - **结论**：采纳。历史报告/曲线中引用 s62/s63 的结论一律作废。
 - **是否回退**：不适用（事实修正）。
-- **链接**：[TRAINING_STACK.md](TRAINING_STACK.md) §1、[TRAINING_CURVE_300M.md](TRAINING_CURVE_300M.md)
+- **链接**：[TRAINING_STACK.md](_history/TRAINING_STACK.md) §1、[TRAINING_CURVE_300M.md](_history/TRAINING_CURVE_300M.md)
 
 ---
 
@@ -326,7 +326,7 @@
 - **结论**：**采纳「精确续训可稳定跑完且不退化」**；rank 的 |Δ| 在两个 seed 上均 <0.3 且方向相反 ⇒
   噪声、不可判。强度/top4/tier≥5 为描述性正向，**不构成「变强」的证据**（96 局 SE 0.146；512 局 diff SE≈0.13）。
 - **是否回退**：不回退。下一块从 `runs/az_entity_s73/model.pt` 精确续训或先做 P2 anchor A/B（ROADMAP）。
-- **链接**：[CURRENT_STATE.md](CURRENT_STATE.md) §7、[TRAINING_CURVE_300M.md](TRAINING_CURVE_300M.md)、
+- **链接**：[CURRENT_STATE.md](CURRENT_STATE.md) §7、[TRAINING_CURVE_300M.md](_history/TRAINING_CURVE_300M.md)、
   `runs/az_entity_s73/REPORT.md`
 
 ---
@@ -348,13 +348,13 @@
 - **结论**：采纳。已知边界：13 套新阵容的成长在战斗内，脚本只实现招募期可执行部分；
   hybrid 的强度主要来自 bot 兜底。
 - **是否回退**：不回退（旧 15 套语义保留，V2 门槛可用 `exit_on_miss=False` 关闭）。
-- **链接**：[COMP_SCRIPTS_FULL.md](COMP_SCRIPTS_FULL.md)、[COMP_SCRIPTS_V2.md](COMP_SCRIPTS_V2.md)
+- **链接**：[COMP_SCRIPTS_FULL.md](_history/COMP_SCRIPTS_FULL.md)、[COMP_SCRIPTS_V2.md](_history/COMP_SCRIPTS_V2.md)
 
 ---
 
 ## D-20261104-07 · 固定阵容脚本接入训练：脚本席（对手分布），pilot 无显著差异、默认关闭
 
-- **日期**：2026-11-04（commit `31d61bf`；A/B 结果见 `docs/COMP_SCRIPT_AB.md`）
+- **日期**：2026-11-04（commit `31d61bf`；A/B 结果见 `docs/_history/COMP_SCRIPT_AB.md`）
 - **状态**：生效但**默认关闭**（`--script-seats 0`，opt-in）
 - **动机**：用户要求「正确接入」训练，而不是只做评测参照。选择**对手席**而不是奖励 shaping：
   comp_fit 已被 D-20261104-02 否决（非 PBRS、2 套可达、T1 无收益），改对手分布不动奖励与
@@ -370,8 +370,8 @@
 - **结论**：接入正确、无退化；方向偏好但两面板均 |Δrank|<0.3 ⇒ **证据不足，不设默认**。
   先优化逐决策 `view_of` 的成本，再做 ≥1024 对配对 A/B；否则只保留 opt-in。
 - **是否回退**：不启用即零影响（`--script-seats 0` 与旧路径逐位等价）。
-- **链接**：[COMP_SCRIPT_SEATS.md](COMP_SCRIPT_SEATS.md)、[COMP_SCRIPT_AB.md](COMP_SCRIPT_AB.md)、
-  [COMP_SCRIPTS_FULL.md](COMP_SCRIPTS_FULL.md)
+- **链接**：[COMP_SCRIPT_SEATS.md](_history/COMP_SCRIPT_SEATS.md)、[COMP_SCRIPT_AB.md](_history/COMP_SCRIPT_AB.md)、
+  [COMP_SCRIPTS_FULL.md](_history/COMP_SCRIPTS_FULL.md)
 
 ---
 
@@ -382,7 +382,7 @@
 - **动机**：用户要求「优化吞吐之后再次开始 300M/stage 预期的大规模 PPO 训练，每 10M 计点绘图」。
   此前所有 run 都是 20M 小块串行（且复评/记账有 bug）；需要一个连续 stage 检验缩放。
 - **改动**：
-  - 吞吐：4 臂基准（`docs/THROUGHPUT_300M.md`）选 **C**：32 procs / threads 2 / minibatch 2048 /
+  - 吞吐：4 臂基准（`docs/_history/THROUGHPUT_300M.md`）选 **C**：32 procs / threads 2 / minibatch 2048 /
     grad-accum 4（有效 batch 8192），端到端 +18% vs 24/3/1024×8；瓶颈已转 update。
   - 预算：`--stop-at-decisions 300,000,000`，单进程连续；`--minutes 1500` 兜底；`--snapshot-every 100`
     保留 8 份（崩溃可精确续训，`scripts/resume_stage300m.sh`）。
@@ -395,8 +395,8 @@
   astra 认为 anchor 可能支配梯度；本轮不做 A/B，监控 `anchor_kl/entropy`，若出现平台/坍缩则
   下一 stage 用 snapshot 回滚并改调度。
 - **是否回退**：回滚到 s73（`runs/az_entity_s73/model.pt`）；停跑 `pkill -f train_entity_sync`（需 Lead 批准）。
-- **链接**：[STAGE300M_RUN.md](STAGE300M_RUN.md)、[THROUGHPUT_300M.md](THROUGHPUT_300M.md)、
-  [STAGE300M_MONITOR.md](STAGE300M_MONITOR.md)
+- **链接**：[STAGE300M_RUN.md](_history/STAGE300M_RUN.md)、[THROUGHPUT_300M.md](_history/THROUGHPUT_300M.md)、
+  [STAGE300M_MONITOR.md](_history/STAGE300M_MONITOR.md)
 
 ---
 
@@ -414,8 +414,8 @@
 - **A/B**：既有 pilot A/B 保留为记录（无新 A/B）。
 - **结论**：不采纳。当前 300M stage 与后续训练均保持纯引擎 bot + 人类盘面注入的对手分布。
 - **是否回退**：已回退到 `--script-seats 0`（零影响；代码与 CLI 保留供以后评测/再评估）。
-- **链接**：[EIGHT_SCRIPT_BOTS.md](EIGHT_SCRIPT_BOTS.md)、[COMP_SCRIPT_SEATS.md](COMP_SCRIPT_SEATS.md)、
-  [COMP_SCRIPT_AB.md](COMP_SCRIPT_AB.md)
+- **链接**：[EIGHT_SCRIPT_BOTS.md](_history/EIGHT_SCRIPT_BOTS.md)、[COMP_SCRIPT_SEATS.md](_history/COMP_SCRIPT_SEATS.md)、
+  [COMP_SCRIPT_AB.md](_history/COMP_SCRIPT_AB.md)
 
 ---
 
@@ -437,7 +437,7 @@
 - **结论**：按 §5.2 的 bot 判据未达（rank −0.15 / 长强 +10pp）⇒ **bot 面「无效但无回归」，human 面「有效」**。
   不能再用 96/384 局面板判 Δ<0.1：96 局 SE≈0.10、384 局两块差 0.08、768 局 SE≈0.036。
 - **是否回退**：不回退（无回归；bot 排名以 B03 300M 为当前最好点估计）。
-- **链接**：[STAGE300M_REPORT.md](STAGE300M_REPORT.md) §6、[B03_DESIGN.md](B03_DESIGN.md)、`runs/az_stage300m_b03/`
+- **链接**：[STAGE300M_REPORT.md](_history/STAGE300M_REPORT.md) §6、[B03_DESIGN.md](_history/B03_DESIGN.md)、`runs/az_stage300m_b03/`
 
 ---
 
@@ -460,7 +460,7 @@
 - **为什么不 `--opponent self`**：7 席全冻结 ≈ **慢 25×**（每席位每决策一次 net forward），300M 不可行。
 - **结论**：进行中；若 200M 仍无长强改善，下一步 `FROZEN_SEATS=3` 或改「每 75M 一阶梯刷新冻结 ckpt」。
 - **是否回退**：回退 = `FROZEN_SEATS=0`（旧配方，逐位等价）。
-- **链接**：[B04_DESIGN.md](B04_DESIGN.md)、[STAGE300M_REPORT.md](STAGE300M_REPORT.md) §6
+- **链接**：[B04_DESIGN.md](_history/B04_DESIGN.md)、[STAGE300M_REPORT.md](_history/STAGE300M_REPORT.md) §6
 
 ---
 
@@ -484,7 +484,7 @@
 - **判据**：150M 的 384 局（vs B03@150M 1.784）、300M 的 384+768 局（vs B03 300M 1.810/45.3%）；
   早停：150M 时位移 <3% 或 384 局 ≥1.88。
 - **是否回退**：回退 = B03 300M 权重（B03 仍是当前最好基线）。
-- **链接**：[B04_DESIGN.md](B04_DESIGN.md) §6、[B05_DESIGN.md](B05_DESIGN.md)、[STAGE300M_REPORT.md](STAGE300M_REPORT.md) §6
+- **链接**：[B04_DESIGN.md](_history/B04_DESIGN.md) §6、[B05_DESIGN.md](_history/B05_DESIGN.md)、[STAGE300M_REPORT.md](_history/STAGE300M_REPORT.md) §6
 
 ---
 
@@ -513,7 +513,134 @@
 - **结论**：规则真实触发，但 10M 下**无可测收益、也无可判定伤害**（96 局的"变差"是噪声）；
   不宣布"有用"。下一步：修好 route2 后跑 B14 300M，或先做 `W=1.0`/`BEN_W=0`/`must` 的 10M ablation。
 - **是否回退**：`COMP_PLAN_W=0`（默认即关，逐位等价旧路径）；评测/部署建议关偏置。
-- **链接**：[B14_DESIGN.md](B14_DESIGN.md) §9、[DEV_STATUS_2026-11-10.md](DEV_STATUS_2026-11-10.md) §7
+- **链接**：[B14_DESIGN.md](_history/B14_DESIGN.md) §9、[DEV_STATUS_2026-11-10.md](_history/DEV_STATUS_2026-11-10.md) §7
+
+---
+
+## D-20261123-01 · 基线重置：以 SOTA block2 的配方作为全新训练基线
+
+- **日期**：2026-11-23
+- **状态**：生效
+- **动机**：当前激活的方法无法从 HEAD 复现。SOTA（`runs/b15_16m_dynamic_frozen_block2`）用的是 `7898248` 版
+  launcher；HEAD 版（`faae6f7` 起）把 5 个参数写死成相反的值；训练期的 cap 与 ban 环境变量、320 局面板的命令行
+  都没有落盘；`CURRENT_STATE.md` 停在 11-04。
+- **改动**：
+  - `data/baseline_sota.json`：SOTA 权重与 trainer 状态的 sha256、池成员、血统锚点、block2 的完整命令
+    （逐字取自 `BLOCK_INFO.txt`）与 342 项 args、训练期环境变量（逐项标注证据等级）、320 局口径与数字；
+  - `scripts/baseline.py`：`render`（按清单生成下一块命令，只允许改写 `allowed_overrides`）、`check`（哈希 +
+    命令一致性）、`env`（环境变量白名单）；
+  - `scripts/train_baseline.sh`：唯一训练入口，替换 `train_block_clean.sh`；先清掉继承的 `HSBG_*`/`HSBRSIM_*`，
+    再导出基线环境；环境变量与清单哈希写进 `BLOCK_INFO.txt`；渲染失败即中止；
+  - `scripts/eval_sota_panel.sh`：320 局 cap1.15 面板，落盘命令与环境变量 sidecar；
+  - `checkpoints/baseline_sota_block2/`（不入库）：SOTA 副本 + 未入库活输入的备份；
+  - `tests/test_baseline_launcher.py`：9 项契约测试。
+- **A/B**：无（基线定义，不是实验）。
+- **数字**：SOTA 320 局 rank 4.4875 / top4 46.875% / win 14.7% / survive12 53.4%
+  （`runs/b15_search_eval/dynamic_block2_320.json`）。模型 sha256 `9ee2b16c…7908be5`。
+  冒烟：新 launcher 跑 1,014,726 decisions，rc=0，illegal=0、truncated=0、restart=0。
+  复现：`scripts/eval_sota_panel.sh` 重跑 320 局，91 个键与原始面板相同，标量指标逐项相等。
+- **结论**：采纳。今后训练只从 `scripts/train_baseline.sh` 起，块末用 `scripts/eval_sota_panel.sh` 判定。
+- **是否回退**：`git revert` 对应提交；旧 launcher 在 `036bb2b` 之前的历史里。
+- **链接**：[CURRENT_STATE.md](CURRENT_STATE.md)、[TRAINING.md](TRAINING.md)
+
+---
+
+## D-20261123-02 · block4_v2–block10 与 SOTA 不是同一配方，不能当作同配方的对照
+
+- **日期**：2026-11-23
+- **状态**：事实更正（生效）
+- **动机**：`faae6f7` 重写了 launcher，下面 5 个参数不再能通过环境变量覆盖，取值与 block2 相反：
+
+  | 参数 | block2（SOTA） | `faae6f7` 之后的 launcher |
+  |---|---|---|
+  | `--move-guard` | 0 | 1 |
+  | `--human-board-sample` | p75 | auto |
+  | `--anchor-beta` | 0 | 0.1 |
+  | `--anchor-iterations` | 0 | 100000 |
+  | `--anchor-beta-tail` | 0 | 0.1 |
+
+- **数字**：各 block 的 `history.jsonl` 首行证实：block3 与 block2 只差起点、冻结对手、seed、输出目录；
+  block4_v2、5、6、7、8 与 11-23 的 block9、block10 都带上了表里右列的值。
+- **结论**：动态冻结联赛里只有 block3 是同配方对照（320 局 4.766 / 42.2%，未超过 SOTA）。
+  其余 7 块的「未超过 SOTA」混入了 move guard、auto 分位、全程 KL anchor 三个变量，不能用来评价联赛本身。
+  `_history/B15_AUDIT_AND_PLAN.md` 写 block4 是 anchor0，与 header 不符。
+- **是否回退**：不适用。
+- **链接**：[CURRENT_STATE.md](CURRENT_STATE.md) §4
+
+---
+
+## D-20261123-03 · 清理：陈旧镜像、已退役线路、旧产物
+
+- **日期**：2026-11-23
+- **状态**：生效（分支 `cleanup/baseline-reset`）
+- **动机**：入库文件的 54% 是 `scripts/` 下的一份整仓陈旧镜像；约 370 GB 旧实验输出和约 405 MB 已被否定的数据；
+  现状文档过期且互相矛盾。
+- **改动**：清理前先做快照提交 `99affca`，所有入库文件的删除都可据此回退。
+  - 镜像：`scripts/{data,docs,tests,rust,benchmarks,tools,_history,.github,.remote,.tmp_trace,.tmp_undo,rollouts,_archive}`、
+    顶层 135 个 `.md` 与 93 个测试副本、`data/real_library` 内嵌的旧项目快照（共 1790 个文件）；
+  - 退役线路：169 个脚本、`tools/` 的 B06–B13 运维脚本 25 个、训练模块 6 个、测试 13 个、
+    入库数据约 400 MB（共 308 个文件）；
+  - 文档：102 篇移入 `docs/_history/`（含 B15 实验日志与回放课程的全部评审记录）；
+  - 本地：`artifacts/` 全部、`runs/` 下 1623 个权重与 npz、`_incoming_eval2/`、`_incoming_eval3/`、
+    已退役线路的本地数据，共释放约 362 GB；
+  - 旧入口 `train_stage1.sh`（调用已删除的 BC 冷启动脚本）与 `Makefile`、`bootstrap.sh` 里指向它的入口。
+- **数字**：入库文件 2844 → 765；入库体积 472.5 MB → 40.6 MB；`scripts/` 入库 1536 → 110。
+- **结论**：采纳。依赖检查后额外保留的项与理由见审计记录。
+- **是否回退**：入库内容用 `git revert`；本地删除的权重与数据不可恢复。
+- **链接**：[_history/CLEANUP_BASELINE_RESET_2026-11-23.md](_history/CLEANUP_BASELINE_RESET_2026-11-23.md)
+
+---
+
+## D-20261123-04 · s 系列的「生效」项在当前基线中的状态
+
+- **日期**：2026-11-23
+- **状态**：事实登记（生效）
+- **动机**：D-20261028-01、D-20261030-02、D-20261030-04、D-20261031-05 记为「生效 / 后续所有 run 的默认」，
+  但 SOTA 配方里这些开关全部是 0，台账里没有对应的回退条目。
+- **数字**：SOTA header：`move_guard=0`、`dpo_coef=0.0`、`archetype_bias_coef=0.0`、`mirror_seats=0`、`bc_coef=0.0`。
+  保留并生效的只有人类盘面注入（5 席 p0.9 full p75）与 upgrade 之外的干净 PPO 配方。
+- **结论**：上述四条的状态到基线重置为止；它们是历史决策，不是当前配方。代码保留（主脚本顶层 import），
+  默认关闭。
+- **是否回退**：不适用。
+
+---
+
+## D-20261123-05 · 补登 B05–B15 的判定（11-06 至 11-22 没有台账条目）
+
+- **日期**：2026-11-23
+- **状态**：回填（依据各设计文档与 run 的 header；数字为文档摘录）
+- **动机**：台账止于 D-20261106-01 与 D-20261110-01，之后 7 个 Block 和整条 B15 没有登记。
+
+| Block | 改动 | 结果 | 判定 |
+|---|---|---|---|
+| B05 | lr 1.17e-6 → 3e-6，minibatch 减半 | 150M 384 局 1.599（Δ −0.185，约 3.4σ）；终评 768 局 1.646 / 51.8% | 有效；ramp 实际未生效，不是严格单变量 |
+| B06 | 长强局 advantage 加权 | 300M 384 局 1.503；长强 win 25.0% → 12.5% | 关闭 |
+| B07 | 注入 3 席 board → 5 席 full | 768 局 1.523 / 58.0%；human 5.80 | 作为后续起点 |
+| B08 | 强制升本 | tier≥5@t15 7.7% → 100%；768 局 1.484 / 61.3% | 升本问题解决；基线中关闭 |
+| B09 | 人类 BC 学复利 | 放大器卡位 0.67% → 0.64% | 负 |
+| B10 | 终局上限辅助头 | t20 强度 2655 对 1520 | 机制有效，靠加法大卡满足 |
+| B11 | 条件式买卡规则 v1–v4 | 放大器 0 张 | 指标作废（当时卡池不含 T5 无种族放大器） |
+| B12 | 无设计文档 | 768 局 1.589 / 52.3% | — |
+| B13 | 路线 1 + 路线 2 | 768 局 1.594 / 50.9%；放大器卡位 7.14%；长强 win 9.7% | 规则层成功、协同层未涌现；路线 1 未启用、路线 2 未生效 |
+| B14 | 31 套攻略的 `comp_plan_bias` | A/B Δ +0.039；300M 在 263.65M 停，选中 130M（human 5.594） | 中性 |
+| B15 | 阵容课程 + 冻结联赛 | 阵容课程严格口径 0 合格；联赛 block2 成为 SOTA | 课程未通过；联赛产出 SOTA |
+
+- **结论**：登记在案。各线细节见 `docs/_history/` 下的设计文档。
+- **是否回退**：不适用。
+
+---
+
+## D-20261123-06 · 修复 `train_entity_sync.py --help` 崩溃
+
+- **日期**：2026-11-23
+- **状态**：生效
+- **动机**：`--replay-sample-batch-size` 的 help 文本写着「≤15%/≤30%」，argparse 把 `%` 当格式符，
+  `--help` 以 rc=1 崩溃。7 个通过子进程运行入口脚本来检查参数的测试因此失败，改前就有。
+- **改动**：一行 help 文本，`%` → `%%`。不影响任何行为、默认值或渲染出的命令。
+- **数字**：`--help` rc 1 → 0；`test_az_seq_aux`、`test_board_problem_switches`、`test_board_ramp`、
+  `test_curriculum_scaling`、`test_reward_shaping`、`test_strength_aux`、`test_tier_target` 的 7 个用例通过。
+- **结论**：采纳。
+- **是否回退**：不适用。
 
 ---
 

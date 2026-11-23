@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """B15 V3: all-comp final-lineup match reward (pure functions).
 
-Reference: docs/B15_COMP_MATCH_REWARD.md.
+Reference: docs/_history/B15_COMP_MATCH_REWARD.md.
 
 For a terminal board (unique minions) and every reference comp:
 

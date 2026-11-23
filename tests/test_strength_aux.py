@@ -1,4 +1,4 @@
-"""场面强度辅助头单测（``docs/BOARD_PROBLEMS.md`` / ``docs/RESEARCH_PLAN_V2.md`` §4.1）。
+"""场面强度辅助头单测（``docs/_history/BOARD_PROBLEMS.md`` / ``docs/_history/RESEARCH_PLAN_V2.md`` §4.1）。
 
 覆盖：
 

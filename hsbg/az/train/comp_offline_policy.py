@@ -2,7 +2,7 @@
 
 用途：lockstep 采集里 ``cfg.frozen_seats`` / ``cfg.frozen_opponent = "comp:..."`` 的
 「脚本席」——座位 1..N 由固定阵容脚本（hybrid：阵容动作优先、其余引擎 bot 兜底）驱动，
-其余座位仍是引擎 bot。**只改变对手分布，不改变奖励/PPO 数学**（见 docs/COMP_SCRIPT_SEATS.md）。
+其余座位仍是引擎 bot。**只改变对手分布，不改变奖励/PPO 数学**（见 docs/_history/COMP_SCRIPT_SEATS.md）。
 
 契约（T12 ``scripts/comp_scripts.py``）：
 - ``comp_keys() -> list[str]``、``view_of(game, seat) -> dict``；

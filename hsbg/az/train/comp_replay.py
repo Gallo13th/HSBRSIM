@@ -1,6 +1,6 @@
 """comp replay schema v1：加载 / 校验 / 分组 split / episode 均衡采样 / masked BC。
 
-设计见 ``docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM.md`` §6。本模块只做**数据与
+设计见 ``docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM.md`` §6。本模块只做**数据与
 损失**，不训练、不启动长任务：
 
 - :func:`validate_episode` / :func:`validate_manifest`：schema、mask/action 合法性、

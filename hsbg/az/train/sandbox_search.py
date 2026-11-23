@@ -2,7 +2,7 @@
 
 为什么需要它
 ------------
-``docs/ECONOMY_SANDBOX.md`` §9 的结论：沙盒 PPO 从 ±1e-3 的 advantage 里学不出
+``docs/_history/ECONOMY_SANDBOX.md`` §9 的结论：沙盒 PPO 从 ±1e-3 的 advantage 里学不出
 「买载体 → 反复施法 → 复利」这条多回合链（12M 决策后部署金币下反而 −60%）。
 沙盒一局只有 ~22 ms（无战斗/无淘汰），所以可以在**关键决策**上跑 MCTS，把
 ``(obs → π_search)`` 当监督标签做离线 BC / DAgger，而不是让 PPO 自己找。

@@ -1,6 +1,6 @@
 """``--gold-mode {fixed,add,growth}``（沙盒的「会复利的收入」）契约测试。
 
-覆盖 ``docs/COMPOUND_INCOME.md`` §2：
+覆盖 ``docs/_history/COMPOUND_INCOME.md`` §2：
 
 1. **三档金币轨迹**：``fixed`` / ``add`` / ``growth`` 的 ``income_for_turn(t)`` 与
    实测 ``gold_income_hist`` / ``gold_start_hist`` 逐项正确（含引擎自然收入 3→10、
@@ -121,7 +121,7 @@ def test_validate_rejects_bad_gold_args():
 
 
 # ── 1b. --gold-cap 语义（0 = 不封顶 / 99 = 默认硬顶 / 中间值）──────────────
-# 契约见 docs/SANDBOX_ECON.md §3：**默认 99 不变**（逐位等价旧行为），
+# 契约见 docs/_history/SANDBOX_ECON.md §3：**默认 99 不变**（逐位等价旧行为），
 # 0 必须**显式**传（`--gold-cap 0`）才表示无上限。
 
 

@@ -1,3 +1,21 @@
+# 评测面板
+
+> **2026-11-23 起的口径**（SOTA 判定只认第一种）：
+>
+> | 面板 | 命令 | 规模 | 对手 | 用途 |
+> |---|---|---|---|---|
+> | **SOTA 判定面板** | `scripts/eval_sota_panel.sh`（`quality_monitor.py`） | 320 局，seed 520000 | 5 席人类盘面 full、p75、p0.9，**cap1.15**，ban 饰品，无搜索 | 决定是否刷新 SOTA；结果落 `runs/sota_eval/` |
+> | 库内标准面板 | `scripts/eval_panel.sh`（launcher 收尾自动跑） | 96 局，seed 520000 | 同上，但**不带 cap** | 只看趋势；与上一行不可混算 |
+> | 训练内 dev 面板 | `train_entity_sync.py --eval-*` | 96 局 | `library_real_degraded`，8 席，分位 auto | 只看趋势 |
+>
+> 同一个 B13 在带 cap 与不带 cap的 96 局面板上是 5.302 对 5.688。
+> 当前 SOTA（block2）：320 局 rank 4.4875 / top4 46.875% / win 14.7% / survive12 53.4%。
+> 样本量提醒：96 局的 SE 约 0.10–0.15，判不了 0.3 以内的差异；320 局单面板也没有报 CI。
+>
+> 以下是 11 月初的 human 面板协议说明（`human_panel_eval.py`，512 局、board-only 库），作为历史口径保留。
+
+---
+
 # 评测面板：bot 面板（已饱和）→ human 面板（新主指标）
 
 > 一句话：**bot 面板已饱和，不能再当主指标**；新的主指标是「人类战团对手面板」

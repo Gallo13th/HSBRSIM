@@ -1,6 +1,6 @@
 """``--sandbox-hand-slot-mode {strict,swap}`` 契约测试。
 
-语义（见 ``docs/SANDBOX_ECON.md`` §4）：
+语义（见 ``docs/_history/SANDBOX_ECON.md`` §4）：
 
 - ``strict``（**默认**）：只用引擎 ``legal_mask``；棋盘 7 + 手牌 10 都满时买牌被掩掉，
   输出/动作流与改动前**逐位一致**（不新增任何度量键）。

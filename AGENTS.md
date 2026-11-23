@@ -2,23 +2,29 @@
 
 > 目标：在 AutoTavern 的 Rust 引擎 `hsbg_engine` 上训练 AlphaZero 风格智能体：
 > **不完全信息 MCTS + 8 座自对弈 + PPO**。
-> 唯一数据基线：官方 **37.0.2.256589**（2026-11-16 用户授权，替换历史 37.0.0.255790；`data/` + `data/p2/` + `rust/.../data/cards.json`）。
+> 唯一数据基线：官方 **37.0.2.256589**（2026-11-16 用户授权，替换历史 37.0.0.255790；
+> `rust/crates/hsbg-engine/data/cards.json`，取自上游发布物）。`data/bg_*.json` 与 `data/p2/` 是 37.0.0 生成链的产物，
+> 作为模型输入表冻结使用，见 `docs/DATA.md`。
 > 唯一搜索/训练栈：`hsbg/az`。不要重新引入其它引擎、其它搜索或其它训练路线。
+> **当前训练基线**（2026-11-23）：纯 PPO，单 learner + 2 席冻结网络对手 + 5 席人类盘面注入（cap1.15），`--sims 0`。
+> SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`。
 
 ## 1. 目录
 
 ```text
 rust/                    # 唯一主引擎：hsbg_engine（AutoTavern TavernGym fork，MIT）
-data/                    # 37.0.2.256589 官方派生数据（2026-11-16 授权）
-data/p2/                 # AutoTavern schema cards_37.json / MANIFEST
+data/                    # 模型输入表（37.0.0 生成链）、人类盘面库、阵容规格、基线清单
+data/p2/                 # AutoTavern schema cards_37.json / MANIFEST（模型卡牌文本表，冻结）
 hsbg/env/                # action_space_std（245+29）/ obs_std（3227+124）
 hsbg/az/                 # 唯一搜索/自对弈/训练栈（search/belief/puct/env_api + train/）
+hsbg/live/               # Windows 实时代打（脚本式，不加载模型）
 hsbg/eval/metrics.py     # 纯函数指标
-benchmarks/tavernbench/  # vendored TavernBench
-tests/                   # AZ / 标准 profile / 数据 / Rust 适配
-scripts/                 # verify_all / az_eval_search / az_selfplay_smoke / train_az_ppo
-tools/                   # 数据更新（generate_bg_data / rea_fetch_hsdata / p2_data）
-docs/                    # 当前设计（无历史报告）
+benchmarks/tavernbench/  # vendored TavernBench（只做评分复现）
+tests/                   # AZ / 标准 profile / 数据 / Rust 适配 / 基线
+scripts/                 # train_baseline / baseline / eval_sota_panel / quality_monitor / verify_all / az_* / train_az_ppo
+tools/                   # 数据工具（generate_bg_data / rea_fetch_hsdata / p2_data / comp 规格）
+docs/                    # 当前文档；历史报告在 docs/_history/
+checkpoints/             # 不入库：基线权重与未入库输入的本机备份
 ```
 
 ## 2. 核心契约
@@ -32,7 +38,11 @@ docs/                    # 当前设计（无历史报告）
   跨数据版本不可复用。
 - **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确 save/restore。
 - **搜索**：只允许 `hsbg/az` 的不完全信息 MCTS（PIMC/ISMCTS + PUCT）与自对弈。
-- **训练**：MCTS 自对弈 → 策略/价值监督 → PPO（masked、clip、GAE）。新增方法先写测试。
+  现状：搜索未进入训练主线；`Game.copy()` 连同 RNG 状态一起复制且 Python 层无法重播种，
+  搜索会偏向「已实现的未来」，用作教师前必须先修并在 `DECISIONS.md` 登记。
+- **训练**：长期路线是 MCTS 自对弈 → 策略/价值监督 → PPO（masked、clip、GAE）。新增方法先写测试。
+- **基线**：训练只从 `scripts/train_baseline.sh` 起，配方取自 `data/baseline_sota.json`；
+  SOTA 判定只用 `scripts/eval_sota_panel.sh`（320 局 cap1.15）。改配方要另存清单，不得原地改基线命令。
 - **语言**：代码注释/文档中文；标识符英文；UTF-8。
 
 ## 3. 命令
@@ -46,10 +56,17 @@ cd rust && python -m pip install -e . && cd ..
 python scripts/verify_all.py --fast       # Rust/Python 测试 + smoke + TavernBench
 python scripts/verify_all.py              # 再加 AZ smoke
 python -m pytest tests -q
-cargo test --release --manifest-path rust/Cargo.toml -p hsbg-engine
+cargo test --release --no-fail-fast --manifest-path rust/Cargo.toml -p hsbg-engine
 python scripts/run_tavernbench.py --check
+python scripts/baseline.py check          # 基线：权重与输入的 sha256、命令一致性
 
-# 数据（255790）
+# 基线训练
+bash scripts/train_baseline.sh --check
+OUT=runs/<块名> SEED=<seed> bash scripts/train_baseline.sh --dry-run
+OUT=runs/<块名> SEED=<seed> bash scripts/train_baseline.sh
+DEVICE=cuda:<n> bash scripts/eval_sota_panel.sh runs/<块名>/model.pt <块名>
+
+# 37.0.0 生成链自检（模型输入表的来源；引擎数据不在此列）
 python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../AutoTavern
 ```
 
@@ -60,7 +77,7 @@ python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../Aut
 | Lead | `README.md`、`AGENTS.md`、`docs/`、`pyproject.toml`、`scripts/verify_all.py`、最终提交 |
 | engine | `rust/**`（机制/数据）、`rust/FORK.md`、`tests/test_rust_engine.py` |
 | az-search | `hsbg/az/{search,belief,puct,env_api,policy,toy_env}.py`、`tests/test_az_search.py` |
-| az-train | `hsbg/az/train/**`、`scripts/az_*.py`、`scripts/train_az_ppo.py`、`tests/test_az_*.py` |
+| az-train | `hsbg/az/train/**`、`scripts/az_*.py`、`scripts/train_az_ppo.py`、`scripts/{baseline.py,train_baseline.sh,eval_sota_panel.sh}`、`data/{baseline_sota,sota_pool}.json`、`tests/test_az_*.py`、`tests/test_baseline_launcher.py` |
 | env-profile | `hsbg/env/action_space_std.py`、`hsbg/env/obs_std.py`、对应测试 |
 | data | `data/**`、`data/p2/**`、`tools/p2_data/**` |
 
@@ -73,5 +90,7 @@ python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../Aut
 - `python scripts/verify_all.py` 全绿（0 failed / 0 crash / 0 invalid）。
 - 改算法：固定 seed 对比 random / engine bot / 历史 checkpoint，报告 mean rank / top4 / win / legal rate。
 - 改数据：`gen_carddb_37.py --check` 幂等、Rust 测试全绿、`data_info()` 版本正确。
+- 改基线或配方：`python scripts/baseline.py check` 通过；新旧配方各跑一块，用 `eval_sota_panel.sh` 的 320 局面板比较；在 `DECISIONS.md` 登记。
 - 纯文档：只做链接/路径自检，不跑长测试。
 - 不把历史文档/旧 checkpoint/旧引擎当作现状；旧实现已删除。
+- 现有已知失败（早于 2026-11-23 的清理）列在 `docs/CURRENT_STATE.md` §7；交付时逐项对照，不得把改前就失败的项算作通过，也不得引入新的失败。

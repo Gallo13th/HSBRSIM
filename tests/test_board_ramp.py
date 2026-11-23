@@ -1,6 +1,6 @@
 """对手强度课程（human-board 席数/概率/分位按累计 decisions 爬坡）的单测。
 
-覆盖（docs/BOARD_RAMP.md）：
+覆盖（docs/_history/BOARD_RAMP.md）：
 
 1. ``parse_board_ramp`` 语法（含 K/M/B 后缀）与非法输入报错；
 2. ``parse_quantile_ramp`` 语法 / 取值白名单 / 重复边界报错；

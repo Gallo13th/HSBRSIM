@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """经典阵容脚本引擎（comp scripts）：核心卡 + 载体 + 类型多样，纯 CPU 全对局实测。
 
-设计（见 docs/COMP_SCRIPTS.md）
+设计（见 docs/_history/COMP_SCRIPTS.md）
 ------------------------------
 1. 每套阵容 = ``核心卡``（buff 源头 / 放大器）+ ``载体``（buff 承受者）+ ``类型要求``。
 2. 载体**只吃 buff 不产 buff**；buff 只打载体（或打 ``cast_on`` 指定的放大器），**不给核心**。
@@ -61,7 +61,7 @@ TRIBE_ZH = {"BEAST": "野兽", "MECHANICAL": "机械", "UNDEAD": "亡灵", "DEMO
 #: 每级 tier 的最早回合（经济可行性；早于它不升本）
 EARLIEST_TIER = {1: 1, 2: 3, 3: 5, 4: 6, 5: 8, 6: 10}
 
-# ── V2 决策树门槛（docs/COMP_SCRIPTS_V2.md §5；对**所有**阵容生效）──────────
+# ── V2 决策树门槛（docs/_history/COMP_SCRIPTS_V2.md §5；对**所有**阵容生效）──────────
 #: 核心窗口：t≥窗口仍无任何核心 → 退出阵容（spec=None，回落通用/bot）。
 #: 6 本核心最早 t10 才可能出现在酒馆，故有效窗口 = max(该值, EARLIEST_TIER[核心最高 tier])。
 V2_CORE_WINDOW = 8
@@ -284,7 +284,7 @@ _reg(CompSpec(
     note="永恒召唤者亡语召唤永恒骑士，骑士按本局死亡数成长（招募期只能攒组件）"))
 
 # ── roles.json 的 26 套 implementable：补齐余下 13 套（V2 完整实现）──────────
-# 字段口径（见 docs/COMP_SCRIPTS_FULL.md §1）：
+# 字段口径（见 docs/_history/COMP_SCRIPTS_FULL.md §1）：
 #   core / enabler / trinkets ← runs/comp_scripts/roles.json（原样，保持顺序）
 #   carrier ← roles.json 的 carrier；为空时取 core[0]（该套的「收益承受者」）
 #   cast_on = carrier（法术只打载体）；curve = CURVE_MID（V2 的 2/3/5/6 曲线）
@@ -456,7 +456,7 @@ _reg(CompSpec(
 #: 兼容旧接口：roles.json 的 26 套已全部注册，故「不可实现」集合为空。
 UNIMPLEMENTABLE: Dict[str, str] = {}
 
-#: 历史口径（docs/COMP_SCRIPTS.md §5 的 13 条「不可实现理由」）：保留作追溯，
+#: 历史口径（docs/_history/COMP_SCRIPTS.md §5 的 13 条「不可实现理由」）：保留作追溯，
 #: 这些套现在按「招募期可执行部分」实现，不在本表 = 未注册。
 LEGACY_GAPS: Dict[str, str] = {
     "murloc_scam": "Sewer Escapee/Bile Spitter 全靠 Activate + 战斗进击，招募期无法结算",
@@ -680,7 +680,7 @@ class CompPolicy:
         gold = int(me.get("gold") or 0)
         return self._f_core_count(me) >= 1 and gold >= up + 3
 
-    # -- V2 决策树（所有阵容通用；见 docs/COMP_SCRIPTS_V2.md §3–§5）----------
+    # -- V2 决策树（所有阵容通用；见 docs/_history/COMP_SCRIPTS_V2.md §3–§5）----------
     def _v2_core_window(self) -> int:
         """核心窗口：t≥窗口仍无核心 → 退出。按核心最高 tier 抬高下限（t10 前无 6 本卡）。"""
         win = int(self.core_window)

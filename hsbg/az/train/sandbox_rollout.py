@@ -1,6 +1,6 @@
 """沙盒 rollout 叶评估搜索（搜索标签 v2）。
 
-对应 ``docs/ECONOMY_SANDBOX.md`` §10 的三条改进（v1 的失败原因见那一节）：
+对应 ``docs/_history/ECONOMY_SANDBOX.md`` §10 的三条改进（v1 的失败原因见那一节）：
 
 1. **叶值 = 回合末真实 Σ（rollout 评估）**：v1 用 entity 的 scalar value 头估叶子，
    而完整游戏 checkpoint 的 value 头在训练里 ``value_head_coef=0``（只训 rank 头），

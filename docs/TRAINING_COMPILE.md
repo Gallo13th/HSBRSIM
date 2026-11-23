@@ -154,7 +154,7 @@ env -u CUDA_VISIBLE_DEVICES python scripts/train_entity_sync.py \
   `bc_batch` 形状图（`bc_compiled/bc_size/bc_calls/bc_eager_calls`），warmup 时一并
   预热；失败同样只 warn 一次并回退 eager。`--bc-compile 0` 可只让 BC 保持 eager
   （A/B 基线）；`--bc-every N` 时每 N 个 PPO 微批才调一次 `forward_bc`，跳过步不产生
-  任何 BC 前向，该步权重乘 N 保持等效。详见 `docs/BC_AUX.md` §12。
+  任何 BC 前向，该步权重乘 N 保持等效。详见 `docs/_history/BC_AUX.md` §12。
 
 ## 5. A/B 之外：production batch 大小的 learner-only 测量
 
@@ -238,9 +238,9 @@ compile+anchor_amp 的收益更明显（0.638×）。
 | 诊断 | `stats["compile"]` 增加 `bc_compiled/bc_batch/bc_calls/bc_eager_calls`；启动日志 `bc=on(B=128)` |
 
 `--bc-every N` 只影响**调用次数**（跳过步根本不进 `TrainForward.bc`），不影响图形状；
-系数按 `n_bc*bc_coef_eff = m_total*bc_coef` 精确折算（见 `docs/BC_AUX.md` §12.1）。
+系数按 `n_bc*bc_coef_eff = m_total*bc_coef` 精确折算（见 `docs/_history/BC_AUX.md` §12.1）。
 
-实测（192 games、41–43 k decisions/iter、cuda:7，详见 `docs/BC_AUX.md` §12.3）：
+实测（192 games、41–43 k decisions/iter、cuda:7，详见 `docs/_history/BC_AUX.md` §12.3）：
 
 | BC | `ppo_s` 中位 | BC 成本（相对 BC 关闭） |
 |---|---:|---:|

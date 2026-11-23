@@ -1,6 +1,6 @@
 """动作序列辅助任务（turn 内动作 multi-hot 预测）的标签构造与权重 ramp（纯函数）。
 
-设计/动机/已知局限见 ``docs/ACTION_SEQUENCE_AUX.md``。本模块只依赖 numpy
+设计/动机/已知局限见 ``docs/_history/ACTION_SEQUENCE_AUX.md``。本模块只依赖 numpy
 （BCE 部分惰性导入 torch），供三个位置共用：
 
 1. **标签（采集/打包侧）**：``seq_targets_from_records`` 把「同一 ``(game_id, seat, turn)``

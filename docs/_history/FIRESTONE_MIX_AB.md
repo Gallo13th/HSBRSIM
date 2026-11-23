@@ -46,7 +46,7 @@
 
 | 决策 | 取值 | 理由 |
 |---|---|---|
-| 去重键 | `(game_id, turn, frame_signature)` | `docs/FIRESTONE_REPLAY_INGEST.md §7.1`。签名 = `turn + board(card/atk/hp 排序) + hand(card) + tier + perspective + board_detail(golden,kw)` 的 sha1 前 16 位 |
+| 去重键 | `(game_id, turn, frame_signature)` | `docs/_history/FIRESTONE_REPLAY_INGEST.md §7.1`。签名 = `turn + board(card/atk/hp 排序) + hand(card) + tier + perspective + board_detail(golden,kw)` 的 sha1 前 16 位 |
 | 去重优先级 | 源顺序（默认准完整库在前） | 跨库同帧保留信息更全的那条 |
 | 二级去重 | 「同粗键（game/turn/视角/战团/手牌）+ 一边有 `board_detail`」→ 只留全的 | 避免同一观测帧以「准完整 + board-only」两份进入混池（本次命中 **1,898** 条，全部是 quasi_full 与 degraded 的同帧孪生） |
 | 权重语义 | **输出行数占比**（`proportional`） | 任务要求「Firestone 只作补充、不能替换」：权重直接限制其份额 |

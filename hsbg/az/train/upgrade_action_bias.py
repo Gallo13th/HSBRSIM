@@ -1,6 +1,6 @@
 """升本 soft bias（B15）：把「早升本」从**硬 mask 投影**改成**有限加性 logit 先验**。
 
-设计见 ``docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM.md`` §3。核心契约：
+设计见 ``docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM.md`` §3。核心契约：
 
 - 输入：**原始观测** ``features``（未标准化也可）、``cards``、**引擎 mask**、
   可见历史 context；输出：与 mask 等长的**加性向量**与 ``reason``；

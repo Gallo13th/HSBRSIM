@@ -2,8 +2,8 @@
 
 > 目标：在 **30M decisions** 预算内，用 stage-1+stage-2 的冠军权重继续训练，把 C0 mean rank 稳定
 > 压到 **≤3.0**，并且**不复发 stage-2 的发散**（entropy 上升 / 回合变长）。
-> 本文只写"怎么跑、怎么判、怎么回滚"；依据与文献背景见 `docs/RECIPE_IDEAS_REVIEW.md`、
-> 复盘见 `docs/MULTISTAGE_TRAINING.md` §13。
+> 本文只写"怎么跑、怎么判、怎么回滚"；依据与文献背景见 `docs/_history/RECIPE_IDEAS_REVIEW.md`、
+> 复盘见 `docs/_history/MULTISTAGE_TRAINING.md` §13。
 
 ## 1. 起点与基线
 
@@ -72,4 +72,4 @@ env -u CUDA_VISIBLE_DEVICES $P scripts/train_entity_sync.py \
 - 预计 wall：**约 1.5–2 h**（30M decisions，collect 6.1 s / PPO 4.5 s 的流水线，含 12 次评测）；
 - 产出：`runs/az_entity_s3/{history.jsonl, eval/, snapshots/, TRIGGER_library.json?}`；
 - 触发条件：任意一次评测 mean rank ≤3.0 → 自动写 `TRIGGER_library.json`，届时按
-  `docs/RECIPE_IDEAS_REVIEW.md` §2 的顺序开始镜像库保真工作。
+  `docs/_history/RECIPE_IDEAS_REVIEW.md` §2 的顺序开始镜像库保真工作。

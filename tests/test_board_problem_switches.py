@@ -1,4 +1,4 @@
-"""方向 A 场面题的**两个强度开关**单测（``docs/BOARD_PROBLEMS.md`` §12）。
+"""方向 A 场面题的**两个强度开关**单测（``docs/_history/BOARD_PROBLEMS.md`` §12）。
 
 覆盖：
 

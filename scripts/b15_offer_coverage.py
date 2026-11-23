@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """B15 V2：observed-offer coverage（只读流式扫 capture，不训练、不写回源）。
 
-口径（docs/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §3/§4，
+口径（docs/_history/B15_BIAS_UPGRADE_AND_REPLAY_CURRICULUM_V2.md §3/§4，
 用户 2026-11-17 修正）：
 
 - 目标 comp 的**必需阵容卡**只要在任意 train episode 的 shop/choice 里

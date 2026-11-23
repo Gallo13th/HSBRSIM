@@ -1,5 +1,8 @@
 # AutoTavern 参考研究（TavernGym / TavernBench / TavernAgent 对标）
 
+> **2026-11-23 注**：本文成文时引擎数据还是 37.0.0.255790，正文里的版本号与「现状」描述按当时保留。当前引擎数据是 37.0.2.256589，现状以 [CURRENT_STATE.md](CURRENT_STATE.md) 与 [DATA.md](DATA.md) 为准。
+> §8「与我们逐项对照」的状态列是 2026-11-04 的快照，不是现状；现状见 [CURRENT_STATE.md](CURRENT_STATE.md)。
+
 > **上游**：[MCG-NJU/AutoTavern](https://github.com/MCG-NJU/AutoTavern)（MIT）；论文
 > [arXiv:2610.33845](https://arxiv.org/abs/2610.33845)，Ma & Wang, 2026。
 > **取证（2026-11-04）**：`git clone` 失败（`fetch-pack: unexpected disconnect`），改用
@@ -181,8 +184,8 @@ intern-s2-preview            0.32  0.54   0.50 0.31  0.12  0.33  0.40  0.44  0.3
 | 11 | 训练 | 纯 PPO，无搜索、无自对弈 | MCTS-guided PPO + 8 座自对弈（`hsbg/az/train/ppo.py:1-24`） | 我们扩展 |
 | 12 | KL anchor | β=0.1，前 100/300 iter | **已实现** `anchor_coef`/`set_anchor()`/逐动作 KL（`hsbg/az/train/ppo.py:1161-1163,2798-2806`；`ppo_trainer.py:105,136`），主入口已接线（`scripts/train_entity_sync.py:3203,3939`） | 一致，默认 0 |
 | 13 | 对手分布 | 7 个校准 library seat + exam twin + 逐回合强度曲线 | `hsbg/az/library.py`（冠军镜像库）、`train/library_pool.py`、`train/human_board_pool.py`（真实 10k MMR，board/hand/full 保真，p50/p75/p90 曲线）；入口 `--library-pool/--human-board-seats/--human-board-quantile-ramp` | 部分：缺真人统计校准态与 exam 纪律 |
-| 14 | 每 stage 预算 | **310M decisions / 57 万局** | 最大累计 **40M**（`docs/TRAINING_CURVE_300M.md:7-12`）；单 stage 仍 ~1M 级 | 缺失 ~8×/stage |
-| 15 | 评测规模 | 24,576 局/点（3 未见 seed × 8192） | `--eval-games` 默认 **512**（`scripts/train_entity_sync.py:2123`）；冻结 panel **96 局 / 5 席 / seed 520000**（`docs/TRAINING_CURVE_300M.md:3`） | 缺失 ~48–256× |
+| 14 | 每 stage 预算 | **310M decisions / 57 万局** | 最大累计 **40M**（`docs/_history/TRAINING_CURVE_300M.md:7-12`）；单 stage 仍 ~1M 级 | 缺失 ~8×/stage |
+| 15 | 评测规模 | 24,576 局/点（3 未见 seed × 8192） | `--eval-games` 默认 **512**（`scripts/train_entity_sync.py:2123`）；冻结 panel **96 局 / 5 席 / seed 520000**（`docs/_history/TRAINING_CURVE_300M.md:3`） | 缺失 ~48–256× |
 | 16 | 搜索 | 无 MCTS；一步 + 256 次战斗模拟；**拷贝必须重播种 RNG**（`AT:docs/ARCHITECTURE.md:174-179`） | PIMC/ISMCTS + PUCT + 信念采样全栈（`hsbg/az/search.py:1-3`）；推理期 rollout 叶值（`train/infer_search.py:1-12`） | 我们扩展 + 泄漏风险 |
 | 17 | 卡牌文本 | 学习式 rule-text encoder | 字符 3-gram 哈希（`entity_model.py:5`） | 我们缺失 |
 | 18 | TavernBench | 发布方（v1.0.0, 36.6.3） | 只读 vendored + golden 对拍 26/26（`benchmarks/tavernbench/MANIFEST.json`） | **一致** |
@@ -196,7 +199,7 @@ intern-s2-preview            0.32  0.54   0.50 0.31  0.12  0.33  0.40  0.44  0.3
   遇到的对手强度**重设 `--human-board-quantile-ramp` 分位曲线（不是固定 p75）；③ 用现有
   `--human-board-seats` 把 5 席扩到 7 席，跑「对齐 vs 未对齐」同预算 150 iter 消融。
 - **为什么**：论文实测这是**最大单项收益**（20.9%→27.2%、10.3%→13.5%，Table 3）；我们的库是自指
-  镜像（`docs/LIBRARY_SEATS.md` §2 限制 4：强度上限受自身策略限制）且无 exam 隔离。
+  镜像（`docs/_history/LIBRARY_SEATS.md` §2 限制 4：强度上限受自身策略限制）且无 exam 隔离。
 - **验收**：同 checkpoint/预算下 exam 库吃鸡率与 `mean_rank` 的跨 seed 改善 ≥ 噪声（panel 现仅 96
   局，先扩到 3 seed × 1024 局再判定）。成本：低（脚本/参数已有）。
 
@@ -228,7 +231,7 @@ intern-s2-preview            0.32  0.54   0.50 0.31  0.12  0.33  0.40  0.44  0.3
 | `docs/AUTOTAVERN_HUMAN_DATA.md` | **保留** | 内容仍准确（人类数据只作对手库、无动作 BC），且已自声明「§9–10 已过时」 |
 | `docs/AT_LAYOUT_CONTRACT.md` | **保留** | 245/3227/124、`N_CHOICE=16`、57 token 派生补位经本次实测复核全部正确；建议加一行指向本文 §4 的「v2 = 4017/447」 |
 | `docs/TAVERNBENCH.md` | **保留（不要合并）** | 318 行完整集成指南 + 复现证据，独立主题；本文只摘要以免重复维护 |
-| `docs/LIBRARY_SEATS.md` | **需更新后合并** | 仍写「尚未接进 collect」「卡 id 保真度不足」——前者已被 `--library-pool/--human-board-seats` 推翻，后者已被 `human_obs_full.inject_quasi_state`（fidelity=hand/full）缓解。动作：刷新状态后并入本文 R1 或 `docs/MIRROR_SNAPSHOT_DESIGN.md` |
+| `docs/_history/LIBRARY_SEATS.md` | **需更新后合并** | 仍写「尚未接进 collect」「卡 id 保真度不足」——前者已被 `--library-pool/--human-board-seats` 推翻，后者已被 `human_obs_full.inject_quasi_state`（fidelity=hand/full）缓解。动作：刷新状态后并入本文 R1 或 `docs/_history/MIRROR_SNAPSHOT_DESIGN.md` |
 | `docs/ARENA.md` | **保留，需交叉引用** | 「公开 TavernGym 1.1.0 / v2 4017+447」与「我们对齐 v1.0.0 / 3227+124」并存不矛盾，但必须显式写版本分层，否则会被读成过期 |
 | `docs/ENGINE.md` / `rust/FORK.md` | **保留（真源）** | fork 声明与数据版本以它们为准，本文不重复维护 |
 | `docs/*.remote.md`（7 个：`HUMAN_TRACE_CHECK`/`HUMAN_PLAY_3GAMES`/`HUMAN_ACTION_RECIPE`/`AUTOTAVERN_HUMAN_DATA`/`COMP_SCRIPTS`/`SMALL_FULLGAME_RL`/`ECONOMY_CEILING`） | **本地镜像残留** | 远端 `git status docs/` 干净、`ls docs/*.md` 112 个里无这些名字 ⇒ 只存在于本地镜像、不入库；清理本地副本即可（不在本任务写范围内执行） |
@@ -239,7 +242,7 @@ intern-s2-preview            0.32  0.54   0.50 0.31  0.12  0.33  0.40  0.44  0.3
   输出与 `benchmarks/tavernbench/expected/eval_report.json` 一致。
 - 关键对照文件：`rust/FORK.md`、`hsbg/env/{action_space_std,obs_std}.py`、
   `hsbg/az/{search,belief,library}.py`、`hsbg/az/train/{ppo,ppo_trainer,entity_model,
-  human_board_pool,library_pool}.py`、`scripts/train_entity_sync.py`、`docs/TRAINING_CURVE_300M.md`。
+  human_board_pool,library_pool}.py`、`scripts/train_entity_sync.py`、`docs/_history/TRAINING_CURVE_300M.md`。
 - 诚实边界：TavernAgent 权重/训练代码/item generators 均未发布，论文数字只能按论文引用；我们的
   `entity18m`「57 token」里 8 个是派生补位，**不是**上游 obs 有 56 个 entity 槽位
   （`docs/AT_LAYOUT_CONTRACT.md:53-65`）。
