@@ -6,6 +6,9 @@
 > 基线：`data/baseline_sota.json`（SOTA = `runs/b15_16m_dynamic_frozen_block2/model.pt`）。
 > 现状以 `docs/CURRENT_STATE.md` 为准；与任务书或现状文档不一致的事实见 §15 与 §18。
 >
+> **S1–S3 的实测结果（2026-11-24）**：见 `DECISIONS.md` D-20261124-07（度量审计：临界批量至少约 600 局而一步只有 9.6 局；
+> 价值项占 trunk 梯度 1.000；pipeline lag 1 有恢复力）与 D-20261124-08（特权 critic 的离线检验：残差方差比 0.99–1.01，不采纳）。
+>
 > **勘误（2026-11-24，`DECISIONS.md` D-20261124-01）**：§2.2 的对手表把座位 1、2 记为「冻结 checkpoint 驱动」，
 > 这是按参数名义写的。实际上在 `--fast-act 1` 下这两个席位由 learner 的当前权重驱动（共享评估器），
 > 是 learner 的镜像。训练对手因此是「2 席 learner 镜像 + 5 席人类盘面」；§2.3 的 J_train、§15.4 第 2 点、
