@@ -1,0 +1,56 @@
+#!/bin/bash
+# SOTA 判定面板（唯一口径）：320 局 / seed 520000 / 真实库 5 席 p0.9 / full / p75 /
+# 人类随从身材 cap1.15 / ban 饰品 / 无搜索、无强制升本、无买卡与阵容偏置。
+#
+# 这是 data/baseline_sota.json 里 SOTA 数值（rank 4.4875 / top4 46.875%）的口径。
+# 训练结束后的 96 局库内面板（scripts/eval_panel.sh，不带 cap）只看趋势，不能与本面板混算。
+#
+# 用法：bash scripts/eval_sota_panel.sh <model.pt> <tag> [GAMES=320]
+#   环境：DEVICE（默认 cuda:0）、SEED_BASE（默认 520000）、OUT_DIR（默认 runs/sota_eval）
+#   产出：$OUT_DIR/<tag>_320.json（quality_monitor 输出）
+#         $OUT_DIR/<tag>_320.env.json（命令与环境变量；SOTA 那次评测没有留下这些记录）
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONPATH=rust/python:.
+P=${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}
+MANIFEST=${MANIFEST:-data/baseline_sota.json}
+CK=${1:?checkpoint required}
+TAG=${2:?run tag required}
+GAMES=${3:-320}
+DEVICE=${DEVICE:-cuda:0}
+OUT_DIR=${OUT_DIR:-runs/sota_eval}
+[ -f "$CK" ] || { echo "[eval-sota] checkpoint 不存在: $CK" >&2; exit 1; }
+mkdir -p "$OUT_DIR"
+OUT=$OUT_DIR/${TAG}_320.json
+
+# 环境变量白名单：先清掉继承值，再用清单里的训练期环境（cap、ban、各项偏置为 0）
+unset CUDA_VISIBLE_DEVICES || true
+while read -r v; do [ -n "$v" ] && unset "$v" || true; done < <(compgen -e | grep -E '^(HSBG_|HSBRSIM_)' || true)
+ENV_LINES=$($P scripts/baseline.py env --manifest "$MANIFEST")
+while IFS= read -r line; do export "$line"; done <<<"$ENV_LINES"
+
+CMD=($P scripts/quality_monitor.py
+  --checkpoint "$CK" --device "$DEVICE" --games "$GAMES" --seed-base "${SEED_BASE:-520000}"
+  --human-boards data/real_library/library_real_quasi_full.jsonl
+  --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full
+  --human-board-sample p75 --human-board-set-tier 1
+  --move-guard 0 --infer-search 0)
+"${CMD[@]}" > "$OUT" 2> "$OUT_DIR/${TAG}_320.err"
+
+CK_SHA=$(sha256sum "$CK" | cut -d' ' -f1)
+"$P" - "$OUT" "$TAG" "$CK" "$CK_SHA" "$OUT_DIR/${TAG}_320.env.json" "$GAMES" "${SEED_BASE:-520000}" "$ENV_LINES" "${CMD[@]}" <<'PY'
+import datetime, json, sys
+out, tag, ck, sha, side, games, seed_base, env_lines, *cmd = sys.argv[1:]
+json.dump({"created": datetime.datetime.now().isoformat(timespec="seconds"),
+           "tag": tag, "checkpoint": ck, "checkpoint_sha256": sha, "games": int(games), "seed_base": int(seed_base),
+           "env": dict(line.split("=", 1) for line in env_lines.splitlines() if line),
+           "command": cmd}, open(side, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+d = json.load(open(out, encoding="utf-8"))
+m = json.load(open("data/baseline_sota.json", encoding="utf-8"))["eval"]["metrics"]
+print("tag %s  games %s  seed %s" % (tag, d.get("games"), d.get("seed_base")))
+print("              rank     top4     win      survive12")
+print("this      %8.4f %8.4f %8.4f %10.4f" % (d.get("mean_rank"), d.get("top4"), d.get("win"), d.get("survive_t12_ratio")))
+print("SOTA      %8.4f %8.4f %8.4f %10.4f" % (m["mean_rank"], m["top4"], m["win"], m["survive_t12_ratio"]))
+print("panel_free=%s ban_ids=%s search=%s cap=%s" % (d.get("panel_free"), d.get("ban_ids"), d.get("search_enabled"),
+      env_lines.split("HSBRSIM_HUMAN_BOARD_CAP_FACTOR=")[1].splitlines()[0] if "HSBRSIM_HUMAN_BOARD_CAP_FACTOR=" in env_lines else "?"))
+PY
