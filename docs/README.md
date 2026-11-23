@@ -9,13 +9,15 @@
 1. [CURRENT_STATE.md](CURRENT_STATE.md) —— **唯一现状来源**：基线是什么、怎么来的、门禁状态、未决风险。
 2. [TRAINING.md](TRAINING.md) —— 训练一块、判定 SOTA 的操作指南。
 3. [DECISIONS.md](DECISIONS.md) —— 配方决策流水（最近一条是 D-20261123-06）。
-4. [ROADMAP.md](ROADMAP.md) —— 待办与判据。
+4. [ROADMAP.md](ROADMAP.md) —— 工作顺序与判据。
+5. [RL_FORMALIZATION.md](RL_FORMALIZATION.md) —— **形式化定义与数学推导**：随机性的结构、策略梯度与方差、评测统计、
+   GRPO 一族的适用性、候选训练方案及其判据。讨论训练方案前先读它。
 
 ## 按职责
 
 | 职责 | 文档 |
 |---|---|
-| 现状 / 决策 / 协作 | **CURRENT_STATE**、**ROADMAP**、**DECISIONS**、AGENT_TEAM |
+| 现状 / 决策 / 协作 | **CURRENT_STATE**、**ROADMAP**、**DECISIONS**、AGENT_TEAM、**RL_FORMALIZATION**（训练方向的形式化依据） |
 | 上手与训练 | QUICKSTART、**TRAINING**、TRAINING_DESIGN（搜索与训练的完整设计，部分未实现） |
 | 性能 | TRAINING_COMPILE、TRAIN_THROUGHPUT、PERF_COLLECT、ACTOR_RUST_OPTIONS |
 | 架构 / 引擎 / 数据 / 契约 | ARCHITECTURE、ENGINE、DATA、ACTION_OBS、AT_LAYOUT_CONTRACT、VERIFICATION、INTERFACE_AUDIT（11-04 的审计快照） |

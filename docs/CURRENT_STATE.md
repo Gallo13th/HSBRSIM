@@ -4,6 +4,10 @@
 > 每个数字都带口径；没有口径的数字一律不引用。
 > 本次基线重置的决策见 [DECISIONS.md](DECISIONS.md) D-20261123-01 起 6 条；清理的完整记录见
 > [_history/CLEANUP_BASELINE_RESET_2026-11-23.md](_history/CLEANUP_BASELINE_RESET_2026-11-23.md)。
+>
+> **2026-11-23 晚些时候的方向决定（D-20261123-07，尚未实现）**：依据 [RL_FORMALIZATION.md](RL_FORMALIZATION.md)，
+> 项目所有者定下四项——对手强度跟随 learner、允许改引擎、critic 可用全量信息、预算按 100M–300M 一个 stage。
+> 在那之前本文件描述的基线仍然有效；工作顺序见 [ROADMAP.md](ROADMAP.md)。
 
 ## 0. 一句话
 
