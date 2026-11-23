@@ -7,7 +7,8 @@
 > 作为模型输入表冻结使用，见 `docs/DATA.md`。
 > 唯一搜索/训练栈：`hsbg/az`。不要重新引入其它引擎、其它搜索或其它训练路线。
 > **当前训练基线**（2026-11-23）：纯 PPO，单 learner + 2 席网络对手 + 5 席人类盘面注入（cap1.15），`--sims 0`。
-> 那 2 席在参数上写作「冻结 checkpoint」，实际由 learner 的当前权重驱动（`DECISIONS.md` D-20261124-01）。
+> 那 2 席在参数上写作「冻结 checkpoint」，实际由 learner 的当前权重驱动，且从第 2 个 iteration 起每回合只按 EndTurn
+> （`DECISIONS.md` D-20261124-01；等于两席空壳，尚未修）。
 > SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`；方向与工作顺序见 `docs/ROADMAP.md`。
 
 ## 1. 目录
@@ -47,7 +48,8 @@ checkpoints/             # 不入库：基线权重与未入库输入的本机�
 - **训练**：长期路线是 MCTS 自对弈 → 策略/价值监督 → PPO（masked、clip、GAE）。新增方法先写测试。
 - **基线**：训练只从 `scripts/train_baseline.sh` 起，配方取自 `data/baseline_sota.json`；
   SOTA 判定只用 `scripts/eval_panel_sharded.py`（协议 v2：留出集、每局重播种、与现任同 seed 配对，
-  规则预注册在 `DECISIONS.md` D-20261124-02，操作见 `docs/EVAL_PANELS.md`）。
+  规则预注册在 `DECISIONS.md` D-20261124-02，操作见 `docs/EVAL_PANELS.md`）。对手参数由脚本预设；
+  `--compare` 的判定写「不可比」或「非判定口径」时，数字不能当判定用（D-20261124-06）。
   `scripts/eval_sota_panel.sh` 是旧口径（320 局），只用于核对基线清单。改配方要另存清单，不得原地改基线命令。
 - **语言**：代码注释/文档中文；标识符英文；UTF-8。
 

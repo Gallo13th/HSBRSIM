@@ -158,9 +158,13 @@ for _fp in "${_frozen[@]}"; do
 done
 
 find_running_trainers() {
-  local p cmd
+  # 只认「python 解释器 + 这个脚本」的进程：shell / grep / 编辑器的命令行里出现这个名字不算
+  # （2026-11-24 实测：外层 shell 的命令行里带着这个名字时会被误判成「已有 trainer」）。
+  local p cmd first
   pgrep -u "$(id -un)" -f "train_entity_sync[.]py" 2>/dev/null | while read -r p; do
     cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+    first="$(basename -- "${cmd%% *}" 2>/dev/null || true)"
+    case "$first" in python|python3|python[0-9.]*|python[0-9.]*-*) ;; *) continue ;; esac
     case "$cmd" in *"--help"*) continue ;; esac
     printf '%s %s\n' "$p" "${cmd:0:140}"
   done

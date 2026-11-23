@@ -1224,7 +1224,7 @@
    "id": "frozen-seats-are-mirrors",
    "found": "2026-11-24",
    "decision": "docs/DECISIONS.md D-20261124-01",
-   "summary": "recipe 里 --frozen-seats 2 --frozen-opponent <ckpt> 的两个席位实际由 learner 当前权重驱动，不是传入的 ckpt：process_pool.py:720-725 把冻结策略接到包着 learner 模型的共享评估器上，--fast-act 1 下 decide() 走快路径，不使用冻结权重。as-trained 的训练对手是「2 席 learner 镜像 + 5 席人类盘面」。本清单的命令原样复现这个行为；summary 字段里「2 席冻结网络对手」是名义说法。评测面板不含网络席位，不受影响。"
+   "summary": "recipe 里 --frozen-seats 2 --frozen-opponent <ckpt> 的两个席位实际由 learner 当前权重驱动，不是传入的 ckpt：process_pool.py 把冻结策略接到包着 learner 模型的共享评估器上，--fast-act 1 下 decide() 走快路径，不使用冻结权重。而且冻结策略对象从不 reset、不传 game_id，回合动作计数在 worker 里跨局累加，超过 max_actions_per_turn 后每个决策都被强制 EndTurn：history.jsonl 的 collect.frozen_decisions 第 1 个 iteration 18,357，之后每 iteration 约 4,080（每局约 21 个）。as-trained 的训练对手是「5 席人类盘面 + 2 席不买东西的空壳」。本清单的命令原样复现这个行为；summary 字段里「2 席冻结网络对手」是名义说法。评测面板不含网络席位，不受影响。"
   }
  ],
  "eval_v2": {

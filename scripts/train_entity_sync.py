@@ -83,6 +83,9 @@ from hsbg.az.train.ppo_trainer import PPOTrainer  # noqa: E402
 from hsbg.az.train.batch_eval import BatchLeafServer, BatchPPOEvaluator  # noqa: E402
 from hsbg.az.train.parallel_collect import collect_ppo_batch_parallel  # noqa: E402
 from hsbg.az.train.process_pool import ProcessActorPool  # noqa: E402
+from hsbg.az.train.relative_world import (  # noqa: E402
+    RUN_TABLE_NAME, StrengthTreadmill, check_relative_world_args, collect_summary,
+    parse_multipliers, resolve_table_source)
 from hsbg.az.train.runlog import (append_record, read_run, slim_collect,  # noqa: E402
                                   write_header, write_summary)
 from hsbg.az.train.seq_aux import SeqCoefSchedule  # noqa: E402
@@ -1904,6 +1907,10 @@ def main() -> int:
                     help="由冻结对手驱动的 bot 座位数（1–2 性价比最高；7=全部，慢 ~25x）")
     ap.add_argument("--frozen-opponent", default="",
                     help="冻结对手模型 checkpoint（空=引擎 bot）；bot 座位由它驱动（分裂模型/自对弈）")
+    ap.add_argument("--frozen-seats-use-checkpoint", type=int, default=0, choices=[0, 1],
+                    help="冻结席位由谁驱动（docs/DECISIONS.md D-20261124-01）。"
+                         "0（默认，as-trained）= 席位接到包着 learner 模型的共享评估器；"
+                         "1 = 每个 checkpoint 配独立评估器，席位由传入的权重驱动、不随流水线重载而变")
     ap.add_argument("--script-seats", type=int, default=0,
                     help="脚本席数（0..3，默认 0）：把 1..N 号 bot 席位换成固定阵容脚本"
                          "（comp scripts，hybrid：阵容动作优先、其余引擎 bot）。"
@@ -1969,6 +1976,31 @@ def main() -> int:
                     help="分位课程（与席数/p 独立）：decisions:quantile,...，例 "
                          "\"0:p75,20M:p90\"；取值 auto/p50/p75/p90/max；空=用固定 "
                          "--human-board-sample（默认不爬坡）")
+    # ---- 相对对手世界（docs/DECISIONS.md D-20261124-05）：全部默认关闭 = 旧路径逐位不变 ----
+    #     清单：data/baseline_relative_world.json。库：hsbg/az/train/relative_world.py。
+    ap.add_argument("--human-board-split", default="",
+                    help="人类盘面库的 split 筛选，逗号分隔（如 train,calibration；空=不筛选）。"
+                         "评测盘面（evaluation）由此与训练盘面分离；只在 --lockstep 1 的进程池路径生效")
+    ap.add_argument("--human-board-strength-table", default="",
+                    help="目标强度模式（跑步机）：{turn: 强度} 的 JSON（或带 turns 的表文件）。非空时人类席的"
+                         "目标强度 = 座位乘数 × 表值，战团双向缩放，不再做 legacy 封顶（与 "
+                         "HSBRSIM_HUMAN_BOARD_CAP_JSON 互斥）。训练中每个 iteration 用 learner 自己的 batch "
+                         "更新表并写到 <out>/strength_table.json（续训时从它恢复）")
+    ap.add_argument("--human-board-seat-multipliers", default="",
+                    help="座位乘数，逗号分隔（跑步机：0.7,0.9,1.1,1.3,1.5）；只在目标强度模式下生效")
+    ap.add_argument("--human-board-seat-mult-shuffle", type=int, default=0, choices=[0, 1],
+                    help="1=每个对局随机置换一次乘数的顺序（注入名单固定时，不置换等于按座位号固定强弱）")
+    ap.add_argument("--human-board-strength-halflife", type=float, default=10.0,
+                    help="表按回合指数滑动的半衰期（iteration）")
+    ap.add_argument("--human-board-strength-max-step", type=float, default=0.10,
+                    help="表单次更新的相对限幅")
+    ap.add_argument("--human-board-strength-min-games", type=int, default=50,
+                    help="某回合在汇集窗口里的样本局数不足时沿用旧值")
+    ap.add_argument("--human-board-strength-pool-iters", type=int, default=4,
+                    help="汇集最近几个 iteration 的局一起取中位数（表的样本量与 iteration 大小解耦）")
+    ap.add_argument("--human-board-strength-cold-start", type=int, default=-1,
+                    help="冷启动的更新次数：这几次更新里样本足够的回合直接取训练 batch 的中位数"
+                         "（初值表来自评测面板，与训练世界不是一个分布）；-1=等于 pool-iters，0=关闭")
     ap.add_argument("--ramp-mode", default="step", choices=["step", "linear"],
                     help="档位插值方式：step=分段常数（默认，边界突变）；linear=段内线性"
                          "（seats 四舍五入、p 连续），用于平滑过渡实验")
@@ -2769,6 +2801,28 @@ def main() -> int:
                   "同座位同回合镜像快照优先（记 human_board_skipped_by_mirror）", flush=True)
     elif str(args.human_boards):
         print("[warn] --human-boards 已设置但 --human-board-p=0：本次不注入", flush=True)
+    # ── 相对对手世界的参数校验（全部默认关闭时恒通过；hsbg/az/train/relative_world.py）──
+    try:
+        _rw_mults = parse_multipliers(args.human_board_seat_multipliers)
+    except ValueError as _exc:
+        print(f"[error] {_exc}", file=sys.stderr)
+        return 2
+    _rw_errs = check_relative_world_args(
+        strength_table=str(args.human_board_strength_table), human_boards=str(args.human_boards),
+        human_board_p=float(args.human_board_p), lockstep=int(args.lockstep),
+        processes=int(args.processes), multipliers=_rw_mults,
+        shuffle=int(args.human_board_seat_mult_shuffle),
+        halflife=float(args.human_board_strength_halflife),
+        max_rel_change=float(args.human_board_strength_max_step),
+        min_games=int(args.human_board_strength_min_games),
+        pool_iters=int(args.human_board_strength_pool_iters),
+        cold_start=int(args.human_board_strength_cold_start),
+        use_checkpoint=int(args.frozen_seats_use_checkpoint),
+        frozen_opponent=str(args.frozen_opponent), frozen_seats=int(args.frozen_seats))
+    for _e in _rw_errs:
+        print(f"[error] {_e}", file=sys.stderr)
+    if _rw_errs:
+        return 2
     # ── 搜索作为行为策略 μ=(1−ε)π+ε·π_search（默认 eps=0 = 完全关闭）──────────
     if float(args.behavior_mix_eps) > 0.0:
         if not (0.0 <= float(args.behavior_mix_eps) < 1.0):
@@ -3693,6 +3747,29 @@ def main() -> int:
     start_i = int(trainer.updates)
     print(f"[resume] start_iter={start_i} updates={trainer.updates}", flush=True)
 
+    # ---- 相对对手世界的跑步机（--human-board-strength-table 非空时启用；否则 _rw_treadmill 为 None）----
+    # 表在每个 iteration 的 batch 到手后、发起下一轮采集之前更新（见主循环），下一轮采集用的就是新表。
+    _rw_treadmill: Any = None
+    _rw_table_path = os.path.join(args.out, RUN_TABLE_NAME)
+    if str(args.human_board_strength_table).strip():
+        _rw_src, _rw_kind = resolve_table_source(
+            args.out, str(args.human_board_strength_table), start_i)
+        _rw_treadmill = StrengthTreadmill.load(
+            _rw_src, halflife_iters=float(args.human_board_strength_halflife),
+            max_rel_change=float(args.human_board_strength_max_step),
+            min_games=int(args.human_board_strength_min_games),
+            pool_iters=int(args.human_board_strength_pool_iters),
+            cold_start_updates=int(args.human_board_strength_cold_start),
+            norm_mean=norm_mean, norm_std=norm_std, seat=0)
+        print(f"[relative-world] on：table={_rw_src}（{_rw_kind}，{len(_rw_treadmill.table)} 个回合，"
+              f"sha={_rw_treadmill.sha()}）；乘数={list(_rw_mults)} 置换={int(args.human_board_seat_mult_shuffle)}；"
+              f"半衰期={args.human_board_strength_halflife:g} 单步限幅={args.human_board_strength_max_step:g} "
+              f"最少局数={int(args.human_board_strength_min_games)} 汇集={int(args.human_board_strength_pool_iters)} "
+              f"冷启动={_rw_treadmill.cold_start_updates}；冻结席 use_checkpoint="
+              f"{int(args.frozen_seats_use_checkpoint)}；盘面 split={args.human_board_split or '不筛选'}",
+              flush=True)
+        _rw_treadmill.save(_rw_table_path, meta={"iteration": int(start_i), "source": _rw_kind})
+
     # ---- KL anchor（AutoTavern Table 7：β=0.1，仅前 100 个 iteration）----
     if float(args.anchor_beta) > 0.0:
         trainer.set_anchor()
@@ -4134,8 +4211,15 @@ def main() -> int:
             human_board_set_tier=bool(int(args.human_board_set_tier)),
             human_board_fidelity=str(args.human_board_fidelity),
             human_board_fast_inject=bool(int(args.human_board_fast_inject)),
+            # 相对对手世界：默认值 = 旧路径；表取跑步机的当前值（每次采集时读，流水线下滞后 1 轮）
+            human_board_split=str(args.human_board_split),
+            human_board_strength_table=(_rw_treadmill.table_for_cfg()
+                                        if _rw_treadmill is not None else None),
+            human_board_seat_multipliers=_rw_mults,
+            human_board_seat_mult_shuffle=int(args.human_board_seat_mult_shuffle),
             frozen_opponent=str(args.frozen_opponent),
             frozen_seats=int(args.frozen_seats),
+            frozen_seats_use_checkpoint=int(args.frozen_seats_use_checkpoint),
             rust_collector=bool(int(args.rust_collector)),
             rc_threads=int(args.rc_threads), leaf_amp=str(args.leaf_amp),
             leaf_compile=bool(int(args.leaf_compile)),
@@ -4403,6 +4487,17 @@ def main() -> int:
                 print(f"[error] batch invalid: {errs}", file=sys.stderr)
                 return 3
             _st["validate"] = time.monotonic()
+
+            # ── 相对对手世界的跑步机（--human-board-strength-table 非空；默认空，本块不执行）────
+            # 放在 batch 到手之后、任何就地改写之前：表只依赖 batch 里的观测与回合序号。
+            # 流水线下下一轮采集要到下面才发起，所以它用的就是这里更新过的表（滞后 1 轮的是权重，不是表）。
+            if _rw_treadmill is not None:
+                _rw_info_i = _rw_treadmill.observe(batch)
+                _rw_treadmill.save(_rw_table_path, meta={"iteration": int(i),
+                                                         "cum_decisions_before": int(cum_decisions)})
+            else:
+                _rw_info_i = None
+            _st["rw_table"] = time.monotonic()
 
             # ── 自定义奖励（--upgrade-reward / --win-only-reward / --strength-reward-coef）
             # 必须放在 update 之前：改 rewards 后整批重算 advantages/returns。
@@ -4765,6 +4860,12 @@ def main() -> int:
                 "anneal_progress": round(_curr_prog, 6),
                 "decisions": int(cum_decisions),
             }
+            # 相对对手世界（默认关闭时不写这个键）：本轮更新后的表、本轮采集用的表的指纹与缩放统计
+            if _rw_treadmill is not None:
+                rec["relative_world"] = _rw_treadmill.history_entry(_rw_info_i)
+                rec["relative_world"]["table_sha_collected"] = slim.get(
+                    "human_board_strength_table_sha")
+                rec["relative_world"]["collect"] = collect_summary(slim)
             history.append(rec)
             print(f"[iter {i}] ts={time.strftime('%H:%M:%S')} samples={len(batch)} "
                   f"updates={stats['trainer_updates']} "
@@ -4805,7 +4906,20 @@ def main() -> int:
                   + (f" proc={stats['process_value_loss']:.4f}"
                      f" proc_n={stats.get('process_samples', 0.0):.0f}"
                      if "process_value_loss" in stats else ""),
-                  flush=True)
+                 flush=True)
+            if _rw_treadmill is not None:
+                # 一行摘要：表指纹、冷启动、窗口、被限幅的回合数，以及若干回合的表值与窗口中位数
+                _rw_h = rec["relative_world"]
+                print(f"[relative-world] iter {i} 表 sha={_rw_h['table_sha']}"
+                      f" 冷启动={_rw_h['cold_start']} 窗口 {_rw_h['pool_iters']} 轮/"
+                      f"{_rw_h['pool_games']} 局 限幅回合={_rw_h['limited_turns']} 缩放 "
+                      f"{(_rw_h['collect'] or {}).get('human_scale_count', 0)}/"
+                      f"落下限 {(_rw_h['collect'] or {}).get('human_scale_floored', 0)} | "
+                      + " ".join(
+                          f"t{t}={v['table']:.0f}"
+                          + (f"(中位 {v['median']:.0f},n={v['n']})" if v.get("median") is not None else "")
+                          for t, v in _rw_h["turns"].items()),
+                      flush=True)
 
             # 版本化快照：trainer 为权威，model 为导出；manifest 最后原子发布
             ver = int(trainer.updates)

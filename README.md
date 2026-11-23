@@ -10,8 +10,8 @@ TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
 
 ## 现在用的是什么方法
 
-**当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席网络席位
-（参数上写作冻结 checkpoint，实际由 learner 的当前权重驱动）加 5 席人类盘面注入，奖励只有终局名次。
+**当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席网络席位（名义上是冻结
+checkpoint，实际从第 2 个 iteration 起每回合只按 EndTurn，等于空壳）加 5 席人类盘面注入，奖励只有终局名次。
 每块 10M decisions；是否刷新 SOTA 由留出集上的同 seed 配对面板决定（协议 v2）。
 
 - SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，留出集 7,680 局 rank 4.523 ± 0.023，

@@ -18,8 +18,9 @@
   只给 critic 用），都不改变任何现有对局。
 - **训练方法**：纯 PPO，单 learner。对手是 2 席网络席位加 5 席人类盘面注入（full、p75、p0.9、cap1.15），奖励只有终局名次；
   `--sims 0`；没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
-  **更正（2026-11-24）**：那 2 席网络席位名义上是「冻结 checkpoint」，实际由 **learner 的当前权重**驱动（见 §8 第 11 条），
-  也就是 learner 的镜像。
+  **更正（2026-11-24）**：那 2 席网络席位名义上是「冻结 checkpoint」，实际由 **learner 的当前权重**驱动；而且它们的策略对象
+  从不 reset，回合动作计数跨局累加，**从第 2 个 iteration 起每回合只按一次 EndTurn**（见 §8 第 11 条）。
+  也就是说 SOTA 的训练对手实际是「5 席人类盘面 + 2 席不买东西的空壳」。
 - **SOTA**：`runs/b15_16m_dynamic_frozen_block2/model.pt`，sha256 `9ee2b16c77cadf258f8bc5c64729a1fddda5757fa4a9db60995c74eac7908be5`。
   评测协议 v2（留出集、每局重播种）下 7,680 局 mean_rank **4.523 ± 0.023**；固定阶梯 `L50 = 0.97`。
   旧协议的 320 局面板是 4.4875 / 46.875%，那是 8 个块里挑出的最小值，只用于核对基线清单。
@@ -263,12 +264,22 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
     建成 `PPOSelfPlayPolicy(om, eval_fn=evaluator, ...)`，`evaluator` 是包着 **learner 模型**的共享评估器；基线开着
     `--fast-act 1`，`decide()` 走 `ppo.py:4510` 的快路径直接调 `eval_fn.act`，不使用冻结权重 `om`。流水线每次重载权重，
     这两个席位也跟着换。实测：该策略的输出与 learner 模型最大差 8e-7，与传入的 checkpoint 最大差 3.8 nats。
-    后果：(a) 基线的训练对手实际是「2 席 learner 镜像 + 5 席人类盘面」；(b) §4 的联赛记录里「换冻结对手」没有生效；
-    (c) 没有任何测试覆盖冻结席的权重来源。评测面板不含网络席位，不受影响。
-    **修正（2026-11-24）**：`process_pool.py` 的 `build_frozen_policies` 把两种来源显式分开，
-    `CollectConfig.frozen_seats_use_checkpoint`（默认 0 = 保持 as-trained 的镜像；1 = 由传入的权重驱动，不随 learner 变），
-    `tests/test_frozen_seats_weights.py` 钉住两种模式。训练入口的开关 `--frozen-seats-use-checkpoint` 在第 3 期接入；
-    在那之前基线命令的行为不变。
+    后果：(a) §4 的联赛记录里「换冻结对手」没有生效；(b) 没有任何测试覆盖冻结席的权重来源。
+    评测面板不含网络席位，不受影响。
+    **再更正（2026-11-24 晚些时候，第 4 期的度量审计发现，Lead 复核）**：这两个席位连「learner 镜像」也算不上。
+    `collect_ppo_lockstep` 调冻结策略时是 `frozen_by_seat[q].decide(g, q)`（`parallel_collect.py` 的座位推进循环），
+    不传 `game_id`，也从不 `reset()`；`PPOSelfPlayPolicy._finish` 的回合动作计数按 `(game_id, seat, turn)` 记，
+    `game_id` 恒为 0，计数在 worker 里跨局、跨 iteration 累加，超过 `--max-actions-per-turn 40` 之后每个决策
+    都被强制 EndTurn（`ppo.py` 的 `_finish`）。SOTA run 的 `history.jsonl`：`collect.frozen_decisions` 第 1 个 iteration
+    是 18,357，之后每个 iteration 约 4,080（192 局，平均每局 21.2 个，即两个席位各每回合一次）。
+    所以基线的训练对手实际是「5 席人类盘面 + 2 席不买东西的空壳」。它们不参与名次竞争（很早被淘汰），
+    这一点在解读训练名次时要记住。
+    **修正（权重来源）**：`process_pool.py` 的 `build_frozen_policies` 把两种来源显式分开，
+    `CollectConfig.frozen_seats_use_checkpoint`（默认 0 = 保持 as-trained 行为；1 = 由传入的权重驱动，不随 learner 变），
+    `tests/test_frozen_seats_weights.py` 钉住两种模式；训练入口的开关是 `--frozen-seats-use-checkpoint`。
+    **还没有修的**：上面说的计数不按局隔离。两种模式下冻结席从第 2 个 iteration 起都只按 EndTurn；
+    要让网络席位真的下场打，需要按局隔离计数（传 `game_id` 并清理计数表），这是另一项改动，尚未做。
+    相对对手世界的 W1 保持 as-trained 行为（`--frozen-seats-use-checkpoint 0`），只改人类席的强度规则。
 12. **留出集对现行 SOTA 不是真正的留出**。协议 v2 的判定面板只用库里 `split=evaluation` 的 316 行（29 局），
     而现行 SOTA 与它之前的所有块都是用全库训练的，这些盘面它都当对手见过。这个偏差的方向对 SOTA 有利、对今后的候选不利，
     量级没有测过。第 3 期的新清单（`baseline_relative_world.json`，计划中）起只用 `train,calibration` 训练，对那些候选才是真留出。

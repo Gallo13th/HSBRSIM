@@ -681,12 +681,25 @@
     与 20M checkpoint 最大差 3.8 nats；
   - SOTA run 训练时的提交 `7898248` 里这段代码相同。
 - **数字**：不适用（事实更正）。
-- **结论**：基线的训练对手实际是「2 席 learner 镜像 + 5 席人类盘面」。动态冻结联赛 block1–8 里
-  「换冻结对手」没有生效。评测面板不含网络席位，4.4875 及其复现不受影响。
+- **结论**：动态冻结联赛 block1–8 里「换冻结对手」没有生效。评测面板不含网络席位，4.4875 及其复现不受影响。
   `tests/test_parallel_collect.py`、`tests/test_process_pool.py` 没有覆盖冻结席权重来源的用例。
 - **后续**：(1) 给冻结席一个独立的评估器，让它真正用自己的 checkpoint；(2) 加一个显式开关，
-  默认保持 as-trained 的镜像行为，使 `data/baseline_sota.json` 的命令仍然复现当时的训练世界；
-  (3) 补「冻结席用的是传入的权重」的回归测试。相对对手世界的第一个 stage 用哪一种，见 ROADMAP 第 3 期。
+  默认保持 as-trained 的行为，使 `data/baseline_sota.json` 的命令仍然复现当时的训练世界；
+  (3) 补「冻结席用的是传入的权重」的回归测试。
+- **落实（2026-11-24）**：(1)(2)(3) 都已做（`fe1d9bb`）：`process_pool.build_frozen_policies`、
+  `CollectConfig.frozen_seats_use_checkpoint`、`tests/test_frozen_seats_weights.py`；训练入口的开关
+  `--frozen-seats-use-checkpoint` 随第 3 期 Part B 接入。
+- **再更正（2026-11-24 晚些时候）**：这两个席位连「learner 镜像」也算不上。上面的证据只看了权重来源，
+  第 4 期的度量审计（子任务）发现策略对象的状态有问题，Lead 复核了代码与日志：
+  - `hsbg/az/train/parallel_collect.py` 推进对手座位时调的是 `frozen_by_seat[q].decide(g, q)`，不传 `game_id`，
+    整个采集过程也不对冻结策略调 `reset()`（learner 的策略每轮采集前会 reset）；
+  - `PPOSelfPlayPolicy._finish` 的回合动作计数按 `(game_id, seat, turn)` 记，冻结策略的 `game_id` 恒为 0，
+    计数在 worker 里跨局、跨 iteration 累加，超过 `--max-actions-per-turn 40` 之后每个决策都被强制 EndTurn；
+  - SOTA run 的 `history.jsonl`：`collect.frozen_decisions` 第 1 个 iteration 18,357，之后每个 iteration 约 4,080
+    （192 局，平均每局 21.2 个，即两个席位各每回合一次）。
+  所以基线的训练对手实际是「5 席人类盘面 + 2 席不买东西的空壳」。这同时适用于 `frozen_seats_use_checkpoint`
+  的两种模式（那个开关只管权重来源）。要让网络席位真的下场打，需要按局隔离计数，这是另一项改动，
+  尚未做；相对对手世界的 W1 保持 as-trained 行为。
 - **是否回退**：不适用。
 - **链接**：[CURRENT_STATE.md](CURRENT_STATE.md) §8 第 11 条、[ROADMAP.md](ROADMAP.md)
 
@@ -761,6 +774,94 @@
 - **结论**：采纳。这是训练行为的一处微小变化，记录在此；`data/baseline_sota.json` 的命令不变。
 - **是否回退**：`git revert` 对应提交。
 - **链接**：[EVAL_PANELS.md](EVAL_PANELS.md)
+
+---
+
+## D-20261124-05 · 相对对手世界：训练清单 `baseline_relative_world.json` 与 W1 的预注册
+
+- **日期**：2026-11-24（W1 启动前写定；结果出来后只在末尾追加「结果」，不改动判据）
+- **状态**：预注册，待运行
+- **动机**：D-20261123-07 第 1 项（对手强度跟随 learner）。现行训练世界把人类席的强度封顶在一张固定的
+  旧模型表上（1.15 × B13 的 p90），与 learner 现在到哪一步无关；SOTA 在 t15 的等级中位数仍是 3，
+  升本与成型阵容在训练里几乎没有回报（[RL_FORMALIZATION.md](RL_FORMALIZATION.md) §9、§17）。
+- **配方**：`data/baseline_relative_world.json`，由 `scripts/build_relative_manifest.py` 从 SOTA 清单**机械派生**
+  （`--check` 幂等）。与 SOTA 的差别只有清单里 `derived_from.diff_from_sota` 的 15 项：
+  - **世界**（10 项新增）：目标强度模式。第 k 个人类席在回合 τ 的目标强度 = `m_k × A[τ]`，
+    `m = 0.7 / 0.9 / 1.1 / 1.3 / 1.5`，每个对局随机置换一次顺序；
+    `A[τ]` 是 learner 回合末战团强度中位数的指数滑动（半衰期 10 个 iteration、单步限幅 ±10%、
+    某回合样本不足 50 局时沿用旧值、汇集最近 4 个 iteration 的局一起取中位数）；
+    初值取 SOTA 留出集面板的回合末强度中位数（`data/relative_world_init_table.json`），**冷启动**：
+    前 4 次更新里样本足够的回合直接换成训练 batch 的中位数（单次限幅 ±100%）。初值表来自评测面板
+    （贪心策略、2 席 bot、每回合 7 抽 5 的人类席），实测 SOTA 在训练世界里 t12–t16 的回合末强度
+    比它高 30%–50%（各 32 局的小样本），指数滑动一步只走 6.7%，不冷启动的话高回合的对手会有
+    几十个 iteration 比 learner 自己弱；
+    训练盘面只用 `train,calibration`；去掉 legacy 封顶的三个环境变量。
+  - **预算**（5 项改动）：一个 stage 100M decisions、兜底 24 h、学习率按 iteration 线性退火到 1.5e-6
+    （`--max-updates 2200`：相对世界里每局约 240 个决策，1M 冒烟实测每 iteration 4.6 万，100M 约 2,170 个
+    iteration）、快照每 100 个 iteration 一个且全部保留（20M / 50M 的点训练后评测）。
+  - **不变**：192 局/iteration、minibatch 与梯度累积、lr 3e-6、clip 0.2、target KL 0.02、λ、γ、熵系数、
+    名次效用奖励、2 席网络席位的行为与 SOTA 训练时相同（`--frozen-seats-use-checkpoint 0`，显式写出；
+    它们从第 2 个 iteration 起每回合只按 EndTurn，见 D-20261124-01 的再更正）。
+- **与原计划的两处偏离**：
+  - `--games` 保持 192，没有改成 768。768 局/iteration 会让同一批数据上多走 4 倍的 Adam 步（约 74 步对 18.6 步），
+    clip 与 KL 早停的动态随之改变，就不是「优化器不变」了；步批量又是第 5 期要单独 A/B 的因素。
+    晚期回合样本不足（192 局在 t17 只有约 31 局）改用「汇集最近 4 个 iteration」解决，表的样本量与 PPO 的
+    iteration 大小解耦。
+  - 座位乘数按座位在本轮抽取名单里的序号取，没被注入的座位不改变后面座位的乘数（`6171832`）。
+    原先按「第几个实际被注入」取，p=0.9 时 1.5× 那一档只在 59% 的回合出现。
+- **W1**：从 SOTA 权重以 fresh optimizer 起训，100M decisions。0 / 20 / 50 / 100M 各出一条固定阶梯
+  （level 0.5 / 1 / 2 / 4，各 2,560 局，seed 520000）和一个留出集面板（2,560 局）。
+- **预注册判据**：
+  - **主判据（确认性）**：固定阶梯 L=2 与 L=4 的名次相对 SOTA（`runs/eval_v2/d0_ladder`）同 seed 配对改善，
+    两处的 95% 单侧上界都 < 0。两处都满足才算「确认」。
+  - **次要指标**（都报点估计与区间，不参与确认）：配对 ΔL50（`ladder.json` 的 `compare_L50`）；
+    L=0.5 / 1 的配对 Δrank；留出集面板（旧封顶语义）按 D-20261124-02 规则的配对 Δrank；
+    learner 自己的回合末强度曲线与 t12 / t15 的等级；20M / 50M 两个点的同一组数字。
+  - **读法**：主判据不满足而次要指标一致向好，记「有信号、未确认」，不刷新 SOTA；
+    主判据与次要指标都不动，记「这一版不采纳」，回到度量审计（D1）的结果找原因。
+- **启动前的证据（1M 冒烟，2026-11-24 02:29–02:40，`runs/_smoke_rw`）**：机械上通过——22 个 iteration、
+  1,013,345 个决策、`illegal_actions=0`、`truncated_games=0`、2,953 decisions/s（SOTA 2,732）；表经 4 次冷启动后
+  贴着训练世界（t12 806.5 → 990，t14 851 → 1,418），每轮缩放约 1.35 万次、0 次落到下限。
+  但这个 1M 模型相对 SOTA 的配对评测（各 2,560 局）**略差**：阶梯 L=1 的 Δrank +0.097 [+0.002, +0.192]，
+  ΔL50 = −0.047（log2）[−0.094, −0.000]，留出集面板 Δrank +0.048 [−0.043, +0.140]，L=0.5 / 2 / 4 无显著变化；
+  每局升本次数 2.303 → 2.153（Δ −0.150 [−0.183, −0.116]）。方向是「升本变少、对封顶强度的对手略弱」，
+  高强度那一边没有变好。原因上的怀疑：目标取 learner 自己的中位数，是一种自指的目标——在均衡点上
+  对手永远处在自己的典型水平，名次信号里不含「把典型水平整体抬高」的成分，只奖励在自己分布里偏上
+  （一致性）；而升本是先降后升的投资。这一点只是推测，W1 的 20M 检查就是来看它是否成立。
+- **20M 中途检查（启动前写定）**：取最接近 20M 的快照，跑留出集面板与固定阶梯（同 seed 配对，各 2,560 局）。
+  留出集面板配对 Δrank 的 95% 单侧下界 > 0（显著变差），**且**阶梯 L=1 或 L=2 的配对 Δrank 的 95% 单侧
+  下界 > 0，就停止 W1，记「中途停止：显著变差」；其它情况（包括没有显著变化）继续到 100M。
+  中途检查的数字不参与末尾的主判据。
+- **归因限制**：W1 没有同预算的旧世界对照，它与 SOTA 的差异同时包含「换训练世界」和
+  「再多训 100M、学习率退火」。要分开需要再跑一个对照 stage（约 10 小时，项目规则不允许并行训练）。
+- **是否回退**：清单、入口参数与采集侧的目标强度模式都是独立开关，默认值下逐位不变；
+  SOTA 清单 `data/baseline_sota.json` 不动。
+- **链接**：[ROADMAP.md](ROADMAP.md) 第 4 项、[TRAINING.md](TRAINING.md) §1、[EVAL_PANELS.md](EVAL_PANELS.md)
+
+---
+
+## D-20261124-06 · 评测短命令漏传对手参数：留出集预设与配对比较的口径守卫
+
+- **日期**：2026-11-24
+- **状态**：生效（bug 修复）
+- **起因**：相对对手世界 1M 冒烟的模型按文档里的短命令跑「留出集面板」，得到名次 1.516、top4 99.3%、
+  win 57.7%，与 D0 配对后判定「通过」（Δrank = −2.99）。原因是短命令没有带 `--human-boards` 等对手参数，
+  `quality_monitor.py` 默认不注入人类盘面，对手全是引擎 bot。面板 JSON 里 `human_board_attempt = 0`。
+  D0 的三个面板与阶梯当时是带全参数跑的，不受影响；受影响的是文档与 launcher 提示里的短命令，
+  以及任何照着它们跑出来的「判定」。
+- **改动**：
+  - `scripts/eval_panel_sharded.py` 默认 `--preset holdout`：透传参数里没有 `--human-boards` 时补上标准对手参数
+    （`HOLDOUT_ARGS`：quasi_full 库、5 席、p0.9、full、p75、set-tier、move-guard 0、无搜索），
+    用了人类盘面而没给 split 时补 `evaluation`；`--preset none` 关闭预设；
+  - `paired_compare` 先比较两个面板的口径（`panel_signature`），不同就写「不可比」并直接返回；
+    口径相同但不是留出集判定面板（`HOLDOUT_REQUIRED`）的，数字照常报告，判定写「非判定口径」；
+  - 输出里多一行「候选口径」，sidecar 记 `preset`；
+  - 固定阶梯的逐 level 配对走同一个函数，同样受守卫。
+- **验证**：合成面板上，bot-only 对 D0 写「不可比」；封顶开关、split、强度模式、搜索、ban、席数任一不同都写
+  「不可比」；同口径的 bot 面板之间写「非判定口径」；留出集面板的既有判定测试不变。
+- **结论**：采纳。今后看 `--compare` 的输出先看判定那一行：不是「通过 / 不通过 / 样本不足」的，数字不能用于判定。
+- **是否回退**：`git revert` 对应提交（但那样短命令又会评成纯 bot 面板）。
+- **链接**：[EVAL_PANELS.md](EVAL_PANELS.md) §1 第 6 点
 
 ---
 

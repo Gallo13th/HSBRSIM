@@ -127,3 +127,111 @@ def test_launcher_check_and_dry_run(manifest):
     assert not os.path.exists(os.path.join(ROOT, "runs", "_baseline_dry_run"))
     with open(MANIFEST, encoding="utf-8") as f:
         assert json.load(f)["recipe"]["command"][0] == baseline.ENTRY
+
+
+# ────────────────────────── 相对对手世界的清单 ──────────────────────────
+
+REL_MANIFEST = os.path.join(ROOT, "data", "baseline_relative_world.json")
+
+
+def _relative_files_present(rel: dict) -> bool:
+    for section in ("files", "inputs"):
+        for ent in rel[section].values():
+            if not os.path.exists(os.path.join(ROOT, ent["path"])):
+                return False
+    return True
+
+
+def test_relative_manifest_is_mechanically_derived_from_sota(manifest):
+    """派生清单 = SOTA 命令 + diff_from_sota 列出的改动；PPO 的 iteration 大小不变；没有封顶环境变量。"""
+    from scripts import build_relative_manifest as BRM
+    if not os.path.isfile(REL_MANIFEST):
+        pytest.skip("data/baseline_relative_world.json 还没有生成")
+    rel = baseline.load_manifest(REL_MANIFEST)
+    assert rel["schema"] == "hsbg.baseline.v1" and rel["derived_from"]["path"] == "data/baseline_sota.json"
+    # 重算一遍与入库的文件逐项相同（--check 的同一逻辑）
+    assert BRM.build() == rel
+    sota_cmd, rel_cmd = manifest["recipe"]["command"], rel["recipe"]["command"]
+    changed = set(baseline.diff_flags(sota_cmd, rel_cmd))
+    listed = {c["flag"] for c in rel["derived_from"]["diff_from_sota"]["changed"]}
+    assert changed == listed
+    assert baseline.render(rel, {}) == list(rel_cmd)
+    sota_args, rel_args = baseline.parse_command(sota_cmd[1:]), baseline.parse_command(rel_cmd[1:])
+    get = lambda pairs, flag: next((g[1:] for g in pairs if g[0] == flag), None)  # noqa: E731
+    # 优化器与 iteration 大小不变
+    for flag in ("--games", "--minibatch", "--grad-accum", "--lr", "--clip", "--target-kl", "--lam",
+                 "--gamma", "--entropy-coef", "--epochs", "--frozen-seats", "--human-board-seats",
+                 "--human-board-p", "--human-board-sample", "--human-board-fidelity",
+                 "--human-board-fast-inject"):
+        assert get(sota_args, flag) == get(rel_args, flag), flag
+    # 相对对手世界的关键取值
+    assert get(rel_args, "--human-board-split") == ["train,calibration"]
+    assert get(rel_args, "--human-board-strength-table") == ["data/relative_world_init_table.json"]
+    assert get(rel_args, "--human-board-seat-multipliers") == ["0.7,0.9,1.1,1.3,1.5"]
+    assert get(rel_args, "--human-board-seat-mult-shuffle") == ["1"]
+    assert get(rel_args, "--human-board-strength-cold-start") == ["4"]
+    assert get(rel_args, "--stop-at-decisions") == ["100000000"]
+    assert get(rel_args, "--frozen-seats-use-checkpoint") == ["0"]
+    # 封顶的三个环境变量不在清单里（与目标强度模式互斥），并登记为必须 unset
+    env = set(rel["recipe"]["env"])
+    assert not env & {"HSBRSIM_HUMAN_BOARD_CAP_JSON", "HSBRSIM_HUMAN_BOARD_CAP_FACTOR",
+                      "HSBRSIM_HUMAN_BOARD_CAP_FLOOR"}
+    assert set(manifest["recipe"]["env"]) - env == {
+        "HSBRSIM_HUMAN_BOARD_CAP_JSON", "HSBRSIM_HUMAN_BOARD_CAP_FACTOR",
+        "HSBRSIM_HUMAN_BOARD_CAP_FLOOR"}
+    assert {"HSBRSIM_HUMAN_BOARD_CAP_JSON", "HSBRSIM_HUMAN_BOARD_CAP_FACTOR",
+            "HSBRSIM_HUMAN_BOARD_CAP_FLOOR"} <= set(rel["recipe"]["env_unset"])
+    assert rel["recipe"]["block_defaults"] == {"stop_at_decisions": 100000000, "minutes": 1440.0}
+    assert rel["recipe"]["allowed_overrides"] == manifest["recipe"]["allowed_overrides"]
+
+
+def test_relative_manifest_check_and_launcher_dry_run(manifest):
+    rel = baseline.load_manifest(REL_MANIFEST)
+    if not _relative_files_present(rel):
+        pytest.skip("起点权重或本地输入不在这台机器上")
+    assert baseline.check(rel, {}, hashes=True) == []
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("没有 bash")
+    sh = os.path.join(ROOT, "scripts", "train_baseline.sh")
+    env = dict(os.environ, MANIFEST="data/baseline_relative_world.json", OUT="runs/_relative_dry_run",
+               SEED="210001", HSBRSIM_HUMAN_BOARD_CAP_FACTOR="9")
+    r = subprocess.run([bash, sh, "--dry-run"], capture_output=True, text=True, cwd=ROOT, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    # 预算默认值来自清单；继承来的封顶变量被清掉（清单里没有它，也就不会再导出）
+    assert "STOP_DECISIONS=100000000  MINUTES=1440" in r.stdout
+    assert "HSBRSIM_HUMAN_BOARD_CAP" not in r.stdout
+    flat = r.stdout.replace("\\", "")
+    assert "--human-board-strength-table data/relative_world_init_table.json" in flat
+    assert "--frozen-seats-use-checkpoint 0" in flat
+    assert not os.path.exists(os.path.join(ROOT, "runs", "_relative_dry_run"))
+    # 显式的 STOP_DECISIONS / MINUTES 优先于清单
+    env.update(STOP_DECISIONS="1000000", MINUTES="30")
+    r = subprocess.run([bash, sh, "--dry-run"], capture_output=True, text=True, cwd=ROOT, env=env)
+    assert r.returncode == 0 and "STOP_DECISIONS=1000000  MINUTES=30" in r.stdout
+
+
+def test_launcher_running_trainer_detection_ignores_non_python_cmdlines():
+    """只把「python 解释器 + train_entity_sync.py」的进程当成 trainer。
+
+    外层 shell / grep 的命令行里出现这个名字不算（2026-11-24 实测：用后台 shell 启动 launcher 时，
+    那个 shell 的命令行里带着这个名字，launcher 把它当成已有 trainer 而拒绝启动）。
+    """
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("没有 bash")
+    script = r'''
+source <(sed -n '/^find_running_trainers() {/,/^}/p' scripts/train_baseline.sh)
+bash -c 'exec -a "python scripts/train_entity_sync.py --out /tmp/x" sleep 30' & F1=$!
+bash -c 'exec -a "grep train_entity_sync.py" sleep 30' & F2=$!
+bash -c 'exec -a "/x/envs/e/bin/python3.10 scripts/train_entity_sync.py --help" sleep 30' & F3=$!
+sleep 0.6
+find_running_trainers | sed -E 's/^[0-9]+ //'
+kill $F1 $F2 $F3 2>/dev/null; wait 2>/dev/null
+'''
+    try:
+        r = subprocess.run([bash, "-c", script], capture_output=True, text=True, cwd=ROOT, timeout=30)
+    except subprocess.TimeoutExpired:
+        pytest.skip("这台机器上 exec -a / sleep 的行为不符合预期")
+    lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+    assert lines == ["python scripts/train_entity_sync.py --out /tmp/x 30"], r.stdout + r.stderr

@@ -8,8 +8,9 @@
 - **纯 PPO，单 learner**：`--sims 0`，lockstep 采集，每局只有 learner 座位产生训练轨迹。
 - **对手**：2 席网络席位加 5 席人类盘面注入（`library_real_quasi_full`，full 保真、p75、p=0.9），
   人类随从身材按 cap1.15 缩放（只缩不放）。
-  那 2 席网络席位在参数上写作「冻结 checkpoint」，实际由 **learner 的当前权重**驱动，也就是 learner 的镜像
-  （D-20261124-01）。基线命令原样保留这个行为。
+  那 2 席网络席位在参数上写作「冻结 checkpoint」，实际由 **learner 的当前权重**驱动（D-20261124-01）；
+  而且策略对象从不 reset、回合动作计数跨局累加，从第 2 个 iteration 起每回合只按一次 EndTurn，
+  等于两席不买东西的空壳（[CURRENT_STATE.md](CURRENT_STATE.md) §8 第 11 条）。基线命令原样保留这个行为。
 - **奖励**：只有终局名次效用。没有塑形、强制升本、买卡或阵容偏置、BC、DPO、KL anchor、搜索。
 - **一块** = 10M decisions，从 SOTA 权重以 fresh optimizer 起训；是否刷新 SOTA 由留出集上的配对面板决定（§2）。
 
@@ -37,18 +38,54 @@ OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh
 | 变量 | 含义 | 默认 |
 |---|---|---|
 | `OUT`、`SEED` | 输出目录、seed（必填） | — |
-| `CK` | 起点权重 | SOTA 权重 |
+| `MANIFEST` | 配方清单 | `data/baseline_sota.json` |
+| `CK` | 起点权重 | 清单里的 SOTA 权重 |
 | `TS` | trainer 状态；空 = fresh optimizer，给路径 = 精确续训 | 空 |
 | `FROZEN_OPPONENT` | 冻结对手，逗号分隔多个时按冻结席轮换 | 同 `CK` |
-| `STOP_DECISIONS`、`MINUTES` | 本块预算 | 10000000、1200 |
+| `STOP_DECISIONS`、`MINUTES` | 本块预算 | 清单的 `block_defaults`（SOTA 清单：10000000、1200） |
 | `GPUS`、`DEVICE`、`PROCESSES`、`THREADS`、`EVAL_DEVICE` | GPU 布局 | `5,6`、`cuda:7`、`16`、`1`、`cuda:0` |
 
 冻结对手可以从池里抽：`python scripts/sample_sota_pool.py`（池定义在 `data/sota_pool.json`）。
 
-launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出基线规定的环境变量
-（`HSBRSIM_BAN_TRINKETS`、cap 的两个变量、各项偏置为 0），并把它们写进 `BLOCK_INFO.txt`。
+launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清单规定的环境变量
+（`HSBRSIM_BAN_TRINKETS`、cap 的变量、各项偏置为 0），并把它们写进 `BLOCK_INFO.txt`。
 
 训练结束后 launcher 自动跑 96 局库内面板（`runs/eval_panel/<TAG>_panel.json`），那只是趋势参考。
+
+### 1.1 相对对手世界的 stage（W1）
+
+配方在 `data/baseline_relative_world.json`，由 SOTA 清单机械派生
+（`python scripts/build_relative_manifest.py --check` 核对派生规则；差别只有清单里的
+`derived_from.diff_from_sota` 那 15 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-05）。
+PPO 的设置不变，换的是训练世界：5 个人类席的目标强度跟着 learner 自己的回合末战团强度走。
+
+```bash
+MANIFEST=data/baseline_relative_world.json bash scripts/train_baseline.sh --check
+MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1_100m SEED=210001 \
+  bash scripts/train_baseline.sh --dry-run
+
+# 先冒烟 1M（约 7 分钟），确认表在更新、没有非法动作，再跑满
+MANIFEST=data/baseline_relative_world.json OUT=runs/_smoke_rw SEED=210001 \
+  STOP_DECISIONS=1000000 MINUTES=30 bash scripts/train_baseline.sh
+# 一个 stage：100M decisions，约 10–15 小时（预算 100M / 24 h 取自清单）
+MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1_100m SEED=210001 bash scripts/train_baseline.sh
+```
+
+跑的时候看这几处：
+
+- `<OUT>/strength_table.json`：当前的目标强度表（每个 iteration 原子更新，续训时从它恢复）；
+- `history.jsonl` 每行的 `relative_world` 段：表的指纹、窗口里的局数、被限幅的回合数，
+  以及回合 3 / 6 / 8 / 10 / 12 / 14 / 16 / 18 的中位数、旧值、新值；
+- `collect` 段的 `human_scale_*`：注入时双向缩放的次数、落到下限的次数；
+- **训练里的名次不能当进度**：跑步机下名次按构造停在 4.5 附近。进度只看固定阶梯和留出集面板（§2）。
+
+快照在 `<OUT>/snapshots/step_<iteration>/model.pt`（每 100 个 iteration 一个，全部保留）。
+训练结束后拿最接近 20M / 50M / 100M 的三个快照各跑一次阶梯：
+
+```bash
+python scripts/eval_ladder.py --checkpoint runs/rw_w1_100m/snapshots/step_000524/model.pt \
+  --out-dir runs/eval_v2/rw_w1_20m_ladder --compare runs/eval_v2/d0_ladder/ladder.json
+```
 
 ## 2. 判定是否刷新 SOTA
 

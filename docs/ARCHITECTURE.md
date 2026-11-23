@@ -35,7 +35,7 @@ scripts/train_baseline.sh
   ▼
 scripts/train_entity_sync.py
   ├─ ProcessActorPool：16 个 actor 进程，每局 lockstep 批量前向
-  │    learner 1 席（产生轨迹）；2 席网络席位（learner 镜像）；5 席每回合注入人类盘面（cap1.15）
+  │    learner 1 席（产生轨迹）；2 席网络席位（第 2 个 iteration 起只按 EndTurn）；5 席每回合注入人类盘面（cap1.15）
   ├─ PPOTrainer：GAE(λ=0.995)、clip 0.2、target KL 0.02、rank-utility value
   └─ 块末：model.pt / trainer.pt / history.jsonl / BLOCK_INFO.txt
   ▼

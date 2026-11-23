@@ -17,7 +17,7 @@
 
 | 脚本 | 用途 |
 |---|---|
-| `eval_panel_sharded.py` → `quality_monitor.py` | **现行判定面板**：按 seed 分片并行（默认 16 片、2,560 局），每局重播种策略随机数；`--human-board-split evaluation` 用留出集；`--compare` 做同 seed 配对与预注册判定 |
+| `eval_panel_sharded.py` → `quality_monitor.py` | **现行判定面板**：按 seed 分片并行（默认 16 片、2,560 局），每局重播种策略随机数；默认 `--preset holdout` 补上标准对手参数与留出集（`--preset none` 全部自己给）；`--compare` 先核对两个面板的口径（不同写「不可比」），再做同 seed 配对与预注册判定 |
 | `eval_ladder.py` | **固定阶梯**（对手目标强度 = level × 参考表，默认 0.5/1/2/4）：量绝对进度，输出每个 level 的名次与 `L50` |
 | `eval_panel.sh` → `quality_monitor.py` | 96 局库内面板（`legacy` 随机数，不带 cap，只看趋势） |
 | `human_panel_eval.py`、`c0_gate.py`、`c0.py` | 11 月初的 human / bot 面板协议（512 局配对） |
