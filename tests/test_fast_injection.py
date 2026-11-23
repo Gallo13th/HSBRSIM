@@ -8,7 +8,7 @@
 1. 真实准完整库的多行 payload × hand/full 两档；
 2. 无 orjson 时（强制标准库后端）同样逐位等价；
 3. player overlay 分支（``player`` 段 -> 第二次写回走 load/dump）；
-4. 拒绝路径（已结束回合的座位）返回同样的 ``applied=False`` 且不改状态；
+4. 拒绝路径（已结束回合的座位 / 带 pending 选择的座位）返回同样的 ``applied=False`` 且不改状态；
 5. 连续多次注入（视图缓存复用）后状态仍逐步一致。
 """
 
@@ -60,6 +60,26 @@ def _payload_at(pool, turn: int):
     return pool.sample_payload(int(turn), rng=random.Random(0))
 
 
+def _pending_seats(g) -> list:
+    """当前带着 pending 选择的座位（引擎对它们一律拒绝 ``apply_turn_snapshots``）。"""
+    out = []
+    for s in range(int(g.num_players)):
+        pj = json.loads(g.player_json(int(s)))
+        if pj.get("pending"):
+            out.append(int(s))
+    return out
+
+
+def _injectable_seats(g) -> list:
+    """当前**可注入**的座位：存活且没有 pending 选择。"""
+    out = []
+    for s in range(int(g.num_players)):
+        pj = json.loads(g.player_json(int(s)))
+        if pj.get("alive") and not pj.get("pending"):
+            out.append(int(s))
+    return out
+
+
 def test_fast_inject_state_identical(pool):
     """hand/full × 多个 turn：fast 与 slow 的 state_json 必须逐字节相同。"""
     checked = 0
@@ -90,17 +110,49 @@ def test_fast_inject_state_identical(pool):
 
 
 def test_fast_inject_stdlib_backend_identical(pool, monkeypatch):
-    """强制退回标准库 JSON 后仍逐位等价（证明 orjson 不影响语义）。"""
+    """强制退回标准库 JSON 后仍逐位等价（证明 orjson 不影响语义）。
+
+    目标座位从「当前可注入的座位」里按固定优先级选，不写死魔数座位。bot 推进到某个回合时，
+    固定座位可能正带着 pending 选择（例如回合开始触发的 Discover），这时引擎在**两条路径上
+    都**以 ``pending_choice`` 拒绝——那是测试局面的前置条件不成立，不是 fast/slow 不一致
+    （该情形由 ``test_fast_inject_pending_choice_rejection_identical`` 单独覆盖）。
+    """
     monkeypatch.setattr(HOF, "_ORJSON", None)
     pay = _payload_at(pool, min(pool.turns(), key=lambda x: abs(int(x) - 7)))
     base = eng.Game(seed=202)
     _advance(base, 7)
+    seats = _injectable_seats(base)
+    assert seats, "turn 7 应有可注入座位（存活且无 pending）"
+    seat = next((s for s in (3, 2, 6, 1, 4, 5, 7) if s in seats), seats[0])
     a = base.copy()
     b = base.copy()
-    ra = HOF.inject_quasi_state(a, 3, pay, "full", reset_ended=True)
-    rb = HOF.inject_quasi_state(b, 3, pay, "full", reset_ended=True, fast=True)
-    assert ra["applied"] and rb["applied"]
+    ra = HOF.inject_quasi_state(a, seat, pay, "full", reset_ended=True)
+    rb = HOF.inject_quasi_state(b, seat, pay, "full", reset_ended=True, fast=True)
+    assert ra["applied"] and rb["applied"], (seat, ra, rb)
     assert a.state_json() == b.state_json()
+
+
+def test_fast_inject_pending_choice_rejection_identical(pool):
+    """带 pending 选择的座位：两条路径同样拒绝（``pending_choice``）、状态逐字节不变。
+
+    这是 ``test_fast_inject_stdlib_backend_identical`` 曾经失败的真实情形（seed 202 推进到
+    turn 7 时 3 号座位带着回合开始的 Discover）。
+    """
+    pay = _payload_at(pool, min(pool.turns(), key=lambda x: abs(int(x) - 7)))
+    base = eng.Game(seed=202)
+    _advance(base, 7)
+    pend = _pending_seats(base)
+    if not pend:
+        pytest.skip("当前引擎下这个局面的座位都没有 pending 选择")
+    seat = 3 if 3 in pend else pend[0]
+    a = base.copy()
+    b = base.copy()
+    ra = HOF.inject_quasi_state(a, seat, pay, "full", reset_ended=True)
+    rb = HOF.inject_quasi_state(b, seat, pay, "full", reset_ended=True, fast=True)
+    assert ra["applied"] is False and rb["applied"] is False, (seat, ra, rb)
+    assert ra["reason"] == rb["reason"]
+    assert str(ra["reason"]).startswith("pending_choice"), ra
+    assert a.state_json() == b.state_json() == base.state_json()
 
 
 def test_fast_inject_player_overlay_identical(pool):

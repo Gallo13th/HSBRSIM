@@ -8,10 +8,13 @@
 # 用法：bash scripts/eval_sota_panel.sh <model.pt> <tag> [GAMES=320]
 #   环境：DEVICE（默认 cuda:0）、SEED_BASE（默认 520000）、OUT_DIR（默认 runs/sota_eval）
 #   产出：$OUT_DIR/<tag>_<局数>.json（quality_monitor 的完整输出）
+#         $OUT_DIR/<tag>_<局数>.rows.jsonl（逐局原始行；配对比较用）
 #         $OUT_DIR/<tag>_<局数>.env.json（命令与环境变量；SOTA 那次评测没有留下这些记录）
 #         $OUT_DIR/<tag>_<局数>.log（stdout/stderr）
 # 注意：quality_monitor.py 只有通过 --out 才写完整结果，stdout 是精简版。这里必须传 --out。
 #       只有标准局数（清单 eval.games，320）才会打印 SOTA 判定。
+#       --policy-rng legacy 必须显式传：SOTA 的 4.4875 是在「采样随机数整进程一条流」下得到的，
+#       quality_monitor.py 现在默认 per_game（每局重播种，可分片）；不传就逐局对不上。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONPATH=rust/python:.
@@ -26,6 +29,7 @@ OUT_DIR=${OUT_DIR:-runs/sota_eval}
 mkdir -p "$OUT_DIR"
 SUFFIX=_$GAMES
 OUT=$OUT_DIR/${TAG}${SUFFIX}.json
+ROWS=$OUT_DIR/${TAG}${SUFFIX}.rows.jsonl
 
 # 环境变量白名单：先清掉继承值，再用清单里的训练期环境（cap、ban、各项偏置为 0）
 unset CUDA_VISIBLE_DEVICES || true
@@ -38,7 +42,7 @@ CMD=($P scripts/quality_monitor.py
   --human-boards data/real_library/library_real_quasi_full.jsonl
   --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full
   --human-board-sample p75 --human-board-set-tier 1
-  --move-guard 0 --infer-search 0 --out "$OUT")
+  --move-guard 0 --infer-search 0 --policy-rng legacy --out "$OUT" --save-rows "$ROWS")
 "${CMD[@]}" > "$OUT_DIR/${TAG}${SUFFIX}.log" 2>&1
 [ -s "$OUT" ] || { echo "[eval-sota] 没有产出面板 JSON：$OUT（日志 $OUT_DIR/${TAG}${SUFFIX}.log）" >&2; exit 1; }
 

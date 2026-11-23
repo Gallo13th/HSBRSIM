@@ -34,6 +34,17 @@ counters（关键词位、金身、圣盾层数、tavern tier）**一起注入�
 ``atk<0`` / ``hp<=0``、单随从 ``atk+hp > 100_000``、战团 ``Σ(atk+hp) > 250_000``、
 卡表里不是 minion 的卡。后两条针对观测里的**极端离群值**（例如单个随从 128,981/128,920）：
 它们几乎肯定不是合法战团数值，会把难度曲线拉爆。
+
+**split 筛选**（2026-11-23 评测底座）：库行带 ``split`` 字段（train / evaluation / calibration）时，
+``HumanBoardPool(..., splits=[...])`` / :func:`load_pool` 的 ``splits=`` 只保留这些 split 的行，
+被筛掉的行数记入 ``filtered["split_filtered"]``；``splits=None``（默认）不筛选，行为不变。
+评测盘面与训练盘面由此分离（``docs/RL_FORMALIZATION.md`` §2.3 缺口 2）。
+
+**目标强度模式**（2026-11-23 评测底座）：:func:`inject_turn` 给了 ``strength_table`` 时，每个注入
+座位的目标 = ``strength_table[turn] × strength_factor × seat_multipliers[k]``，战团按
+:func:`_scale_board_to_strength` **双向**缩放到该总强度（legacy 封顶只缩不放）；此时**不**调用
+``_cap_human_board``。``strength_table=None``（默认）走原路径：只做 legacy 封顶，逐位不变。
+缩放诊断（目标强度与 legacy 封顶共用）记在 :class:`HumanBoardStats` 的新字段里。
 """
 
 from __future__ import annotations
@@ -156,6 +167,8 @@ class HumanBoard:
     #: 手牌数量（payload 缺失时为 0）与观测到的 tavern tier。
     hand_n: int = 0
     tier: Optional[int] = None
+    #: 库行的 ``split``（train / evaluation / calibration …；小写；没有该字段时为空串）。
+    split: str = ""
 
     def to_json(self) -> Dict[str, Any]:
         return {"turn": int(self.turn), "strength": int(self.strength),
@@ -171,7 +184,8 @@ class HumanBoardPool:
                  max_board: int = MAX_BOARD,
                  max_minion_stat: int = MAX_MINION_STAT,
                  max_board_strength: int = MAX_BOARD_STRENGTH,
-                 check_cards: bool = True):
+                 check_cards: bool = True,
+                 splits: Optional[Sequence[str]] = None):
         self.path = str(path) if path else ""
         #: ``turn -> [HumanBoard]``（载入顺序，采样时按 strength 排序）
         self.index: Dict[int, List[HumanBoard]] = {}
@@ -182,6 +196,8 @@ class HumanBoardPool:
         self.max_minion_stat = int(max_minion_stat)
         self.max_board_strength = int(max_board_strength)
         self.check_cards = bool(check_cards)
+        #: 只载入这些 ``split`` 的行（小写集合）；``None`` = 不筛选。
+        self.splits: Optional[frozenset] = _norm_splits(splits)
         self.rows = 0
         self.kept = 0
         #: 带准完整 payload（``board_detail``）的行数；hand/full 档必须 > 0。
@@ -200,9 +216,15 @@ class HumanBoardPool:
     def _drop(self, reason: str) -> None:
         self.filtered[reason] = self.filtered.get(reason, 0) + 1
 
-    def load(self, path: str) -> int:
-        """读取 JSONL（增量载入；返回本次新增的可用战团数）。"""
+    def load(self, path: str, splits: Optional[Sequence[str]] = None) -> int:
+        """读取 JSONL（增量载入；返回本次新增的可用战团数）。
+
+        ``splits``：只保留 ``split`` 字段在其中的行（大小写不敏感）；``None`` = 沿用构造时的
+        ``splits``；两者都是 ``None`` = 不筛选。被筛掉的行**先于**其它校验被丢弃，
+        计入 ``filtered["split_filtered"]``（``rows`` 仍然数它，保持 ``rows - kept = 被丢弃总数``）。
+        """
         self.path = str(path)
+        want = self.splits if splits is None else _norm_splits(splits)
         added = 0
         with open(path, "r", encoding="utf-8") as f:
             for line in f:
@@ -214,6 +236,11 @@ class HumanBoardPool:
                     row = json.loads(line)
                 except BaseException:  # noqa: BLE001
                     self.bad_lines += 1
+                    continue
+                if want is not None and str(
+                        (row.get("split") if isinstance(row, dict) else "") or ""
+                        ).strip().lower() not in want:
+                    self._drop("split_filtered")
                     continue
                 hb = self._row_to_board(row)
                 if hb is None:
@@ -304,7 +331,8 @@ class HumanBoardPool:
                           hero=(int(row["hero"]) if row.get("hero") is not None else None),
                           payload=payload,
                           hand_n=(len(payload.get("hand") or []) if payload else 0),
-                          tier=(payload.get("tier") if payload else None))
+                          tier=(payload.get("tier") if payload else None),
+                          split=str(row.get("split") or "").strip().lower())
 
     def _row_to_payload(self, row: Dict[str, Any], turn: int,
                         flat: List[List[int]]) -> Optional[Dict[str, Any]]:
@@ -491,6 +519,8 @@ class HumanBoardPool:
             "kept": int(self.kept),
             "bad_lines": int(self.bad_lines),
             "filtered": {str(k): int(v) for k, v in sorted(self.filtered.items())},
+            # 只载入了哪些 split（None = 未筛选；评测盘面与训练盘面分离时必须能从 meta 看出来）
+            "splits": (sorted(self.splits) if self.splits else None),
             "turns": [int(t) for t in turns],
             "turn_min": (turns[0] if turns else 0),
             "turn_max": (turns[-1] if turns else 0),
@@ -504,14 +534,32 @@ class HumanBoardPool:
         }
 
 
+def _norm_splits(splits: Any) -> Optional[frozenset]:
+    """``splits`` -> 小写集合；``None`` = 不筛选。
+
+    接受序列或逗号分隔的字符串；空集合报错（多半是参数写错，不能静默退化成「不筛选」）。
+    """
+    if splits is None:
+        return None
+    parts = str(splits).split(",") if isinstance(splits, str) else list(splits)
+    out = frozenset(str(s).strip().lower() for s in parts if str(s).strip())
+    if not out:
+        raise ValueError("splits 为空：至少给一个 split 名（不筛选请传 None）")
+    return out
+
+
 def load_pool(path: Optional[str], *, sample: str = "auto",
+              splits: Optional[Sequence[str]] = None,
               **kw: Any) -> Optional[HumanBoardPool]:
-    """便捷入口：``path`` 为空 / 不存在 / 文件为空时返回 ``None``（调用方退回纯 bot）。"""
+    """便捷入口：``path`` 为空 / 不存在 / 文件为空时返回 ``None``（调用方退回纯 bot）。
+
+    ``splits``：只载入这些 ``split`` 的行（见 :meth:`HumanBoardPool.load`）。
+    """
     if not path:
         return None
     if not os.path.isfile(str(path)):
         return None
-    pool = HumanBoardPool(str(path), sample=sample, **kw)
+    pool = HumanBoardPool(str(path), sample=sample, splits=splits, **kw)
     return pool if pool.kept else None
 
 
@@ -542,6 +590,18 @@ class HumanBoardStats:
     unavailable_fields: Dict[str, int] = field(default_factory=dict)
     last_rejected: List[List[Any]] = field(default_factory=list)
     rejected_by_reason: Dict[str, int] = field(default_factory=dict)
+    # ── 缩放诊断（目标强度模式 / legacy 封顶共用；2026-11-23 评测底座）──────────────
+    #: ``""``（未配置）/ ``"strength"``（目标强度模式）/ ``"cap"``（legacy 封顶）。
+    scale_mode: str = ""
+    scale_count: int = 0          # 做过缩放的次数（strength：每次调用；cap：before > cap 的那些）
+    scale_changed: int = 0        # 缩放后总强度与缩放前不同的次数
+    scale_floored: int = 0        # 目标低于下限之和、取下限之和的次数（仅 strength）
+    scale_nearest_table: int = 0  # 目标表里没有该回合、退化到最近回合的次数（仅 strength）
+    cap_evaluated: int = 0        # legacy cap：做过封顶判定的次数（含未缩放）
+    #: ``turn -> [[before, target, after(, floored)], ...]``：逐回合的缩放事件（求按回合中位数用）。
+    #: 目标强度模式的事件带第 4 项 ``floored``（0/1）；legacy 封顶的事件只有 3 项。
+    #: 体积大，**不**进 :meth:`to_meta`（训练 history 不落盘），只进 :meth:`to_scale_meta`。
+    scale_by_turn: Dict[int, List[List[Any]]] = field(default_factory=dict)
 
     def add(self, other: "HumanBoardStats") -> None:
         self.attempt += other.attempt
@@ -568,6 +628,67 @@ class HumanBoardStats:
         for r in other.last_rejected[:4]:
             if len(self.last_rejected) < 16:
                 self.last_rejected.append(list(r))
+        # 缩放诊断：计数求和、事件按回合拼接
+        if other.scale_mode:
+            self.scale_mode = str(other.scale_mode)
+        self.scale_count += int(other.scale_count)
+        self.scale_changed += int(other.scale_changed)
+        self.scale_floored += int(other.scale_floored)
+        self.scale_nearest_table += int(other.scale_nearest_table)
+        self.cap_evaluated += int(other.cap_evaluated)
+        for t, ev in (other.scale_by_turn or {}).items():
+            self.scale_by_turn.setdefault(int(t), []).extend(
+                [list(e) for e in ev])
+
+    # ---- 缩放诊断 ----
+    def record_scale(self, turn: int, ev: Dict[str, Any]) -> None:
+        """记一次目标强度缩放（``ev`` = :func:`_scale_board_to_strength` 的返回值）。"""
+        self.scale_mode = "strength"
+        self.scale_count += 1
+        before, target, after = int(ev["before"]), int(ev["target"]), int(ev["after"])
+        if after != before:
+            self.scale_changed += 1
+        floored = 1 if bool(ev.get("floored")) else 0
+        if floored:
+            self.scale_floored += 1
+        self.scale_by_turn.setdefault(int(turn), []).append(
+            [before, target, after, floored])
+
+    def record_cap(self, turn: int, ev: Dict[str, Any]) -> None:
+        """记一次 legacy 封顶判定（``ev`` = ``_cap_human_board`` 的返回值）。
+
+        每次判定都计 ``cap_evaluated``；只有真的缩小了（``before > cap``）才计 ``scale_count``
+        并留下 ``[before, cap, after]`` 事件。以前这份诊断在 ``inject_turn`` 里被直接丢弃。
+        """
+        self.scale_mode = "cap"
+        self.cap_evaluated += 1
+        before, cap, after = float(ev["before"]), float(ev["cap"]), float(ev["after"])
+        if before <= cap:
+            return
+        self.scale_count += 1
+        if after != before:
+            self.scale_changed += 1
+        self.scale_by_turn.setdefault(int(turn), []).append(
+            [int(before), cap, int(after)])
+
+    def scale_scalars(self) -> Dict[str, Any]:
+        """缩放诊断的标量计数（不含逐回合事件）。"""
+        return {
+            "human_scale_mode": str(self.scale_mode or ""),
+            "human_scale_count": int(self.scale_count),
+            "human_scale_changed": int(self.scale_changed),
+            "human_scale_floored": int(self.scale_floored),
+            "human_scale_nearest_table": int(self.scale_nearest_table),
+            "human_cap_evaluated": int(self.cap_evaluated),
+        }
+
+    def to_scale_meta(self) -> Dict[str, Any]:
+        """缩放诊断全文：标量计数 + 逐回合事件 ``human_scale_by_turn``（评测面板落盘用）。"""
+        out = self.scale_scalars()
+        out["human_scale_by_turn"] = {
+            str(t): [[e[0], e[1], e[2], *list(e[3:])] for e in ev]
+            for t, ev in sorted(self.scale_by_turn.items())}
+        return out
 
     def to_meta(self) -> Dict[str, Any]:
         return {
@@ -594,6 +715,10 @@ class HumanBoardStats:
             "human_board_last_rejected": [list(x) for x in self.last_rejected],
             "human_board_rejected_by_reason": {
                 str(k): int(v) for k, v in sorted(self.rejected_by_reason.items())},
+            # 缩放诊断的标量（目标强度模式 / legacy 封顶共用）。键名故意**不带** human_board_
+            # 前缀：quality_monitor 的 aggregate 把该前缀的整数求和进 human_board 段，旧键不能变。
+            # 逐回合事件体积大，不进 meta（见 to_scale_meta）。
+            **self.scale_scalars(),
         }
 
 
@@ -677,6 +802,121 @@ def _cap_human_board(board: List[List[int]], payload: Optional[Dict[str, Any]],
     return {"before": before, "cap": cap, "after": after, "scale": scale}
 
 
+#: ``payload`` 上缓存「缩放前的原始身材」的键（见 :func:`_scale_board_to_strength`）。
+SCALE_ORIGIN_KEY = "_scale_origin"
+
+
+def _scale_board_to_strength(board: List[List[int]],
+                             payload: Optional[Dict[str, Any]],
+                             target: float) -> Dict[str, Any]:
+    """把战团**双向**缩放到目标总强度 ``Σ(atk+hp) = target``（原地改写）。
+
+    - 改写 ``board``（``[[card, atk, hp], ...]``）与 ``payload["board"][i]`` 的 ``atk`` / ``hp``；
+      卡 id、金身、关键词、圣盾层数**不动**；
+    - 目标四舍五入成整数 ``T`` 后，用**最大余数法**分给 ``2n`` 个整数槽位（n 个随从的 atk 与 hp）：
+      先给每个槽位下限，再把 ``T − 下限之和`` 按权重（原始身材）比例分配，小数余数大的先拿 1，
+      余数相同按下标（随从顺序、先 atk 后 hp）——整数运算，结果确定；
+    - 下限：``hp ≥ 1``；``atk ≥ 1`` 当原 atk ≥ 1，否则 ``≥ 0``（0 攻随从保持 0 攻，权重也是 0）；
+    - ``T`` 低于下限之和时取下限之和并标记 ``floored``；可行时**精确命中**（``after == T``）。
+
+    **权重取原始值**：``payload`` 上带有上一次缩放留下的原始身材（``payload[SCALE_ORIGIN_KEY]``）
+    时沿用它，否则记下当前值。因此同一个 ``payload`` 先缩到 T1 再缩到 T2，与直接缩到 T2
+    逐项相同（只传 ``board``、``payload=None`` 时第二次缩放只能拿取整后的值当权重，
+    会差出取整误差）。
+
+    返回 ``{before, target, after, floored}``：缩放前 / 目标（取整后）/ 缩放后的总强度。
+    """
+    t = float(target)
+    if not math.isfinite(t) or t < 0.0:
+        raise ValueError(f"目标强度非法（需要有限且 ≥ 0）: {target!r}")
+    tgt = int(math.floor(t + 0.5))
+    n = len(board)
+    if n <= 0:                     # 空战团没有槽位可分：目标 > 0 时只能落在 0（inject_turn 不会走到这里）
+        return {"before": 0, "target": tgt, "after": 0, "floored": bool(tgt > 0)}
+    cur = [(int(m[1]), int(m[2])) for m in board]
+    before = int(sum(a + h for a, h in cur))
+    origin = payload.get(SCALE_ORIGIN_KEY) if isinstance(payload, dict) else None
+    if not (isinstance(origin, list) and len(origin) == n
+            and all(isinstance(x, (list, tuple)) and len(x) == 2 for x in origin)):
+        origin = [[a, h] for a, h in cur]
+    # 槽位 2i = 随从 i 的 atk，2i+1 = 随从 i 的 hp
+    lb: List[int] = []
+    w: List[int] = []
+    for a, h in origin:
+        oa, oh = int(a), int(h)
+        lb += [1 if oa >= 1 else 0, 1]
+        w += [max(0, oa), max(0, oh)]
+    low = int(sum(lb))
+    floored = tgt < low
+    if floored:
+        new = list(lb)
+    else:
+        rest = tgt - low
+        total_w = int(sum(w))
+        if total_w <= 0:            # 只在原始 hp 全 ≤ 0 时出现（库过滤保证 hp ≥ 1）
+            new = list(lb)
+            floored = True
+        else:
+            base: List[int] = []
+            rem: List[int] = []
+            for j in range(2 * n):
+                num = rest * w[j]
+                base.append(lb[j] + num // total_w)
+                rem.append(num % total_w)
+            left = tgt - int(sum(base))
+            for j in sorted(range(2 * n), key=lambda j: (-rem[j], j))[:left]:
+                base[j] += 1
+            new = base
+    for i in range(n):
+        board[i][1] = int(new[2 * i])
+        board[i][2] = int(new[2 * i + 1])
+    pboard = payload.get("board") if isinstance(payload, dict) else None
+    if isinstance(pboard, list) and len(pboard) == n:
+        for i, m in enumerate(pboard):
+            if isinstance(m, dict):
+                m["atk"] = int(new[2 * i])
+                m["hp"] = int(new[2 * i + 1])
+    if isinstance(payload, dict):
+        payload[SCALE_ORIGIN_KEY] = [[int(a), int(h)] for a, h in origin]
+    after = int(sum(new))
+    return {"before": before, "target": tgt, "after": after, "floored": bool(floored)}
+
+
+def _strength_table_value(table: Dict[int, float], turn: int) -> Tuple[float, bool]:
+    """目标表按回合取值；没有该回合时退化到**最近回合**（差值相同取较小者）。
+
+    返回 ``(值, 是否用了最近回合)``。
+    """
+    t = int(turn)
+    if t in table:
+        return float(table[t]), False
+    keys = sorted(table)
+    if not keys:
+        raise ValueError("strength_table 为空")
+    near = min(keys, key=lambda k: (abs(int(k) - t), int(k)))
+    return float(table[near]), True
+
+
+def _norm_strength_table(table: Any) -> Dict[int, float]:
+    """目标表 -> ``{int turn: float 强度}``（JSON 的字符串键在这里转成整数）。"""
+    if not isinstance(table, dict):
+        raise ValueError(f"strength_table 需要是 {{turn: 强度}} 的映射，得到 {type(table).__name__}")
+    out: Dict[int, float] = {}
+    for k, v in table.items():
+        if v is None:
+            continue
+        try:
+            fv = float(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"strength_table[{k!r}] 不是数值: {v!r}") from exc
+        if not math.isfinite(fv) or fv < 0.0:
+            raise ValueError(f"strength_table[{k!r}] 非法（需要有限且 ≥ 0）: {v!r}")
+        out[int(k)] = fv
+    if not out:
+        raise ValueError("strength_table 为空")
+    return out
+
+
 def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
                 seats_count: int = 2, p: float = 1.0,
                 rng: Optional[random.Random] = None, learner_seat: int = 0,
@@ -687,7 +927,10 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
                 tier_fn: Optional[Any] = None,
                 seats: Optional[Sequence[int]] = None,
                 fidelity: str = "board",
-                fast_inject: bool = False) -> HumanBoardStats:
+                fast_inject: bool = False,
+                strength_table: Optional[Any] = None,
+                strength_factor: float = 1.0,
+                seat_multipliers: Optional[Sequence[float]] = None) -> HumanBoardStats:
     """新回合开始（任何座位行动前）给随机 N 个非 learner 座位注入人类战团。
 
     - 座位：``seats`` 给定时用它（固定座位，便于复现）；否则用 :func:`random_seats`
@@ -706,6 +949,14 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
     - 拒绝只记 ``rejected``，该座位保持原状态；
     - ``set_tier``：是否同时写入 :func:`turn_tier` 派生 tier（默认 True；full 档优先用
       观测到的 tavern tier）；``tier_fn`` 可覆盖派生函数。
+
+    **目标强度模式**（``strength_table`` 非 ``None``）：每个注入座位的目标总强度 =
+    ``strength_table[turn] × strength_factor × seat_multipliers[k]``（k 是本次调用里第几个
+    真正注入的座位，乘数循环取；表里没有该回合时退化到最近回合并计 ``scale_nearest_table``），
+    战团经 :func:`_scale_board_to_strength` 双向缩放到目标，诊断记入 ``stats``；
+    此时**不**调用 ``_cap_human_board``（两者互斥由调用方保证）。
+    ``strength_table=None``（默认）走原路径：只做 legacy 封顶（环境变量
+    ``HSBRSIM_HUMAN_BOARD_CAP_*``），对局逐位不变，封顶诊断记入 ``stats``。
     """
     st = stats if stats is not None else HumanBoardStats()
     fid = str(fidelity or "board").strip().lower()
@@ -718,6 +969,20 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
     seat_list = ([int(s) for s in seats] if seats is not None
                  else random_seats(int(seats_count), r, num_players, learner_seat))
     tier_of = tier_fn or turn_tier
+    table: Optional[Dict[int, float]] = None
+    factor = 1.0
+    mults: List[float] = [1.0]
+    if strength_table is not None:
+        table = _norm_strength_table(strength_table)
+        factor = float(strength_factor)
+        if not math.isfinite(factor) or factor < 0.0:
+            raise ValueError(f"strength_factor 非法（需要有限且 ≥ 0）: {strength_factor!r}")
+        if seat_multipliers:
+            mults = [float(m) for m in seat_multipliers]
+            if not mults or any((not math.isfinite(m)) or m < 0.0 for m in mults):
+                raise ValueError(f"seat_multipliers 非法（需要有限且 ≥ 0）: {seat_multipliers!r}")
+        st.scale_mode = "strength"
+    injected_i = 0
     if fid != "board":
         from .human_obs_full import inject_quasi_state   # noqa: PLC0415
     for seat in seat_list:
@@ -757,7 +1022,21 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
         if not board:
             st.missing += 1
             continue
-        _cap = _cap_human_board(board, payload if fid != "board" else None, int(turn))
+        if table is not None:
+            # ── 目标强度模式：双向缩放到目标，不再做 legacy 封顶 ──────────────
+            _val, _near = _strength_table_value(table, int(turn))
+            if _near:
+                st.scale_nearest_table += 1
+            _mult = mults[injected_i % len(mults)]
+            injected_i += 1
+            st.record_scale(int(turn), _scale_board_to_strength(
+                board, payload if fid != "board" else None,
+                _val * factor * _mult))
+        else:
+            # ── legacy 封顶（只缩不放）：诊断不再丢弃 ─────────────────────────
+            _cap = _cap_human_board(board, payload if fid != "board" else None, int(turn))
+            if _cap is not None:
+                st.record_cap(int(turn), _cap)
         tier = int(tier_of(int(turn))) if set_tier else None
         if tier is not None and not (1 <= tier <= 7):
             tier = None
@@ -824,7 +1103,7 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
 
 __all__ = [
     "FIDELITIES", "MAX_BOARD", "MAX_BOARD_STRENGTH", "MAX_MINION_STAT", "SAMPLE_MODES",
-    "SAMPLE_PERCENTILES", "SOURCE", "TURN_SCHEDULE", "TURN_TIER",
+    "SAMPLE_PERCENTILES", "SCALE_ORIGIN_KEY", "SOURCE", "TURN_SCHEDULE", "TURN_TIER",
     "HumanBoard", "HumanBoardPool", "HumanBoardStats", "inject_turn",
     "load_pool", "minion_cids", "random_seats", "sample_mode_for_turn",
     "turn_tier",

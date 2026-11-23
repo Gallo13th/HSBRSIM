@@ -500,7 +500,8 @@ FIDELITY_MODES = ("board", "hand", "full")
 # ──────────────────────── 快速注入路径（默认关闭）────────────────────────
 # 开启条件：``inject_quasi_state(fast=True)``（训练入口 ``--human-board-fast-inject 1``）。
 # 语义与慢路径**逐位等价**（同一游戏同 seed 下动作序列/状态 JSON 完全相同），只改三件事：
-#   1. payload -> 注入视图（不可变模板）缓存：每个 ``(库行, fidelity)`` 只解析一次；
+#   1. payload -> 注入视图（不可变模板）缓存：每个 ``(库行, fidelity, 战团身材签名)`` 只解析一次
+#      （身材签名见 ``_board_stat_sig``：注入前的封顶/缩放改写了 atk/hp 就重建，不会被缓存吞掉）；
 #   2. JSON 编解码换成 orjson（若可用；无 orjson 时自动退回标准库，语义不变）；
 #   3. 复位 ``ended_turn`` 只在无 player overlay 时做字符串替换，避免第二次全帧往返。
 # 慢路径（``fast=False``）代码保持原样，因此关闭时行为与历史版本完全一致。
@@ -539,8 +540,30 @@ def _fast_dumps(obj: Any) -> str:
     return json.dumps(obj)
 
 
-def _inject_view(payload: Dict[str, Any], fid: str) -> Dict[str, Any]:
-    """把 payload 预编译成**与座位无关**的注入视图（按 ``(payload, fidelity)`` 缓存）。
+def _board_stat_sig(payload: Dict[str, Any]) -> Tuple[Tuple[Any, ...], ...]:
+    """payload 战团的身材签名 ``((card, atk, hp), ...)``：注入视图缓存键的一部分。
+
+    视图里的 board 模板把 ``atk/hp/max_hp/peak_atk/peak_hp`` 固化在**建视图的那一刻**。库行的
+    payload 每次采样都是一份副本，但 ``_inject_views`` 容器按库行共享；注入前对副本做的任何
+    身材改写（legacy 封顶、目标强度缩放、按座位乘数）如果只按 fidelity 缓存，从第二次起会被
+    **静默忽略**、用回第一次的身材。缓存键带上身材签名，签名变了就重建视图。
+
+    代价：每次注入多算一个 ≤ 7 项的元组（微秒级，相对整帧 JSON 往返可忽略）；同一库行出现过的
+    不同身材各占一份视图（目标强度模式下 ≤ 座位乘数种）。
+    """
+    return tuple(
+        (b.get("card"), int(b.get("atk") or 0), int(b.get("hp") or 0))
+        for b in (payload.get("board") or ()) if isinstance(b, dict))
+
+
+def _view_key(payload: Dict[str, Any], fid: str) -> Tuple[Any, ...]:
+    """注入视图的缓存键：``(fidelity, 战团身材签名)``。"""
+    return (str(fid), _board_stat_sig(payload))
+
+
+def _inject_view(payload: Dict[str, Any], fid: str,
+                 key: Optional[Tuple[Any, ...]] = None) -> Dict[str, Any]:
+    """把 payload 预编译成**与座位无关**的注入视图（按 ``(payload, fidelity, 身材签名)`` 缓存）。
 
     视图里 board/hand 是**模板 dict**（``eid``/``hid`` 是占位 0，注入时按座位覆盖），
     因此同一库行跨回合/跨座位重复注入时不需要重新解析 payload、不需要重建 mask。
@@ -561,22 +584,23 @@ def _inject_view(payload: Dict[str, Any], fid: str) -> Dict[str, Any]:
             "with_counters": with_counters}
     cache = payload.get("_inject_views")
     if isinstance(cache, dict):
-        cache[fid] = view
+        cache[key if key is not None else _view_key(payload, fid)] = view
     return view
 
 
 def _get_inject_view(payload: Dict[str, Any], fid: str) -> Dict[str, Any]:
-    """取（或惰性构建）payload 的注入视图缓存。"""
+    """取（或惰性构建）payload 的注入视图缓存（键见 :func:`_view_key`）。"""
     cache = payload.get("_inject_views")
     if not isinstance(cache, dict):
         cache = {}
         payload["_inject_views"] = cache
-    view = cache.get(fid)
+    key = _view_key(payload, fid)
+    view = cache.get(key)
     if view is not None:
         FAST_STATS["view_hits"] += 1
         return view
     FAST_STATS["view_builds"] += 1
-    return _inject_view(payload, fid)
+    return _inject_view(payload, fid, key)
 
 
 #: 快速路径计数器（测试/诊断；不影响行为）。

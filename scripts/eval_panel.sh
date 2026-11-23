@@ -12,11 +12,14 @@ GAMES=${3:-96}
 DUMP_BOARDS=${DUMP_BOARDS:-0}
 OUT=runs/eval_panel/$TAG.json
 mkdir -p runs/eval_panel
+# --policy-rng legacy 显式传：本面板的口径不变（采样随机数整进程一条流，与历史上的 96 局面板逐局可比）；
+# quality_monitor.py 现在默认 per_game（每局重播种、可分片），不传的话逐局结果会变。
 $P scripts/quality_monitor.py \
   --checkpoint "$CK" --device "${EVAL_DEVICE:-cuda:7}" --games "$GAMES" --seed-base "${EVAL_SEED:-520000}" \
   --human-boards data/real_library/library_real_quasi_full.jsonl \
   --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full \
   --human-board-sample p75 --human-board-set-tier 1 --dump-boards "$DUMP_BOARDS" \
+  --policy-rng legacy \
   > "$OUT" 2>"runs/eval_panel/$TAG.err"
 $P - "$OUT" <<'PY'
 import json,sys
