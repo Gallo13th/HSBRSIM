@@ -205,7 +205,7 @@ def run_collect(lib: str, *, games: int = 6, seed: int = 4242, p: float = 0.9,
                 fidelity: str = "full", fast: bool = True, frozen: bool = True,
                 legacy_forward: bool = False, strength_table: Any = None,
                 factor: float = 1.0, mults: Optional[Sequence[float]] = None,
-                cap_path: Optional[str] = None) -> Dict[str, Any]:
+                shuffle: int = 0, cap_path: Optional[str] = None) -> Dict[str, Any]:
     """跑一次 ``collect_ppo_lockstep``。``legacy_forward=True`` 时把新参数剥掉再调 ``inject_turn``。
 
     测试用的替换（环境变量 / 引擎垫片 / 观测包装）在返回前全部还原，同进程里可以连着跑多次而不串扰。
@@ -259,6 +259,8 @@ def run_collect(lib: str, *, games: int = 6, seed: int = 4242, p: float = 0.9,
                       "human_board_strength_factor": factor}
                 if mults is not None:
                     kw["human_board_seat_multipliers"] = mults
+            if shuffle:
+                kw["human_board_seat_mult_shuffle"] = int(shuffle)
             records, meta = PC.collect_ppo_lockstep(
                 model, cfg, eval_fn=ev, device="cpu", seed=seed, games=games,
                 opponent_policies=[opp] if frozen else None,
@@ -562,6 +564,82 @@ def test_scale_stats_reach_history_through_runlog(tmp_path):
     assert lslim["human_scale_mode"] == "cap"
     assert lslim["human_cap_evaluated"] == leg["meta"]["human_cap_evaluated"]
     assert not (set(MODE_KEYS) & set(lslim))
+
+
+# ════════════════════════════ (b2) 每局置换一次乘数的顺序 ══════════════════════════════
+
+
+def _mults_by_game(res: Dict[str, Any]) -> Dict[int, List[float]]:
+    """``{局号: 该局传给 inject_turn 的乘数顺序}``；断言整局保持同一个顺序。"""
+    assert len(res["calls"]) == len(res["seat_lists"])
+    out: Dict[int, List[float]] = {}
+    for (gi, _turn, _seats), kw in zip(res["seat_lists"], res["calls"]):
+        m = [float(x) for x in (kw.get("seat_multipliers") or ())]
+        if gi in out:
+            assert out[gi] == m, "同一局里乘数的顺序变了"
+        out[gi] = m
+    return out
+
+
+def test_seat_multiplier_shuffle_permutes_once_per_game(tmp_path):
+    """开了置换：每局一个随机顺序、整局不变；注入后强度 = 表值 × 该局顺序里对应座位的乘数。"""
+    lib, _ = write_library(tmp_path)
+    table = _table()
+    res = run_collect(lib, games=8, p=1.0, strength_table=table, mults=MULTS, shuffle=1)
+    assert res["meta"]["human_board_seat_multipliers_shuffled"] is True
+    assert res["meta"]["human_board_seat_multipliers"] == list(MULTS)      # 配置的顺序不变
+    per_game = _mults_by_game(res)
+    assert len(per_game) == 8
+    for gi, m in per_game.items():
+        assert sorted(m) == sorted(MULTS), (gi, m)
+    assert len({tuple(m) for m in per_game.values()}) > 1                  # 8 局里顺序不全相同
+    # 没有「座位 3 永远拿最小乘数」：每个乘数都出现在不同的位置上
+    first = [m.index(min(MULTS)) for m in per_game.values()]
+    assert len(set(first)) >= 2, first
+    lists, inj = _name_lists(res), _injections(res)
+    ok = 0
+    for key, calls in inj.items():
+        turn, name_list, m = key[1], lists[key], per_game[key[0]]
+        for seat, applied, strength in calls:
+            if not applied:
+                continue
+            want = _effective(table, turn) * m[name_list.index(seat) % len(m)]
+            assert abs(strength - want) <= max(0.5, 0.02 * want), (key, seat, strength, want)
+            ok += 1
+    assert ok >= 100
+
+
+def test_seat_multiplier_shuffle_is_deterministic_and_off_by_default(tmp_path):
+    """同 seed 两遍顺序相同；不开置换时传下去的就是配置的顺序。"""
+    lib, _ = write_library(tmp_path)
+    table = _table()
+    a = run_collect(lib, games=4, strength_table=table, mults=MULTS, shuffle=1)
+    b = run_collect(lib, games=4, strength_table=table, mults=MULTS, shuffle=1)
+    assert a["digest"] == b["digest"] and a["states"] == b["states"]
+    assert _mults_by_game(a) == _mults_by_game(b)
+    off = run_collect(lib, games=4, strength_table=table, mults=MULTS)
+    assert "human_board_seat_multipliers_shuffled" not in off["meta"]
+    assert all(m == list(MULTS) for m in _mults_by_game(off).values())
+
+
+def test_seat_multiplier_shuffle_fails_closed(tmp_path):
+    """开了置换却没有目标强度表 / 不足两个乘数：采集与 worker 守卫都报错，不静默忽略。"""
+    lib, _ = write_library(tmp_path)
+    with pytest.raises(RuntimeError, match="human_board_seat_mult_shuffle"):
+        run_collect(lib, games=2, mults=MULTS, shuffle=1)                       # 没给表
+    with pytest.raises(RuntimeError, match="至少两个"):
+        run_collect(lib, games=2, strength_table=_table(), mults=(1.0,), shuffle=1)
+    from hsbg.az.train.process_pool import _human_board_mode_error
+    cfg = CollectConfig(games=2, human_board_seat_mult_shuffle=1,
+                        human_board_seat_multipliers=MULTS)
+    assert "human_board_strength_table" in _human_board_mode_error(cfg)
+    cfg = CollectConfig(games=2, human_board_strength_table={4: 50.0},
+                        human_board_seat_mult_shuffle=1, human_board_seat_multipliers=(1.0,))
+    assert "不足两个" in _human_board_mode_error(cfg)
+    cfg = CollectConfig(games=2, human_boards="x.jsonl", human_board_p=0.9,
+                        human_board_strength_table={4: 50.0},
+                        human_board_seat_mult_shuffle=1, human_board_seat_multipliers=MULTS)
+    assert _human_board_mode_error(cfg) is None
 
 
 # ══════════════════════════════ (c) split ══════════════════════════════

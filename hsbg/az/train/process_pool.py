@@ -455,8 +455,15 @@ def _human_board_mode_error(cfg: CollectConfig) -> Optional[str]:
 
     1. 目标强度表与 legacy 封顶环境变量 ``HSBRSIM_HUMAN_BOARD_CAP_JSON`` 互斥
        （``docs/DECISIONS.md`` D-20261124-02）；
-    2. 给了目标强度表或 ``human_board_split``，却没有开人类盘面注入（库路径为空或 p ≤ 0）。
+    2. 给了目标强度表或 ``human_board_split``，却没有开人类盘面注入（库路径为空或 p ≤ 0）；
+    3. 开了每局置换乘数（``human_board_seat_mult_shuffle``）却没有目标强度表或不足两个乘数。
     """
+    if int(getattr(cfg, "human_board_seat_mult_shuffle", 0) or 0):
+        if getattr(cfg, "human_board_strength_table", None) is None:
+            return ("配置了 human_board_seat_mult_shuffle，但没有 human_board_strength_table"
+                    "（目标强度模式没有开，乘数不起作用，置换没有意义）")
+        if len(tuple(getattr(cfg, "human_board_seat_multipliers", ()) or ())) <= 1:
+            return "配置了 human_board_seat_mult_shuffle，但 human_board_seat_multipliers 不足两个"
     if not _human_board_new_options_on(cfg):
         return None
     cap = legacy_cap_conflict(getattr(cfg, "human_board_strength_table", None))
@@ -852,6 +859,8 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         getattr(cfg, "human_board_strength_factor", 1.0)),
                     human_board_seat_multipliers=tuple(
                         getattr(cfg, "human_board_seat_multipliers", ()) or ()),
+                    human_board_seat_mult_shuffle=int(
+                        getattr(cfg, "human_board_seat_mult_shuffle", 0) or 0),
                     gamma=float(task.get("gamma", 1.0)),
                     opponent_policy=opp_pol,
                     opponent_policies=opp_pols,

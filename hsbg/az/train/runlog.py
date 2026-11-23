@@ -45,7 +45,7 @@ INJECTION_KEYS = (
     # 目标强度模式的参数 / 盘面 split：``collect_ppo_lockstep`` 只在非默认路径写这些键。
     "human_board_strength_mode", "human_board_strength_factor",
     "human_board_seat_multipliers", "human_board_strength_table_sha",
-    "human_board_split",
+    "human_board_split", "human_board_seat_multipliers_shuffled",
 )
 #: 跨 worker 聚合口径：事件计数求和、开关取 any、概率取均值、设置取首个值。
 INJECTION_SUM_KEYS = frozenset({
@@ -71,7 +71,7 @@ INJECTION_FIRST_KEYS = frozenset({
     "human_scale_mode",
     "human_board_strength_mode", "human_board_strength_factor",
     "human_board_seat_multipliers", "human_board_strength_table_sha",
-    "human_board_split",
+    "human_board_split", "human_board_seat_multipliers_shuffled",
 })
 
 

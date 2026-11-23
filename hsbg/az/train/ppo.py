@@ -432,6 +432,10 @@ class CollectConfig:
     #: learner 的 7 个座位里不放回抽的 ``human_board_seats`` 个（升序），序号相对这一回合的名单而言。
     #: 训练用跑步机是 ``(0.7, 0.9, 1.1, 1.3, 1.5)``（``learner_strength.DEFAULT_SEAT_MULTIPLIERS``）。
     human_board_seat_multipliers: Tuple[float, ...] = ()
+    #: 每个对局把座位乘数的顺序随机置换一次（用该局的注入 RNG 派生，整局保持同一个顺序）。
+    #: 名单固定时（座位 3–7）不置换等于「座位 3 永远最弱、座位 7 永远最强」。``0``（默认）= 不置换；
+    #: 取 1 需要目标强度表与至少两个乘数。
+    human_board_seat_mult_shuffle: int = 0
     #: 冻结对手模型（分裂模型/自对弈的对手）：空=引擎 bot；给 checkpoint 则 bot 座位由它驱动
     frozen_opponent: str = ""
     #: 由冻结对手模型驱动的 bot 座位数（0=全 bot，7=全部 7 席；1–2 性价比最高）

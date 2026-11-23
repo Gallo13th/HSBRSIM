@@ -37,6 +37,7 @@ from .library_pool import board_signature
 from .human_board_pool import HumanBoardStats, SOURCE as HUMAN_BOARD_SOURCE
 from .human_board_pool import inject_turn as inject_human_boards
 from .learner_strength import legacy_cap_conflict, table_for_inject
+from .relative_world import permute_multipliers
 from .mirror_snapshots import (MirrorStats, inject_turn, mirror_seats,
                                mirror_seats_random)
 from .move_guard import aggregate_move_guard
@@ -427,6 +428,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                          human_board_strength_table: Any = None,
                          human_board_strength_factor: float = 1.0,
                          human_board_seat_multipliers: Optional[Sequence[float]] = None,
+                         human_board_seat_mult_shuffle: int = 0,
                          gamma: float = 1.0,
                          behavior_mix: Any = None,
                          ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -465,6 +467,9 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     存在时抛 ``RuntimeError``。三个参数取默认值时不向 ``inject_turn`` 传任何新东西，对局与 meta 与
     改动前逐位相同。``human_board_pool`` 带 ``splits``（训练盘面与评测盘面分离）时记进 meta 的
     ``human_board_split``；模式参数记进 ``human_board_strength_*`` / ``human_board_seat_multipliers``。
+    ``human_board_seat_mult_shuffle=1``：每个对局把乘数的顺序随机置换一次（用该局的注入 RNG 派生，
+    整局同一个顺序），策略学不到「某个座位号 = 弱 / 强」；meta 记
+    ``human_board_seat_multipliers_shuffled``。
 
     课程模式（``mirror_seat_random=True``）：每回合用 :func:`mirror_seats_random` 从全部
     非 learner 座位重抽 ``mirror_seats_count`` 个（learner 一定不在其中）；默认 False 时
@@ -649,6 +654,16 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                 [[t, human_strength_table[t]] for t in sorted(human_strength_table)],
                 separators=(",", ":")).encode("utf-8")).hexdigest()[:16],
         })
+    # 每局置换一次乘数的顺序：只在给了表和至少两个乘数时才有意义（否则报错，不静默忽略）
+    human_mult_shuffle = bool(int(human_board_seat_mult_shuffle or 0))
+    if human_mult_shuffle:
+        if human_board_strength_table is None:
+            raise RuntimeError(
+                "给了 human_board_seat_mult_shuffle，但没有目标强度表（human_board_strength_table）")
+        if len(human_seat_mults or ()) <= 1:
+            raise RuntimeError(
+                "human_board_seat_mult_shuffle 需要至少两个座位乘数（human_board_seat_multipliers）")
+        _human_mode_meta["human_board_seat_multipliers_shuffled"] = True
     _hb_splits = sorted(getattr(human_board_pool, "splits", None) or [])
     if human_on and _hb_splits:
         _human_mode_meta["human_board_split"] = _hb_splits
@@ -707,6 +722,14 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             _k = max(0, min(int(human_targets), len(_pool)))
             seats_arg = (sorted(st["human_rng"].sample(_pool, _k))
                          if _k > 0 else [])
+        mults_arg = human_seat_mults
+        if human_mult_shuffle:
+            # 每局一次：该局第一次注入时用它的注入 RNG 抽一个顺序，整局沿用
+            _m = st.get("human_mult_perm")
+            if _m is None:
+                _m = permute_multipliers(human_seat_mults, st["human_rng"])
+                st["human_mult_perm"] = _m
+            mults_arg = _m
         inject_human_boards(
             g, human_board_pool, t, seats_count=human_targets, p=human_p,
             rng=st["human_rng"], learner_seat=seat, stats=st["human_stats"],
@@ -717,7 +740,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             # 目标强度模式（默认 None / 1.0 / None = inject_turn 自己的默认值，逐位不变）
             strength_table=human_strength_table,
             strength_factor=human_strength_factor,
-            seat_multipliers=human_seat_mults)
+            seat_multipliers=mults_arg)
 
     def _maybe_inject(st: Dict[str, Any]) -> None:
         """新回合注入总入口（顺序固定：镜像快照 → 人类战团）。"""
