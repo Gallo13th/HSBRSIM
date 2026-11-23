@@ -2,19 +2,23 @@
 #
 #   make setup            一键装环境（bash scripts/bootstrap.sh）
 #   make verify           快速门禁（Rust + Python + smoke + TavernBench）
-#   make smoke            冒烟训练（tiny，2 分钟）
-#   make train            完整 stage-1（默认 GPU 0,5,6,7；可覆盖 GPUS=0）
-#   make train-5m         单卡 5M decisions
-#   make bench            吞吐基线（sims=0，3 分钟）
+#   make baseline         校验训练基线（权重与输入的 sha256、命令与清单一致）
+#   make smoke            搜索栈冒烟（tiny 网络，CPU，约 2 分钟）
+#   make train            用基线配方训练一块（必须给 OUT 与 SEED，例如 make train OUT=runs/b15_block11 SEED=100011）
+#   make bench            吞吐基线（sims=0，3 分钟；默认用 SOTA 权重）
 #   make arena-check      竞技场契约自检（不需要密钥）
-#   make clean-runs       清理 runs/ 下的临时 profile 目录（保留 checkpoint）
+#
+# GPU 布局沿用 train_baseline.sh 的默认值（actor 5,6 / learner cuda:7 / 评测 cuda:0），可用 GPUS= DEVICE= EVAL_DEVICE= 覆盖。
 
 PY ?= python3
-GPUS ?= 0,5,6,7
-DECISIONS ?= 30M
+GPUS ?= 5,6
+DEVICE ?= cuda:7
+EVAL_DEVICE ?= cuda:0
+STOP_DECISIONS ?= 10000000
+CKPT ?= runs/b15_16m_dynamic_frozen_block2/model.pt
 export PYTHONPATH := rust/python:.
 
-.PHONY: setup verify smoke train train-5m bench arena-check clean-runs test
+.PHONY: setup verify baseline smoke train bench arena-check test
 
 setup:
 	bash scripts/bootstrap.sh
@@ -22,18 +26,19 @@ setup:
 verify:
 	$(PY) scripts/verify_all.py --fast
 
+baseline:
+	$(PY) scripts/baseline.py check
+
 smoke:
-	bash scripts/train_stage1.sh --smoke
+	$(PY) scripts/az_selfplay_smoke.py --games 2 --epochs 2 --arch tiny --device cpu
 
 train:
-	bash scripts/train_stage1.sh --gpus $(GPUS) --decisions $(DECISIONS)
-
-train-5m:
-	bash scripts/train_stage1.sh --gpus 0 --decisions 5M --games 128
+	OUT=$(OUT) SEED=$(SEED) GPUS=$(GPUS) DEVICE=$(DEVICE) EVAL_DEVICE=$(EVAL_DEVICE) \
+	  STOP_DECISIONS=$(STOP_DECISIONS) bash scripts/train_baseline.sh
 
 bench:
 	$(PY) scripts/bench_process_pool.py \
-	  --checkpoint runs/az_entity_kl_30m/model.pt --arch entity \
+	  --checkpoint $(CKPT) --arch entity \
 	  --processes 8 --gpus $(GPUS) --threads 16 --games 192 --sims 0 \
 	  --warmup-rounds 0 --minutes 3 --out runs/bench/sims0_3min.json
 
@@ -44,6 +49,3 @@ arena-check:
 
 test:
 	$(PY) -m pytest tests -q
-
-clean-runs:
-	rm -rf runs/profile_iter15 runs/timeline_iter5 runs/smoke_stage1 runs/bench/_proc_tmp

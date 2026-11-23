@@ -69,14 +69,15 @@ cat <<'EOF'
 
 [bootstrap] 完成。下一步（任选）：
 
-  # 1) 只做冒烟训练（CPU/单卡，几分钟）
-  bash scripts/train_stage1.sh --smoke
+  # 1) 确认训练基线文件齐全（权重与输入的 sha256、命令与清单一致）
+  bash scripts/train_baseline.sh --check
 
-  # 2) 完整 stage-1（BC 冷启动 → 30M PPO，4 卡约 6–7 小时；单卡更慢）
-  bash scripts/train_stage1.sh --gpus 0,5,6,7 --decisions 30M
+  # 2) 预览一块训练的命令与环境变量，再真跑
+  OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh --dry-run
+  OUT=runs/b15_block11 SEED=100011 bash scripts/train_baseline.sh
 
   # 3) 文档
-  #   docs/QUICKSTART.md            一键开始 / 常见问题
-  #   docs/MULTISTAGE_TRAINING.md   训练曲线与 stage-1 结果
-  #   docs/_history/THROUGHPUT_TIMELINE.md   吞吐瓶颈与并行方案
+  #   docs/QUICKSTART.md            上手与需要的本地文件
+  #   docs/TRAINING.md              训练一块、判定 SOTA
+  #   docs/CURRENT_STATE.md         现状、门禁、未决风险
 EOF
