@@ -12,8 +12,9 @@
     --checkpoint runs/b15_16m_dynamic_frozen_block2/model.pt --device cuda:2 --games 256 \
     --seed-base 520000 --out runs/quality/sota.json
 
-SOTA 判定口径（320 局、cap1.15、ban 饰品）请用 scripts/eval_sota_panel.sh，它固定了环境变量，
-并显式传 ``--policy-rng legacy``（现行基线的采样随机数是整进程一条流）。
+SOTA 判定（协议 v2）用 scripts/eval_panel_sharded.py：留出集、每局重播种、与现任同 seed 配对，
+见 docs/EVAL_PANELS.md。scripts/eval_sota_panel.sh 是旧口径（320 局、cap1.15、ban 饰品），它固定了环境变量，
+并显式传 ``--policy-rng legacy``（SOTA 的 4.4875 是在采样随机数整进程一条流下得到的），只用于核对基线清单。
 
 评测底座（2026-11-23，docs/RL_FORMALIZATION.md §17 S0）新增：
 

@@ -1,8 +1,10 @@
 #!/bin/bash
-# SOTA 判定面板（唯一口径）：320 局 / seed 520000 / 真实库 5 席 p0.9 / full / p75 /
+# 旧协议的 SOTA 面板（只用于核对基线清单，2026-11-24 起）：320 局 / seed 520000 / 真实库 5 席 p0.9 / full / p75 /
 # 人类随从身材 cap1.15 / ban 饰品 / 无搜索、无强制升本、无买卡与阵容偏置。
 #
-# 这是 data/baseline_sota.json 里 SOTA 数值（rank 4.4875 / top4 46.875%）的口径。
+# 这是 data/baseline_sota.json 里 SOTA 数值（rank 4.4875 / top4 46.875%）的口径。用来确认权重、
+# 输入表与引擎没变（SOTA 自己的权重应逐局复现），不再用于判定是否刷新 SOTA。
+# 判定用 scripts/eval_panel_sharded.py（协议 v2：留出集、每局重播种、同 seed 配对，见 docs/EVAL_PANELS.md）。
 # 训练结束后的 96 局库内面板（scripts/eval_panel.sh，不带 cap）只看趋势，不能与本面板混算。
 #
 # 用法：bash scripts/eval_sota_panel.sh <model.pt> <tag> [GAMES=320]
@@ -67,10 +69,10 @@ print("panel_free=%s clean=%s ban_ids=%s ban_hits=%s search=%s" % (
 r = d.get("mean_rank")
 std = int(json.load(open("data/baseline_sota.json", encoding="utf-8"))["eval"]["games"] or 0)
 if int(games) != std:
-    print("判定：局数 %s 不是标准口径（%d 局），不判定 SOTA" % (games, std))
+    print("旧口径：局数 %s 不是标准局数（%d 局），不与 SOTA 并排" % (games, std))
 elif r is not None and d.get("panel_free") and d.get("clean"):
-    print("判定：%s（mean_rank %s SOTA 的 %.4f）" % ("刷新 SOTA" if r < m["mean_rank"] else "SOTA 不变",
-                                               "低于" if r < m["mean_rank"] else "不低于", m["mean_rank"]))
+    print("旧口径：mean_rank %s SOTA 的 %.4f（不用于判定；判定用 scripts/eval_panel_sharded.py --compare）"
+          % ("低于" if r < m["mean_rank"] else "不低于", m["mean_rank"]))
 else:
-    print("判定：面板不干净（panel_free/clean 不成立），结果不能用于 SOTA 判定")
+    print("旧口径：面板不干净（panel_free/clean 不成立），结果不能与 SOTA 并排")
 PY

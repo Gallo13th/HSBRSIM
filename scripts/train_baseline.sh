@@ -25,7 +25,8 @@
 # 其它：TAG（默认 OUT 的 basename）、EVAL_GAMES（96，训练结束后的库内标准面板）、
 #       FORCE（0 = 拒绝复用非空 OUT）、ALLOW_RUNNING（0 = 检测到 trainer 在跑就拒绝）。
 #
-# SOTA 判定不在本脚本里：块结束后跑 scripts/eval_sota_panel.sh（320 局 cap1.15）。
+# SOTA 判定不在本脚本里：块结束后用 scripts/eval_panel_sharded.py 做留出集配对面板（协议 v2，
+# docs/EVAL_PANELS.md）。scripts/eval_sota_panel.sh 是旧口径，只用于核对基线清单。
 # =============================================================================
 set -euo pipefail
 
@@ -122,7 +123,10 @@ if [ "$DRY_RUN" = "1" ]; then
   printf '%q ' "${CMD[@]}"; printf '\n'
   say "=== 训练结束后 ==="
   say "EVAL_DEVICE=$EVAL_DEVICE bash scripts/eval_panel.sh $OUT/model.pt ${TAG}_panel $EVAL_GAMES"
-  say "bash scripts/eval_sota_panel.sh $OUT/model.pt ${TAG}   # 320 局 cap1.15，SOTA 判定"
+  say "bash scripts/eval_sota_panel.sh $OUT/model.pt ${TAG}   # 旧口径 320 局，只用于核对基线清单"
+  say "python scripts/eval_panel_sharded.py --checkpoint $OUT/model.pt --games 2560 --seed-base 520000 \\"
+  say "  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --human-board-split evaluation \\"
+  say "  --out-dir runs/eval_v2/${TAG}_520000 --compare runs/eval_v2/d0_520000/panel.json   # SOTA 判定（协议 v2）"
   exit 0
 fi
 
@@ -233,4 +237,4 @@ PY
 else
   die "eval_panel 没产出有效 JSON: $EVAL_OUT"
 fi
-say "done $(date '+%F %T %z')；SOTA 判定请跑：bash scripts/eval_sota_panel.sh $FINAL_CKPT ${TAG}"
+say "done $(date '+%F %T %z')；SOTA 判定请跑：python scripts/eval_panel_sharded.py --checkpoint $FINAL_CKPT --games 2560 --seed-base 520000 --shards 64 --devices <cuda:...> --human-board-split evaluation --out-dir runs/eval_v2/${TAG}_520000 --compare runs/eval_v2/d0_520000/panel.json"
