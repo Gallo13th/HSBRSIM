@@ -12,7 +12,8 @@
 4. 目标强度模式下 fast 注入路径与参考路径的 ``state_json`` **逐字节相同**——同一库行按座位乘数
    缩放成不同身材（fast 路径的视图缓存键必须带上身材，否则第二次起静默用回第一次的身材）；
 5. ``inject_turn`` 的目标强度模式：注入后的总强度精确等于目标（或落到下限）、统计字段齐全；
-   座位乘数按被注入座位的顺序循环；表里没有的回合退化到最近回合。
+   座位乘数按座位在本轮名单里的序号循环，没被注入的座位不改变后面座位的乘数；表里没有的回合
+   退化到最近回合。
 """
 
 from __future__ import annotations
@@ -528,8 +529,8 @@ def test_strength_mode_hits_target_and_records_stats(tmp_path: Path, monkeypatch
     assert sum(x + h for _c, x, h in seat_board(g, seat)) == 44
 
 
-def test_seat_multipliers_cycle_by_injected_seat(tmp_path: Path, monkeypatch):
-    """座位乘数按「本次调用里被注入座位的顺序」循环取。"""
+def test_seat_multipliers_cycle_by_seat_position(tmp_path: Path, monkeypatch):
+    """座位乘数按座位在本轮抽取名单里的序号循环取（全部注入时）。"""
     _no_cap_env(monkeypatch)
     pool = one_row_pool(tmp_path, 4, MINIONS)
     base = game_at(4)
@@ -551,6 +552,71 @@ def test_seat_multipliers_cycle_by_injected_seat(tmp_path: Path, monkeypatch):
         with pytest.raises(ValueError):
             HB.inject_turn(base.copy(), pool, 4, seats=seats[:1], p=1.0, rng=random.Random(0),
                            strength_table={4: 10}, seat_multipliers=bad)
+    # 只给了乘数、没给表：乘数不起作用（走 legacy 路径，不报错）
+    g3 = base.copy()
+    st3 = HB.inject_turn(g3, pool, 4, seats=seats[:1], p=1.0, rng=random.Random(0),
+                         fidelity="board", seat_multipliers=[3.0])
+    assert st3.applied == 1 and st3.scale_mode != "strength"
+
+
+class _ScriptedRoll:
+    """掷骰用的 ``random()`` 按脚本返回，其余调用（采样用的 ``randrange``）交给内置的 Random。"""
+
+    def __init__(self, rolls):
+        self._r = random.Random(0)
+        self._rolls = [float(x) for x in rolls]
+
+    def random(self):
+        return self._rolls.pop(0) if self._rolls else 0.0
+
+    def __getattr__(self, name):
+        return getattr(self._r, name)
+
+
+def test_seat_multipliers_do_not_shift_when_a_seat_is_skipped(tmp_path: Path, monkeypatch):
+    """没被注入的座位不挤占后面座位的乘数。
+
+    4 个座位、乘数 1 / 2 / 0.5 / 3、表值 10。第 1 个座位这一轮没被注入（掷骰没过，或采样失败）时，
+    后面 3 个座位的目标仍是 20 / 5 / 30。若乘数按「实际注入的先后」取，它们会变成 10 / 20 / 5——
+    p=0.9 时排在高倍数那一档的对手就会系统性地少出现。
+    """
+    _no_cap_env(monkeypatch)
+    pool = one_row_pool(tmp_path, 4, MINIONS)
+    base = game_at(4)
+    seats = [s for s in injectable_seats(base) if s != 0][:4]
+    assert len(seats) == 4, seats
+    mults = [1.0, 2.0, 0.5, 3.0]
+    # (a) 第 1 个座位掷骰没过（p=0.8）
+    g = base.copy()
+    st = HB.inject_turn(g, pool, 4, seats=seats, p=0.8, rng=_ScriptedRoll([0.99]), learner_seat=0,
+                        fidelity="board", strength_table={4: 10}, seat_multipliers=mults)
+    assert st.applied == 3
+    ev = st.to_scale_meta()["human_scale_by_turn"]["4"]
+    assert [e[1] for e in ev] == [20, 5, 30], ev          # 目标 = 10 × 乘数 [2, 0.5, 3]
+    assert [e[2] for e in ev] == [20, 6, 30], ev          # 5 低于下限之和 6，落到下限（floored）
+    assert [sum(x + h for _c, x, h in seat_board(g, s)) for s in seats[1:]] == [20, 6, 30]
+
+    # (b) 第 1 个座位采样失败（引擎异常 -> 该座位保持原状）
+    class _FailFirst:
+        def __init__(self, inner):
+            self._inner = inner
+            self.calls = 0
+
+        def sample(self, turn, rng=None, mode=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("boom")
+            return self._inner.sample(turn, rng=rng, mode=mode)
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+    g2 = base.copy()
+    st2 = HB.inject_turn(g2, _FailFirst(pool), 4, seats=seats, p=1.0, rng=random.Random(0),
+                         learner_seat=0, fidelity="board", strength_table={4: 10},
+                         seat_multipliers=mults)
+    assert st2.applied == 3 and st2.errors == 1
+    assert [e[1] for e in st2.to_scale_meta()["human_scale_by_turn"]["4"]] == [20, 5, 30]
     with pytest.raises(ValueError):
         HB.inject_turn(base.copy(), pool, 4, seats=seats[:1], p=1.0, rng=random.Random(0),
                        strength_table={4: 10}, strength_factor=-1.0)

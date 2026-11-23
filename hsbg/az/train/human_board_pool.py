@@ -41,7 +41,8 @@ counters（关键词位、金身、圣盾层数、tavern tier）**一起注入�
 评测盘面与训练盘面由此分离（``docs/RL_FORMALIZATION.md`` §2.3 缺口 2）。
 
 **目标强度模式**（2026-11-23 评测底座）：:func:`inject_turn` 给了 ``strength_table`` 时，每个注入
-座位的目标 = ``strength_table[turn] × strength_factor × seat_multipliers[k]``，战团按
+座位的目标 = ``strength_table[turn] × strength_factor × seat_multipliers[k]``（k 是座位在本轮
+抽取名单里的序号，循环取；没被注入的座位不改变后面座位的 k），战团按
 :func:`_scale_board_to_strength` **双向**缩放到该总强度（legacy 封顶只缩不放）；此时**不**调用
 ``_cap_human_board``。``strength_table=None``（默认）走原路径：只做 legacy 封顶，逐位不变。
 缩放诊断（目标强度与 legacy 封顶共用）记在 :class:`HumanBoardStats` 的新字段里。
@@ -951,8 +952,9 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
       观测到的 tavern tier）；``tier_fn`` 可覆盖派生函数。
 
     **目标强度模式**（``strength_table`` 非 ``None``）：每个注入座位的目标总强度 =
-    ``strength_table[turn] × strength_factor × seat_multipliers[k]``（k 是本次调用里第几个
-    真正注入的座位，乘数循环取；表里没有该回合时退化到最近回合并计 ``scale_nearest_table``），
+    ``strength_table[turn] × strength_factor × seat_multipliers[k]``（k 是该座位在本轮名单
+    ``seat_list`` 里、排除 learner 与镜像占用后的序号，乘数循环取；没被注入的座位不改变
+    后面座位的 k。表里没有该回合时退化到最近回合并计 ``scale_nearest_table``），
     战团经 :func:`_scale_board_to_strength` 双向缩放到目标，诊断记入 ``stats``；
     此时**不**调用 ``_cap_human_board``（两者互斥由调用方保证）。
     ``strength_table=None``（默认）走原路径：只做 legacy 封顶（环境变量
@@ -982,7 +984,10 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
             if not mults or any((not math.isfinite(m)) or m < 0.0 for m in mults):
                 raise ValueError(f"seat_multipliers 非法（需要有限且 ≥ 0）: {seat_multipliers!r}")
         st.scale_mode = "strength"
-    injected_i = 0
+    # 乘数按座位在本轮抽取名单里的序号取（第 k 个走到掷骰这一步的座位用 mults[k]）。
+    # 掷骰没过、采样失败、被引擎拒绝的座位只是这一轮没有注入，不挤占后面座位的乘数——
+    # 否则 p<1 时排在后面的高倍数会系统性地少出现（p=0.9 时 1.5× 那一档只在 59% 的回合存在）。
+    pos_i = 0
     if fid != "board":
         from .human_obs_full import inject_quasi_state   # noqa: PLC0415
     for seat in seat_list:
@@ -992,6 +997,8 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
         if seat in mirror_set:
             st.skipped_by_mirror += 1
             continue
+        _pos = pos_i
+        pos_i += 1
         if prob < 1.0 and r.random() >= prob:
             continue
         st.attempt += 1
@@ -1027,8 +1034,7 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
             _val, _near = _strength_table_value(table, int(turn))
             if _near:
                 st.scale_nearest_table += 1
-            _mult = mults[injected_i % len(mults)]
-            injected_i += 1
+            _mult = mults[_pos % len(mults)]
             st.record_scale(int(turn), _scale_board_to_strength(
                 board, payload if fid != "board" else None,
                 _val * factor * _mult))
