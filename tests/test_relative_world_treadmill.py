@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 from types import SimpleNamespace
 
@@ -21,6 +22,8 @@ import pytest
 
 from hsbg.env.obs_std import MINION_F, OBS_FLOATS, SLICE_BOARD
 from hsbg.az.train import relative_world as RW
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ALPHA10 = 1.0 - 0.5 ** 0.1          # halflife_iters=10
 
@@ -168,12 +171,13 @@ def test_history_entry_and_collect_summary():
     assert t10["table"] == pytest.approx(110.0)
     assert {k: v for k, v in t10.items() if k != "table"} == {
         "n": 60, "median": 400.0, "prev": 100.0, "limited": True, "status": "updated"}
-    assert set(h) == {"table_sha", "table_updates", "pool_iters", "pool_games", "games_seen",
-                      "cold_start", "limited_turns", "status_counts", "turns"}
-    assert h["cold_start"] is False
+    assert set(h) == {"table_sha", "ema_sha", "anchored_turns", "table_updates", "pool_iters",
+                      "pool_games", "games_seen", "cold_start", "limited_turns", "status_counts",
+                      "turns"}
+    assert h["cold_start"] is False and h["anchored_turns"] == [] and h["ema_sha"] == h["table_sha"]
     assert tm.params() == {"halflife_iters": 10.0, "max_rel_change": 0.10, "min_games": 50,
                            "pool_iters": 1, "seat": 0, "cold_start_updates": 0,
-                           "cold_max_rel_change": 1.0}
+                           "cold_max_rel_change": 1.0, "floor_turns": 0}
     cfg_table = tm.table_for_cfg()
     assert list(cfg_table) == [10] and cfg_table[10] == pytest.approx(110.0)
     assert cfg_table is not tm.table
@@ -317,6 +321,13 @@ def test_check_relative_world_args_accepts_the_manifest_and_rejects_misuse(tmp_p
     assert any("frozen-seats-use-checkpoint" in e for e in bad(use_checkpoint=2))
     assert any("需要 --frozen-opponent" in e for e in bad(use_checkpoint=1))
     assert bad(use_checkpoint=1, frozen_opponent="x.pt", frozen_seats=2) == []
+    # 锚（绝对下限表）：只在目标强度模式下生效；文件要存在且是强度表
+    fl = tmp_path / "floor.json"
+    RW.save_table(str(fl), {10: 500.0})
+    assert any("只在给了 --human-board-strength-table" in e for e in bad(floor=str(fl), strength_table=""))
+    assert bad(floor=str(fl)) == []
+    assert len(bad(floor=str(tmp_path / "nope.json"))) == 1
+    assert any("不是强度表" in e for e in bad(floor=str(not_table)))
 
 
 def test_resolve_table_source_prefers_the_run_table_only_when_resuming(tmp_path):
@@ -331,3 +342,82 @@ def test_resolve_table_source_prefers_the_run_table_only_when_resuming(tmp_path)
     # 从头开始（start_iter = 0）：即使目录里留着上一次的表也用初值表
     assert RW.resolve_table_source(str(out), init, 0) == (init, "init")
     assert RW.resolve_table_source(str(out), init, 7) == (str(run_table), "resumed")
+
+
+# ────────────────────────── 7. 锚（绝对下限） ──────────────────────────
+
+
+def test_floor_anchors_the_effective_table_without_touching_the_ema_state(tmp_path):
+    """给了下限：交给采集的表 = max(滑动的表, 下限)；滑动的状态照常跟着 learner 走。"""
+    floor = {10: 500.0, 12: 1000.0, 16: 300.0}          # 16 不在初值表里
+    tm = RW.StrengthTreadmill({10: 100.0, 12: 2000.0}, pool_iters=1, cold_start_updates=0,
+                              halflife_iters=1.0, max_rel_change=10.0, floor=floor)   # 限幅放到不触发
+    assert tm.table == {10: 100.0, 12: 2000.0}            # 状态不受下限影响
+    assert tm.effective_table() == {10: 500.0, 12: 2000.0, 16: 300.0}
+    # 被锚住 = 下限高于滑动表（滑动表里没有的回合也算，例如只出现在下限里的 16）
+    assert tm.anchored_turns() == [10, 16]
+    assert tm.sha() == RW.table_sha(tm.effective_table()) != tm.ema_sha()
+    assert tm.table_for_cfg() == tm.effective_table() and tm.params()["floor_turns"] == 3
+    h = tm.history_entry()
+    assert h["anchored_turns"] == [10, 16] and h["ema_sha"] == RW.table_sha(tm.table)
+    assert h["turns"]["16"] == {"table": 300.0, "ema": None}   # 只出现在下限里的回合
+    assert h["turns"]["10"] == {"table": 500.0, "ema": 100.0}     # 被锚住：两个值都记
+    assert h["turns"]["12"] == {"table": 2000.0}                  # 下限在下面：只记生效值
+    # learner 变强（半衰期 1、限幅放宽）：t10 500 → 700 越过下限后跟着走；t12 往下走但被下限接住
+    tm.observe(batch_of({g: {10: 900, 12: 900} for g in range(60)}))
+    assert tm.table[10] == pytest.approx(500.0) and tm.table[12] == pytest.approx(1450.0)
+    assert tm.effective_table()[10] == pytest.approx(500.0) and tm.anchored_turns() == [16]
+    tm.observe(batch_of({g: {10: 900, 12: 900} for g in range(60, 120)}))
+    assert tm.table[10] == pytest.approx(700.0) and tm.effective_table()[10] == pytest.approx(700.0)
+    assert tm.table[12] == pytest.approx(1175.0) and tm.effective_table()[12] == pytest.approx(1175.0)
+    tm.observe(batch_of({g: {10: 900, 12: 900} for g in range(120, 180)}))
+    assert tm.table[12] == pytest.approx(1037.5) and tm.effective_table()[12] == pytest.approx(1037.5)
+    tm.observe(batch_of({g: {10: 900, 12: 900} for g in range(180, 240)}))
+    assert tm.table[12] == pytest.approx(968.75) and tm.effective_table()[12] == pytest.approx(1000.0)
+    assert tm.anchored_turns() == [12, 16]
+    h = tm.history_entry(tm.last_info)
+    assert h["turns"]["12"]["table"] == pytest.approx(1000.0) and h["turns"]["12"]["ema"] == pytest.approx(968.75)
+
+
+def test_floor_is_off_by_default_and_survives_resume(tmp_path):
+    plain = RW.StrengthTreadmill({10: 100.0})
+    assert plain.floor is None and plain.anchored_turns() == [] and plain.params()["floor_turns"] == 0
+    assert plain.effective_table() == {10: 100.0} and plain.sha() == plain.ema_sha()
+    eff = plain.effective_table()
+    eff[10] = 1.0
+    assert plain.table[10] == 100.0                       # 返回的是拷贝
+    tm = RW.StrengthTreadmill({10: 100.0}, floor={10: 400.0})
+    tm.observe(uniform_batch(60, 10, 120))
+    back = RW.StrengthTreadmill.load(tm.save(str(tmp_path / "t.json")), floor={10: 400.0})
+    assert back.floor == {10: 400.0} and back.effective_table() == tm.effective_table()
+    assert back.table == tm.table
+    with pytest.raises(ValueError):
+        RW.StrengthTreadmill({10: 100.0}, floor={"p90": {10: 1.0}})   # 旧封顶表不是下限表
+
+
+# ────────────────────────── 8. 下限表的生成脚本 ──────────────────────────
+
+
+def test_build_strength_floor_matches_capped_world():
+    """下限 = 旧封顶世界里人类席注入后强度的中位数：固定 seed 可复现，且不超过封顶值。"""
+    lib = os.path.join(ROOT_DIR, "data", "real_library", "library_real_quasi_full.jsonl")
+    cap = os.path.join(ROOT_DIR, "data", "b13_model_p90.json")
+    if not (os.path.isfile(lib) and os.path.isfile(cap)):
+        pytest.skip("人类盘面库或封顶表不在这台机器上")
+    from scripts import build_strength_floor as BF
+    with open(cap, encoding="utf-8") as fh:
+        p90 = {int(k): float(v) for k, v in json.load(fh)["p90"].items() if v is not None}
+    a = BF.build(cap_path=cap, lib_path=lib, per_turn=150)
+    b = BF.build(cap_path=cap, lib_path=lib, per_turn=150)
+    assert a["turns"] == b["turns"] and a["schema"] == "hsbg.relative_world_strength_table"
+    assert sorted(int(k) for k in a["turns"]) == sorted(p90)
+    for k, v in a["turns"].items():
+        st = a["meta"]["per_turn_stats"][k]
+        cap_v = max(a["meta"]["cap"]["floor"], p90[int(k)] * a["meta"]["cap"]["factor"])
+        # 只缩不放：不超过原始中位数。legacy 封顶是逐随从把 atk / hp 各自取整，7 个随从最多高出封顶值 7 点
+        assert v <= cap_v + 7.5 and v <= st["raw_p50"] + 1e-6, (k, v, cap_v, st)
+        assert 0.0 <= st["scaled_share"] <= 1.0 and st["n"] == 150
+    # 封顶值高于库里原始战团的回合（早期）下限就是原始中位数；从某个回合起全部被缩到封顶值
+    stats = a["meta"]["per_turn_stats"]
+    assert stats["6"]["scaled_share"] == 0.0 and abs(a["turns"]["6"] - stats["6"]["raw_p50"]) < 0.6
+    assert stats["12"]["scaled_share"] == 1.0 and abs(a["turns"]["12"] - stats["12"]["cap"]) < 7.5

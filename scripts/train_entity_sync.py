@@ -86,6 +86,7 @@ from hsbg.az.train.process_pool import ProcessActorPool  # noqa: E402
 from hsbg.az.train.relative_world import (  # noqa: E402
     RUN_TABLE_NAME, StrengthTreadmill, check_relative_world_args, collect_summary,
     parse_multipliers, resolve_table_source)
+from hsbg.az.train.learner_strength import load_table as _rw_load_table  # noqa: E402
 from hsbg.az.train.runlog import (append_record, read_run, slim_collect,  # noqa: E402
                                   write_header, write_summary)
 from hsbg.az.train.seq_aux import SeqCoefSchedule  # noqa: E402
@@ -2001,6 +2002,11 @@ def main() -> int:
     ap.add_argument("--human-board-strength-cold-start", type=int, default=-1,
                     help="冷启动的更新次数：这几次更新里样本足够的回合直接取训练 batch 的中位数"
                          "（初值表来自评测面板，与训练世界不是一个分布）；-1=等于 pool-iters，0=关闭")
+    ap.add_argument("--human-board-strength-floor", default="",
+                    help="绝对下限表（{turn: 强度} 的 JSON，如 scripts/build_strength_floor.py 的产物）："
+                         "给了之后交给采集的表逐回合取 max(滑动的表, 下限)。纯跑步机的目标取 learner 自己的"
+                         "中位数，是自指的；加下限后 learner 低于下限的回合里对手不跟着变弱，高于下限才跟着走。"
+                         "只在目标强度模式下生效；默认空 = 纯跑步机")
     ap.add_argument("--ramp-mode", default="step", choices=["step", "linear"],
                     help="档位插值方式：step=分段常数（默认，边界突变）；linear=段内线性"
                          "（seats 四舍五入、p 连续），用于平滑过渡实验")
@@ -2828,6 +2834,7 @@ def main() -> int:
         min_games=int(args.human_board_strength_min_games),
         pool_iters=int(args.human_board_strength_pool_iters),
         cold_start=int(args.human_board_strength_cold_start),
+        floor=str(args.human_board_strength_floor),
         use_checkpoint=int(args.frozen_seats_use_checkpoint),
         frozen_opponent=str(args.frozen_opponent), frozen_seats=int(args.frozen_seats))
     for _e in _rw_errs:
@@ -3762,6 +3769,9 @@ def main() -> int:
     # 表在每个 iteration 的 batch 到手后、发起下一轮采集之前更新（见主循环），下一轮采集用的就是新表。
     _rw_treadmill: Any = None
     _rw_table_path = os.path.join(args.out, RUN_TABLE_NAME)
+    _rw_floor: Any = None
+    if str(args.human_board_strength_floor).strip():
+        _rw_floor = _rw_load_table(str(args.human_board_strength_floor))[0]
     if str(args.human_board_strength_table).strip():
         _rw_src, _rw_kind = resolve_table_source(
             args.out, str(args.human_board_strength_table), start_i)
@@ -3771,12 +3781,14 @@ def main() -> int:
             min_games=int(args.human_board_strength_min_games),
             pool_iters=int(args.human_board_strength_pool_iters),
             cold_start_updates=int(args.human_board_strength_cold_start),
+            floor=_rw_floor,
             norm_mean=norm_mean, norm_std=norm_std, seat=0)
         print(f"[relative-world] on：table={_rw_src}（{_rw_kind}，{len(_rw_treadmill.table)} 个回合，"
               f"sha={_rw_treadmill.sha()}）；乘数={list(_rw_mults)} 置换={int(args.human_board_seat_mult_shuffle)}；"
               f"半衰期={args.human_board_strength_halflife:g} 单步限幅={args.human_board_strength_max_step:g} "
               f"最少局数={int(args.human_board_strength_min_games)} 汇集={int(args.human_board_strength_pool_iters)} "
-              f"冷启动={_rw_treadmill.cold_start_updates}；冻结席 use_checkpoint="
+              f"冷启动={_rw_treadmill.cold_start_updates}；下限表="
+              f"{args.human_board_strength_floor or '无（纯跑步机）'}；冻结席 use_checkpoint="
               f"{int(args.frozen_seats_use_checkpoint)}；盘面 split={args.human_board_split or '不筛选'}",
               flush=True)
         _rw_treadmill.save(_rw_table_path, meta={"iteration": int(start_i), "source": _rw_kind})

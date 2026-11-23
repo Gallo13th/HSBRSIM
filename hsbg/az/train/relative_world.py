@@ -10,6 +10,12 @@ iteration 做三件事：
    ``<out>/strength_table.json``；
 3. 把表的指纹与各回合的中位数 / 旧值 / 新值写进 history。
 
+**锚（可选）**（``floor``，一张 ``{turn: 强度}`` 的绝对下限表）：给了之后交给采集的表是
+``max(指数滑动的表, 下限)``。纯跑步机的目标取 learner 自己的中位数，是自指的：训练到均衡时对手永远处在
+它自己的典型水平，名次信号只奖励在自己的分布里偏上，不包含把整体水平抬高的成分（2026-11-24 的 1M 冒烟
+里已经看到升本次数变少）。加锚之后，learner 低于下限的那些回合里对手不跟着变弱（变强仍然有回报），
+高于下限的回合里才跟着走（往上没有天花板）。指数滑动的状态本身不受下限影响。
+
 **冷启动**（前 ``cold_start_updates`` 次更新，默认到窗口填满为止）：样本足够的回合直接取训练 batch
 的中位数，不做指数滑动。初值表来自评测面板（贪心策略、2 席 bot、每回合 7 抽 5 的人类席），和训练
 世界（采样策略、2 席 learner 镜像、固定 5 席）不是一个分布——实测 SOTA 在训练世界里 t12–t16 的
@@ -91,12 +97,14 @@ class StrengthTreadmill:
       ``min_games``）；每轮都更新，所以 ``halflife_iters`` 仍按 iteration 数计；
     - 前 ``cold_start_updates`` 次更新（默认 ``pool_iters`` 次）是冷启动：样本足够的回合直接取
       中位数（见模块说明）；
-    - ``save`` / :meth:`load`：原子落盘与续训恢复（文件格式见 :func:`save_table`）。
+    - 可选的绝对下限 ``floor``：交给采集的表逐回合取 ``max(滑动的表, 下限)``（见模块说明）；
+    - ``save`` / :meth:`load`：原子落盘与续训恢复（文件格式见 :func:`save_table`；下限是配置，不进落盘的表）。
     """
 
     def __init__(self, table: Any, *, halflife_iters: float = 10.0,
                  max_rel_change: float = 0.10, min_games: int = 50, pool_iters: int = 4,
                  cold_start_updates: int = -1, cold_max_rel_change: float = 1.0,
+                 floor: Any = None,
                  norm_mean: Any = None, norm_std: Any = None, seat: int = 0):
         if int(pool_iters) < 1:
             raise ValueError(f"pool_iters 需要 ≥ 1，得到 {pool_iters!r}")
@@ -109,6 +117,8 @@ class StrengthTreadmill:
         self.cold_start_updates = int(self.pool_iters if int(cold_start_updates) < 0
                                       else cold_start_updates)
         self.cold_max_rel_change = float(cold_max_rel_change)
+        # 绝对下限（空 = 纯跑步机）。只影响交给采集的表，不影响 self.table（滑动的状态）
+        self.floor: Optional[Dict[int, float]] = (table_for_inject(floor) if floor else None)
         self.norm_mean = norm_mean
         self.norm_std = norm_std
         self.seat = int(seat)
@@ -156,11 +166,34 @@ class StrengthTreadmill:
 
     # ── 读 ──────────────────────────────────────────────────────────
 
+    def effective_table(self) -> Dict[int, float]:
+        """交给 ``CollectConfig.human_board_strength_table`` 的表：滑动的表，逐回合与下限取大（拷贝）。
+
+        只在一边出现的回合照用那一边的值（下限里有而滑动表里还没有的回合，用下限）。
+        """
+        out: Dict[int, float] = {int(t): float(v) for t, v in self.table.items()}
+        if self.floor:
+            for t, f in self.floor.items():
+                if out.get(int(t)) is None or float(f) > out[int(t)]:
+                    out[int(t)] = float(f)
+        return out
+
     def table_for_cfg(self) -> Dict[int, float]:
-        """交给 ``CollectConfig.human_board_strength_table`` 的表（拷贝；JSON 往返后键是字符串）。"""
-        return {int(t): float(v) for t, v in self.table.items()}
+        """同 :meth:`effective_table`（JSON 往返后键是字符串）。"""
+        return self.effective_table()
+
+    def anchored_turns(self) -> List[int]:
+        """下限高于滑动表的回合（升序）；没有下限时是空表。"""
+        if not self.floor:
+            return []
+        return sorted(int(t) for t, f in self.floor.items()
+                      if self.table.get(int(t)) is None or float(f) > float(self.table[int(t)]))
 
     def sha(self) -> str:
+        """交给采集的表的指纹（与采集 meta 的 ``human_board_strength_table_sha`` 同一算法）。"""
+        return table_sha(self.effective_table())
+
+    def ema_sha(self) -> str:
         return table_sha(self.table)
 
     def history_entry(self, info: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
@@ -175,8 +208,11 @@ class StrengthTreadmill:
         for rec in turns.values():
             st = str(rec.get("status"))
             status[st] = status.get(st, 0) + 1
+        anchored = self.anchored_turns()
         out: Dict[str, Any] = {
             "table_sha": self.sha(),
+            "ema_sha": self.ema_sha(),
+            "anchored_turns": anchored,
             "table_updates": int(self.updates),
             "pool_iters": int(len(self.pool)),
             "pool_games": int(sum(len(e) for e in self.pool)),
@@ -186,11 +222,15 @@ class StrengthTreadmill:
             "status_counts": status,
             "turns": {},
         }
+        eff = self.effective_table()
         for t in HISTORY_TURNS:
-            if t in self.table:
+            if t in eff:
                 rec = turns.get(str(t))
+                entry: Dict[str, Any] = {"table": float(eff[t])}
+                if self.table.get(t) is None or eff[t] != self.table[t]:
+                    entry["ema"] = None if self.table.get(t) is None else float(self.table[t])
                 out["turns"][str(t)] = {
-                    "table": float(self.table[t]),
+                    **entry,
                     **({} if rec is None else {k: rec.get(k) for k in
                                                ("n", "median", "prev", "limited", "status")}),
                 }
@@ -200,7 +240,8 @@ class StrengthTreadmill:
         return {"halflife_iters": self.halflife_iters, "max_rel_change": self.max_rel_change,
                 "min_games": self.min_games, "pool_iters": self.pool_iters, "seat": self.seat,
                 "cold_start_updates": self.cold_start_updates,
-                "cold_max_rel_change": self.cold_max_rel_change}
+                "cold_max_rel_change": self.cold_max_rel_change,
+                "floor_turns": len(self.floor) if self.floor else 0}
 
     # ── 落盘 ──────────────────────────────────────────────────────────
 
@@ -257,7 +298,7 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
                               multipliers: Sequence[float] = (), shuffle: int = 0,
                               halflife: float = 10.0, max_rel_change: float = 0.10,
                               min_games: int = 50, pool_iters: int = 4, cold_start: int = -1,
-                              use_checkpoint: int = 0, frozen_opponent: str = "",
+                              floor: str = "", use_checkpoint: int = 0, frozen_opponent: str = "",
                               frozen_seats: int = 0) -> List[str]:
     """训练入口里相对对手世界参数的校验，返回错误列表（空 = 通过）。
 
@@ -270,6 +311,20 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
     if not table_on and (mults or int(shuffle)):
         errs.append("--human-board-seat-multipliers / --human-board-seat-mult-shuffle 只在给了 "
                     "--human-board-strength-table（目标强度模式）时生效，否则它们会被静默忽略")
+    if int(cold_start) < -1:
+        errs.append(f"--human-board-strength-cold-start 需要 ≥ 0（或 -1 = 等于 pool-iters），得到 {cold_start!r}")
+    if str(floor or "").strip():
+        if not table_on:
+            errs.append("--human-board-strength-floor 只在给了 --human-board-strength-table（目标强度模式）时生效")
+        else:
+            fpath = str(floor).strip()
+            if not os.path.isfile(fpath):
+                errs.append(f"--human-board-strength-floor 文件不存在: {fpath}")
+            else:
+                try:
+                    load_table(fpath)
+                except (ValueError, OSError, json.JSONDecodeError) as exc:
+                    errs.append(f"--human-board-strength-floor 不是强度表: {fpath}（{exc}）")
     if table_on:
         if not (str(human_boards or "").strip() and float(human_board_p) > 0.0):
             errs.append("--human-board-strength-table 需要人类盘面注入：--human-boards 与 --human-board-p > 0")
@@ -286,8 +341,6 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
             errs.append(f"--human-board-strength-min-games 需要 ≥ 1，得到 {min_games!r}")
         if int(pool_iters) < 1:
             errs.append(f"--human-board-strength-pool-iters 需要 ≥ 1，得到 {pool_iters!r}")
-        if int(cold_start) < -1:
-            errs.append(f"--human-board-strength-cold-start 需要 ≥ 0（或 -1 = 等于 pool-iters），得到 {cold_start!r}")
         path = str(strength_table).strip()
         if not os.path.isfile(path):
             errs.append(f"--human-board-strength-table 文件不存在: {path}")
