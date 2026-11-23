@@ -270,8 +270,10 @@ def test_policy_guard_inverse_and_repeat():
     game = _FakeGame(mask)
     p = _make_policy(move_guard=True, move_cap=99, move_repeat_limit=2)
     a1 = int(p.decide(game, 0).action)
+    p.note_execution(a1, seat=0, turn=int(game.turn))
     assert a1 == mv_out                              # 第一次：最后一个合法动作
     a2 = int(p.decide(game, 0).action)
+    p.note_execution(a2, seat=0, turn=int(game.turn))
     assert a2 == mv_out                              # 第二次：同动作仍允许（limit=2）
     a3 = int(p.decide(game, 0).action)
     assert a3 == BUY0                                # 逆换位 + 重复超限 -> 屏蔽 Move
@@ -290,7 +292,9 @@ def test_policy_guard_cap_and_forced_fallback():
     mask = _mask(END_TURN, *mvs)
     game = _FakeGame(mask)
     p = _make_policy(move_guard=True, move_cap=1, move_repeat_limit=99)
-    assert int(p.decide(game, 0).action) == mvs[-1]
+    _a1 = int(p.decide(game, 0).action)
+    p.note_execution(_a1, seat=0, turn=int(game.turn))
+    assert _a1 == mvs[-1]
     d2 = p.decide(game, 0)
     assert int(d2.action) == END_TURN                 # cap 后只剩 EndTurn -> 回退
     assert bool(d2.info["forced"]) and float(d2.info["logprob"]) == 0.0
@@ -306,14 +310,18 @@ def test_policy_guard_multi_game_isolation():
     game = _FakeGame(mask)
     p = _make_policy(move_guard=True, move_cap=99, move_repeat_limit=2)
     p.game_id = 1
-    assert int(p.decide(game, 0).action) == mv
-    assert int(p.decide(game, 0).action) == mv
+    a = int(p.decide(game, 0).action); p.note_execution(a, seat=0, turn=int(game.turn))
+    assert a == mv
+    a = int(p.decide(game, 0).action); p.note_execution(a, seat=0, turn=int(game.turn))
+    assert a == mv
     p.game_id = 2
-    assert int(p.decide(game, 0).action) == mv        # 新 game 独立计数（第 1 次）
+    a = int(p.decide(game, 0).action); p.note_execution(a, seat=0, turn=int(game.turn))
+    assert a == mv        # 新 game 独立计数（第 1 次）
     p.game_id = 1
     assert int(p.decide(game, 0).action) == BUY0      # game1 已两次 -> 屏蔽
     p.game_id = 2
-    assert int(p.decide(game, 0).action) == mv        # game2 第 2 次仍允许
+    a = int(p.decide(game, 0).action); p.note_execution(a, seat=0, turn=int(game.turn))
+    assert a == mv        # game2 第 2 次仍允许
     assert int(p.decide(game, 0).action) == BUY0      # game2 第 3 次 -> 屏蔽
     p.reset()                                         # 每局 reset 清回合历史
     assert int(p.decide(game, 0).action) == mv

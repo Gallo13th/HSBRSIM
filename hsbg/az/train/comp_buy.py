@@ -127,9 +127,14 @@ class CompBuyBias:
     """条件式买卡规则：已承诺阵容时"必须买"，否则只在开局对放大器软偏置。"""
 
     def __init__(self, cfg: Any = None, *, spec_path: str = "") -> None:
-        self.mode = float(getattr(cfg, "comp_buy_bias", 0.0) or 0.0) if cfg is not None else 0.0
-        if self.mode <= 0.0:
+        # 显式 0 必须压过 env（新 free 协议）；None = 未设置 -> 才允许 env fallback。
+        _raw_mode = getattr(cfg, "comp_buy_bias", None) if cfg is not None else None
+        if _raw_mode is None:
             self.mode = _env_on()
+            self.explicit = False
+        else:
+            self.mode = float(_raw_mode)
+            self.explicit = True
         self.enabled = bool(self.mode > 0.0)
         self.max_copies = int(getattr(cfg, "comp_buy_max_copies", 3) or 3) if cfg is not None else 3
         self.health_floor = float(getattr(cfg, "comp_buy_health_floor", 12.0) or 12.0) \

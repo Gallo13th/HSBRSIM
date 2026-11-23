@@ -4,7 +4,8 @@ __pycache__/
 .pytest_cache/
 runs/
 checkpoints/
-.pt
+# 权重文件（`.pt` 只匹配字面名，必须写成 `*.pt`，否则 `git add -A` 会暂存外部权重）
+*.pt
 *.pth
 *.ckpt
 *.npz
@@ -27,3 +28,10 @@ rust/python/**/*.so
 # 竞技场密钥（本地，不进库）
 .arena_key
 *.arena_key
+
+# 外部输入资产与大规模实验产物（只在本机，不进库）
+_incoming*/
+artifacts/
+
+# 本地 agent 工具目录
+.zcode/

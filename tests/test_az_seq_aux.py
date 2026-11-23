@@ -256,7 +256,7 @@ def test_batch_fields_unchanged_and_optional_only():
     # 每个都只在启用时出现，默认关闭时 npz 字段集合与旧版一致（见各自主测）。
     assert BATCH_OPTIONAL_FIELDS == (
         SEQ_TARGET_KEY, "teacher_action", "process_target",
-        "behavior_logprobs", "pi_logprobs")
+        "behavior_logprobs", "pi_logprobs", "behavior_bias")
 
 
 def test_build_batch_from_records_seq_off_has_no_labels(tmp_path):

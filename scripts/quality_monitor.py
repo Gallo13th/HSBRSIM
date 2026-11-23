@@ -54,6 +54,8 @@ except BaseException:  # noqa: BLE001
     _A_BUY, _A_FREEZE = 4, 2
 A_BUY = int(_A_BUY)
 A_FREEZE = int(_A_FREEZE)
+#: Upgrade 动作固定为 3（与 AutoTavern 逐位一致）；B15 V2 A 项验收统计用
+A_UPGRADE = 3
 A_CHOOSE = int(A_CHOOSE_)
 N_CHOICE = int(N_CHOICE_)
 
@@ -392,6 +394,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
     casts_on_carrier = 0
     carrier_shop_seen = False
     carrier_turns = 0
+    upgrades = 0
     # 与 official eval（hsbg/az/train/evaluate.py）一致：**每个 pass 每个座位只走一步**。
     # 不能用 `while needs_action(p)`：引擎可能在一次 EndTurn 后立刻推进到下一回合，
     # 会把两个回合的 learner 动作记进同一行（历史 quality_monitor 的 turn 行会错位）。
@@ -520,6 +523,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                     _evp = getattr(policy, "eval_fn", None)
                     if hasattr(_evp, "set_dynamic_bias"):
                         _evp.set_dynamic_bias(_dyn)
+                _turn_pre = int(game.turn)
                 a = int(policy.decide(game, 0).action)
                 _ev = getattr(policy, "eval_fn", None)
                 if hasattr(_ev, "set_dynamic_bias"):
@@ -555,6 +559,10 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                     a = int(nz[0]) if nz.size else 0
                 if 196 <= a < 245:      # Move 段：196..244
                     turns[-1]["moves"] = int(turns[-1].get("moves", 0)) + 1
+                if int(a) == int(A_UPGRADE):
+                    # B15 V2 A3/A4：真实升级次数（每局/每回合），不依赖 policy 自报
+                    upgrades += 1
+                    turns[-1]["upgrade"] = int(turns[-1].get("upgrade", 0) or 0) + 1
                 if pend_eids is not None and 30 <= a < 46:
                     idx = a - 30
                     if (idx < len(pend_eids) and isinstance(pend_eids[idx], int)
@@ -563,6 +571,14 @@ def _play(seed: int, policy, q: dict) -> dict | None:
                         turns[-1]["casts_on_carrier_turn"] = int(
                             turns[-1].get("casts_on_carrier_turn", 0)) + 1
                 game.step(0, a)
+                # B3：按**引擎真实接受/执行**的动作计数（不是 decide 计数）
+                try:
+                    _note = getattr(policy, "note_execution", None)
+                    if _note is not None:
+                        _note(a, seat=0, turn=_turn_pre, accepted=True,
+                              game=game)
+                except BaseException:  # noqa: BLE001 - 诊断不影响评测
+                    pass
                 # 只取「learner 行动后、战斗前」的盘面，避免战斗死亡污染净盘面判定
                 turns[-1]["board_end"] = _board_sig(game)
                 turns[-1]["board_end_detail"] = _board_detail(
@@ -618,6 +634,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
     _game_turns = max((int(x["turn"]) for x in turns), default=0)
     return {"placement": int(placements[0]), "death_turn": death_turn,
             "death_strength": death_strength, "turns": turns,
+            "upgrades": int(upgrades),
             "game_turns": int(_game_turns),
             "final_max_strength": _final_max,
             "final_max_bot_strength": _final_max_bot,
@@ -702,6 +719,10 @@ def main() -> int:
                     help="每回合换位次数上限（仅 --move-guard 1 时生效；默认 3）")
     ap.add_argument("--move-repeat-limit", type=int, default=2,
                     help="同一 (from,to) 本回合出现 >=N 次后屏蔽（默认 2）")
+    ap.add_argument("--upgrade-bias-w", type=float, default=None,
+                    help="B15 升本 soft bias 强度（None=由 env/默认解析；0=关闭）")
+    ap.add_argument("--upgrade-bias-tempo-curve", default=None,
+                    help="turn/tier q50 参考曲线 JSON（缺失 -> 组件保守返回 missing）")
     ap.add_argument("--out", default="runs/quality/quality.json")
     ap.add_argument("--dump-boards", type=int, default=0, choices=[0, 1],
                     help="1=在输出 JSON 里附加每局最后盘面（boards），供 comp_match / "
@@ -828,6 +849,8 @@ def main() -> int:
             print(f"[quality] action_logit_bias={_bias_map} discover_bias={_disc_w} "
                   f"buy_core_bias={_buy_w} carrier_target_bias={_tgt_w}", flush=True)
         from hsbg.az.train.ppo import CollectConfig
+        # B15：ONLY 只用于训练采集；评测必须看全量 25 套评分，不能继承。
+        os.environ.pop("HSBRSIM_COMP_PLAN_ONLY", None)
         # B15：让 eval/quality_monitor 也显式继承 comp_plan 配置；默认 W=0（W-off）。
         _cp_w = float(os.environ.get("HSBRSIM_COMP_PLAN_W", "0") or 0.0)
         _cp_mode = str(os.environ.get("HSBRSIM_COMP_PLAN_MODE", "soft") or "soft")
@@ -840,7 +863,10 @@ def main() -> int:
                             move_cap=int(args.move_cap),
                             move_repeat_limit=int(args.move_repeat_limit),
                             comp_plan_w=_cp_w, comp_plan_mode=_cp_mode,
-                            comp_plan_spec=_cp_spec, comp_plan_keep_w=_cp_keep)
+                            comp_plan_spec=_cp_spec, comp_plan_keep_w=_cp_keep,
+                            upgrade_bias_w=getattr(args, "upgrade_bias_w", None),
+                            upgrade_bias_tempo_curve=getattr(
+                                args, "upgrade_bias_tempo_curve", None))
         policy = PPOSelfPlayPolicy(model, device=args.device, config=cfg, eval_fn=ev,
                                    seed=int(args.seed_base), move_model=False)
         cfg_dict = cfg.__dict__
@@ -1066,8 +1092,62 @@ def main() -> int:
                            sample=str(args.human_board_sample),
                            fidelity=str(args.human_board_fidelity),
                            on=bool(hb_pool is not None and float(args.human_board_p) > 0.0))
+    # ── B15 V2 A 项面板证据：free / bot-only / clean 三个显式字段 ──────────
+    # panel_free = 所有**硬行为改写**关闭（upgrade soft bias 允许 >0；它不是硬规则）
+    def _env_off(name: str) -> bool:
+        raw = (os.environ.get(name, "") or "").strip().lower()
+        if raw in ("", "0", "false", "no", "off"):
+            return True
+        try:
+            return float(raw) == 0.0
+        except ValueError:
+            return False
+    _hard_off = all(_env_off(k) for k in (
+        "HSBRSIM_FORCE_UPGRADE", "HSBRSIM_FORCE_UPGRADE_MAX_TIER",
+        "HSBRSIM_COMP_BUY_BIAS", "HSBRSIM_COMP_BUY_PARTNER",
+        "HSBRSIM_COMP_PLAN_W", "HSBRSIM_COMP_PLAN_KEEP_W",
+        "HSBRSIM_COMP_PLAN_ROLL_W", "HSBRSIM_COMP_RERANK_K",
+        "HSBRSIM_COMP_STEP_REWARD"))
+    panel_free = bool(_hard_off and int(args.move_guard) == 0)
+    bot_only = bool(
+        not (hb_pool is not None and float(args.human_board_p) > 0.0)
+        and float(args.human_board_p) <= 0.0
+        and str(args.policy) == "selfplay")
+    _ban_raw = ",".join(str(x) for x in
+                        (os.environ.get("HSBRSIM_BAN_TRINKETS", "") or "").split(",")
+                        if str(x).strip())
+    _ban_ids = [x.strip() for x in _ban_raw.split(",") if x.strip()]
+    _ban_hits = 0
+    _ban_set = set(_ban_ids)
+    for r in rows:
+        for t in r.get("turns") or []:
+            for tid in t.get("trinkets") or []:
+                if isinstance(tid, dict):
+                    tid = tid.get("id", tid.get("card", tid.get("cid")))
+                if tid is None:
+                    continue
+                if str(tid) in _ban_set:
+                    _ban_hits += 1
+    clean = bool("BG36_MagicItem_414" in _ban_ids and _ban_hits == 0)
+    if not clean:
+        print("[quality][warn] panel clean=false："
+              f"required_ban={'BG36_MagicItem_414' in _ban_ids} "
+              f"ban_hits={_ban_hits}", file=sys.stderr)
     out = {"checkpoint": args.checkpoint, "games": len(rows),
            "policy": args.policy,
+           "panel_free": bool(panel_free),
+           "bot_only": bool(bot_only),
+           "clean": bool(clean),
+           "ban_ids": list(_ban_ids),
+           "ban_hits": int(_ban_hits),
+           "free_config": {
+               "upgrade_bias_w": getattr(args, "upgrade_bias_w", None),
+               "comp_plan_w": (os.environ.get("HSBRSIM_COMP_PLAN_W", "") or ""),
+               "comp_plan_keep_w": (os.environ.get(
+                   "HSBRSIM_COMP_PLAN_KEEP_W", "") or ""),
+               "force_upgrade": (os.environ.get(
+                   "HSBRSIM_FORCE_UPGRADE", "") or ""),
+           },
            "seed_base": int(args.seed_base),
            "weighted": weighted_out,
            "longstrong": longstrong_out,
@@ -1075,6 +1155,35 @@ def main() -> int:
            "mean_rank": float(np.mean([r["placement"] for r in rows])) if rows else None,
            "top4": float(np.mean([r["placement"] <= 4 for r in rows])) if rows else None,
            "win": float(np.mean([r["placement"] == 1 for r in rows])) if rows else None,
+           # B15 V2 A 项（soft upgrade bias）free 验收：升级次数 / 0 升级局 / t12 tier
+           "upgrades_total": int(sum(int(r.get("upgrades", 0) or 0) for r in rows)),
+           "upgrades_per_game_mean": (float(np.mean(
+               [int(r.get("upgrades", 0) or 0) for r in rows])) if rows else None),
+           "games_zero_upgrade_ratio": (float(np.mean(
+               [int(r.get("upgrades", 0) or 0) == 0 for r in rows]))
+               if rows else None),
+           "tier_ge3_t12_ratio": (float(np.mean(
+               [any(int(x.get("turn", 0)) == 12 and int(x.get("tier", 0)) >= 3
+                    and bool(x.get("alive", True)) for x in r["turns"]) for r in rows]))
+               if rows else None),
+           "tier_ge3_t15_ratio": (float(np.mean(
+               [any(int(x.get("turn", 0)) == 15 and int(x.get("tier", 0)) >= 3
+                    and bool(x.get("alive", True)) for x in r["turns"]) for r in rows]))
+               if rows else None),
+           "tier_ge4_t15_ratio": (float(np.mean(
+               [any(int(x.get("turn", 0)) == 15 and int(x.get("tier", 0)) >= 4
+                    and bool(x.get("alive", True)) for x in r["turns"]) for r in rows]))
+               if rows else None),
+           "health_p50_t8": (float(np.percentile(
+               [int(x.get("health", 0)) for r in rows for x in r["turns"]
+                if int(x.get("turn", 0)) == 8], 50))
+               if any(int(x.get("turn", 0)) == 8 for r in rows for x in r["turns"])
+               else None),
+           "health_p50_t12": (float(np.percentile(
+               [int(x.get("health", 0)) for r in rows for x in r["turns"]
+                if int(x.get("turn", 0)) == 12], 50))
+               if any(int(x.get("turn", 0)) == 12 for r in rows for x in r["turns"])
+               else None),
            "death_turn_hist": {str(t): len(v) for t, v in sorted(deaths.items())},
            "death_strength_p50": float(np.percentile(all_deaths, 50)) if all_deaths else None,
            "death_strength_mean": float(np.mean(all_deaths)) if all_deaths else None,
@@ -1143,6 +1252,11 @@ def main() -> int:
            # ── 对手强度对照（docs/BOARD_RAMP.md §4；human_board_p=0 时指标为空）──
            "survive_t12_ratio": (float(np.mean([t >= 12 for t in alive_turns]))
                                  if alive_turns else None),
+           "survive_t15_ratio": (float(np.mean([t >= 15 for t in alive_turns]))
+                                 if alive_turns else None),
+           # 逐局数组：upgrade accept 的配对 bootstrap 用（同 seed 面板可比）
+           "upgrades_per_game": [int(r.get("upgrades", 0) or 0) for r in rows],
+           "alive_turns": [int(t) for t in alive_turns],
            "tier_ge4_ratio": (float(np.mean([t >= 4 for t in max_tiers]))
                               if max_tiers else None),
            "tier_ge4_turn_ratio": (float(tier_ge4_turns) / n_turns
@@ -1185,6 +1299,7 @@ def main() -> int:
     json.dump(out, open(args.out, "w"), ensure_ascii=False, indent=2)
     _show = {k: out.get(k) for k in (
         "games", "policy", "move_guard", "mean_rank", "top4", "win", "death_turn_p50",
+        "panel_free", "bot_only", "clean", "ban_hits",
         "death_strength_p50",
         "moves_per_turn_mean", "moves_per_turn_p90", "moves_per_turn_max",
         "moves_per_turn_p50", "turns_with_move",

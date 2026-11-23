@@ -296,7 +296,7 @@ class LiveBot:
         if self.watcher is None and not self.blind:
             try:
                 self.watcher = create_watcher(
-                    self.config, start_at_end=True, clock=self.clock,
+                    self.config, start_at_end=bool(self.config.flow.start_at_end), clock=self.clock,
                     logger=self.logger if self.verbose else None,
                 )
             except Exception as exc:  # noqa: BLE001
@@ -520,7 +520,7 @@ class LiveBot:
             return False
         try:
             self.watcher = create_watcher(
-                cfg, start_at_end=True, clock=self.clock, logger=self.logger,
+                cfg, start_at_end=bool(cfg.flow.start_at_end), clock=self.clock, logger=self.logger,
             )
         except Exception as exc:  # noqa: BLE001
             self.logger(f"[live] 重启后重建 watcher 失败: {exc}")

@@ -102,6 +102,8 @@ class FlowConfig:
 
     #: True = 只按固定时间/固定脚本盲操作（无日志/无内存状态时使用）
     blind: bool = False
+    #: False = 启动时从日志文件头重放（attach 到已开始的对局）；True = 只跟新增行。
+    start_at_end: bool = True
     poll_interval_s: float = 0.25
     max_games: int = 5
     max_runtime_s: float = 7200.0

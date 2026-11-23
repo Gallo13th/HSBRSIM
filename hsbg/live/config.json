@@ -53,7 +53,8 @@
     "simulate_when_unavailable": true,
     "memory_poll_s": 0.5,
     "dry_run_max_actions": 40,
-    "dry_run_max_seconds": 20.0
+    "dry_run_max_seconds": 20.0,
+    "start_at_end": true
   },
   "delays": {
     "after_click_s": 0.5,
