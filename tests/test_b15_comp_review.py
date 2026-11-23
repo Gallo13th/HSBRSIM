@@ -12,7 +12,6 @@ from b15_comp_review import (  # noqa: E402
     board_codes, review_game, score_board, aggregate, select_target,
 )
 from hsbg.az.train.comp_plan_bias import CompPlanSpec  # noqa: E402
-from hsbg.az.train.parallel_collect import _comp_review_snapshot  # noqa: E402
 
 
 def _spec() -> CompPlanSpec:
@@ -98,16 +97,6 @@ def test_selector_shrinks_single_sample():
     }
     t = select_target(agg)
     assert t is not None and t["comp"] == "b"
-
-
-def test_snapshot_schema():
-    s = _comp_review_snapshot({
-        "turn": 8, "tier": 5, "health": 20, "gold": 6,
-        "board": [{"card": 896}], "hand": [{"card": 2598}],
-        "shop": [{"card": 3427}],
-    })
-    assert s["turn"] == 8 and s["tier"] == 5
-    assert s["board"] == [896] and s["hand"] == [2598] and s["shop"] == [3427]
 
 
 def test_target_only_filter(monkeypatch):

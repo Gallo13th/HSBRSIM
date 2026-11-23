@@ -8,7 +8,7 @@
 4. replay 字段完整：meta/decision/summary 行，features 3227 + cards 124 + mask 245
    + action + turn，且 action 一定在 mask 内；
 5. 完整对局：脚本化人类从 t1 打到结束（无卡死），placements 是 1..8 的排列；
-6. replay -> BC npz：``scripts/train_compound_bc.py::load_npz`` 能直接解析；
+6. replay -> BC npz：合并布局（前 3227 浮点 + 后 124 卡牌）可按 BC 数据格式拆开读取；
 7. HTTP 端点：GET /state、POST /act、POST /new、GET /replay 可用且非法动作 400。
 """
 
@@ -49,6 +49,20 @@ def _pick_hero(sess):
     st = sess.state()
     assert st["pending"] and st["pending"]["kind"] == "hero"
     return st["pending"]["options"][0]["action"]
+
+
+def _split_merged_obs(path):
+    """读 replay 导出的 npz，把合并布局的 ``obs`` 拆成 3227 浮点 + 124 卡牌 id。
+
+    等价于原 ``scripts/train_compound_bc.py::load_npz`` 的合并布局分支
+    （该脚本随复利 BC 线删除）；卡牌列是 float，取整回 int64。
+    """
+    with np.load(path, allow_pickle=False) as z:
+        d = {str(k): z[k] for k in z.files}
+    obs = np.asarray(d["obs"])
+    d["obs"] = np.ascontiguousarray(obs[:, :A.OBS_FLOATS], dtype=np.float32)
+    d["cards"] = np.rint(obs[:, A.OBS_FLOATS:].astype(np.float64)).astype(np.int64)
+    return d
 
 
 # ── 1. 动作合法性映射 ─────────────────────────────────────────────────────
@@ -231,13 +245,9 @@ def test_convert_replay_to_bc_npz(session, tmp_path):
     assert info["decisions"] == session.decisions
     assert out.exists()
 
-    spec = importlib.util.spec_from_file_location(
-        "train_compound_bc", os.path.join(ROOT, "scripts", "train_compound_bc.py"))
-    tcb = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tcb)
-    d = tcb.load_npz(str(out))
+    d = _split_merged_obs(str(out))
     n = info["decisions"]
-    # load_npz 的契约：``obs`` 只含 3227 浮点，卡牌 id 单独在 ``cards``。
+    # BC 数据格式的契约：``obs`` 只含 3227 浮点，卡牌 id 单独在 ``cards``。
     assert d["obs"].shape == (n, A.OBS_FLOATS) and d["obs"].dtype == np.float32
     assert d["cards"].shape == (n, A.OBS_CARDS)
     assert d["mask"].shape == (n, A.N_ACTIONS) and d["mask"].dtype == np.bool_
