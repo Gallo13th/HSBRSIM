@@ -154,3 +154,37 @@ python tools/live_desktop_probe.py
 
 这只做诊断，不创建桌面。若 `same_desktop=false`，`SendInput`/截图可能落在错误桌面，
 必须先切到独立会话或目标桌面；不能假设隐藏桌面可用。
+
+## 9. HDT-Rizling / HearthMirror 状态桥
+
+`HDT-Rizling-1.0.5` 不是自动打牌器：它是 HDT 改版 + 战斗模拟/回放。
+
+已新增：
+
+- `tools/hearthmirror_state.ps1`
+- `hsbg/live/hearthmirror_state.py`
+
+实测从 HearthMirror 读到了：
+
+```text
+match.local / match.opponent
+friendly_board（卡牌 ID + 位置）
+opponent_board
+hero_options
+card choices
+lobby players
+game_over / mulligan
+```
+
+限制：
+
+- 不提供 hand / shop / gold / tier / turn；
+- 只能做 phase/board/hero 校验；
+- 完整自动买牌/出牌仍需要 Power.log 或 HDT watcher。
+
+设置 `HSBRSIM_HDT_RIZLING` 指向 HDT-Rizling 目录即可：
+
+```bash
+set HSBRSIM_HDT_RIZLING=C:\path\to\HDT-Rizling-1.0.5
+python hsbg/live/hearthmirror_state.py
+```
