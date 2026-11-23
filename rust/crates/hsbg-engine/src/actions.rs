@@ -22,7 +22,7 @@ use crate::cards::db;
 use crate::engine::{Game, Phase};
 use crate::recruit::ActResult;
 use crate::script::{TargetSpec, flag, script};
-use crate::state::{Item, Minion};
+use crate::state::{Item, Minion, Pending};
 use crate::types::{EntityId, PlayerId};
 
 pub const N_SHOP: usize = 8;
@@ -210,6 +210,26 @@ impl Game {
         !pl.pending.is_empty() || (self.phase == Phase::Recruit && !pl.ended_turn)
     }
 
+    /// 付费饰品单（`Pending::Trinket { free: false, .. }`，常规单与替换单都算）在当前金币下
+    /// 一个选项都买不起。只有这种待选，`recruit.rs::cancel` 会放弃该单并返回 `Ok`；其余
+    /// 不可取消的待选一律 `Err("nothing to cancel")`。
+    ///
+    /// 判定与 `cancel` 里的那段逐字对应（改其一必须同步另一处）：`legal_mask` 的逃生口靠它
+    /// 保证「mask 允许的动作一定被 `apply` 接受」。
+    pub fn unaffordable_paid_trinket(&self, p: PlayerId, top: &Pending) -> bool {
+        match top {
+            Pending::Trinket {
+                options,
+                free: false,
+                ..
+            } => {
+                let gold = self.players[p].gold;
+                !options.iter().any(|t| self.trinket_price(p, *t) <= gold)
+            }
+            _ => false,
+        }
+    }
+
     /// Legality mask over the flat action space.
     pub fn legal_mask(&self, p: PlayerId) -> Vec<bool> {
         let mut m = vec![false; N_ACTIONS];
@@ -218,17 +238,20 @@ impl Game {
         }
         let pl = &self.players[p];
         if let Some(top) = pl.pending.last() {
-            let mut any = false;
             for i in 0..top.len().min(N_CHOICE) {
-                let ok = self.option_legal(p, i);
-                m[A_CHOOSE + i] = ok;
-                any |= ok;
+                m[A_CHOOSE + i] = self.option_legal(p, i);
             }
-            // 逃生口：一个选项都点不了时允许放弃该点单。典型场景是**付费饰品单**
-            // （`Pending::Trinket { free: false }`）：单子挂起后金币被花掉，四个选项全
-            // 买不起，`cancellable()` 又是 false —— 若不在这里放行 `A_CANCEL`，该座没有
-            // 任何合法动作，整局卡死（训练侧表现为 `mask 全 False` 崩溃）。
-            m[A_CANCEL] = top.cancellable() || !any;
+            // 逃生口只认一种情形：**付费饰品单**（`Pending::Trinket { free: false }`）挂起后
+            // 金币被花掉，选项全买不起，而 `cancellable()` 是 false —— 不放行 `A_CANCEL`
+            // 该座就没有任何合法动作，整局卡死（训练侧表现为 `mask 全 False` 崩溃）。
+            //
+            // 2026-11-23 收窄：此前的条件是「任何待选只要一个选项都点不了就放行」，但
+            // `cancel` 只对上面这一种返回 `Ok`。英雄选择等无可选项的待选（例如全部英雄
+            // 被禁的反事实配置）于是出现「mask 说合法、`apply` 报 `nothing to cancel`」，
+            // 违反「mask 允许的动作一定被 `apply` 接受」。这类局面现在 mask 如实全 False，
+            // 交给各驱动已有的「无合法动作」路径（`SoloEnv` / `bot::run_bot_game` 记
+            // `NoProgress`；`BatchEnv` 的受控座位提交任何动作都被拒绝）。
+            m[A_CANCEL] = top.cancellable() || self.unaffordable_paid_trinket(p, top);
             return m;
         }
         let cfg = &self.cfg;

@@ -15,6 +15,12 @@
   **learner 座位用 π_base argmax 继续走到本回合（或第 ``turns`` 个回合）末**，
   其它座位用引擎 ``bot_play`` 推进（只有 ``turns>1`` 才需要，1 回合时 learner
   一结束回合就收叶子，省掉全部 bot 动作）；
+- **副本重播种**（2026-11-23，有意的语义变化）：每个 rollout 副本 ``copy()`` 之后立刻
+  ``reseed``，种子只由 ``(base_seed, 第几次搜索, 候选序号, 副本序号)`` 决定。副本的随机数
+  因此与真实对局的未来无关，副本之间也相互独立。在此之前副本带着真实对局的 RNG 状态续局，
+  等于在已实现的随机数上求值（``docs/RL_FORMALIZATION.md`` §3.3 的 oracle 量：看得到真实的
+  下一次刷新、发现选项与战斗骰子）。引擎没有 ``reseed`` 时搜索**直接抛错**
+  （:class:`ReseedUnavailable`），不回退到旧行为；
 - 叶值 Σ 走与 ``quality_monitor`` 同一口径（``atk+hp`` 求和）；实现上从 learner
   观测解码（``sigmas_from_features``，×10 标定），12 局 157 个决策上与
   ``player_json`` 逐一相等（见 tests）；
@@ -63,6 +69,16 @@ SIGMA_SCALE = 10.0
 
 #: ``--infer-search-action`` 支持的动作规则
 ACTION_MODES = ("pi_argmax", "argmax_q", "sample")
+
+
+class ReseedUnavailable(RuntimeError):
+    """引擎没有 ``Game.reseed``：rollout 副本无法与真实对局的随机流脱钩，搜索被拒绝。
+
+    **有意不回退**：不重播种的副本按真实对局的随机数续局，得到的叶值是「看到未来」的
+    oracle 量（``docs/RL_FORMALIZATION.md`` §3.3），不能作为兜底静默保留。这个异常会穿过
+    :meth:`InferSearcher.search` 的「搜索失败绝不打断评测」兜底，由调用方处理。
+    """
+
 
 #: 叶值曲线（与沙盒 ``_L`` 同一公式；这里显式写出来避免依赖私有名）
 _LOG_REF = math.log1p(STRENGTH_REF)
@@ -114,13 +130,14 @@ class InferSearchConfig:
     #: 覆盖动作的规则（见 ACTION_MODES）
     action: str = "pi_argmax"
     #: rollout 行为：auto（K=1 时 greedy，K>1 时 sample）/ greedy / sample。
-    #: **auto 是新增默认值**：K=1 逐位等于旧路径（greedy），K>1 才切到采样型搜索。
     rollout_mode: str = "auto"
     #: 同一动作的独立 rollout 数 K（随机性感知搜索：对 RNG/隐藏信息做蒙特卡洛）。
-    #: K=1 时逐位等于旧路径；K>1 时叶值 = K 次叶分的均值，并给出标准误。
+    #: K>1 时叶值 = K 次叶分的均值，并给出标准误。副本各自重播种（见模块文档），所以
+    #: K 个副本的随机数相互独立。
     rollouts: int = 1
-    #: ``auto``/``sample`` 的基准 RNG 种子（同一 searcher 内按「第几次搜索 × 候选 ×
-    #: 副本」派生；同 seed 可复现，换 seed 得到不同样本）。
+    #: ``auto``/``sample`` 的基准种子：同一 searcher 内按「第几次搜索 × 候选 × 副本」派生 ——
+    #: 既是动作采样的 RNG 种子，也是每个副本 ``reseed`` 的引擎种子来源（同 seed 可复现，
+    #: 换 seed 得到不同样本；与真实对局的 RNG 状态无关）。
     rollout_seed: int = 0
     #: π 构造（与沙盒同一套，透传给 ``sandbox_rollout.pi_from_q``）
     pi_mode: str = "advantage"
@@ -168,10 +185,13 @@ class InferSearchConfig:
         if not (1 <= int(self.rollouts) <= 64):
             raise ValueError("rollouts 必须在 1..64")
         if int(self.rollouts) > 1 and str(self.rollout_mode) == "greedy":
-            # greedy + K>1 的所有副本会逐位相同（引擎无 RNG 重播种 API），K 是白花的；
-            # 明确拒绝而不是静默浪费算力。
+            # 沿用的配置限制（放不放开属于配置面变更，留给 Lead 决定）：它最初的理由是
+            # 「引擎没有重播种 API，greedy 的 K 个副本必然相同」。2026-11-23 起副本各自重播种，
+            # 这个理由已不成立；但默认的 auto 在 K>1 时走 sample，不受影响。
             raise ValueError("rollouts>1 需要 rollout_mode=auto|sample"
-                             "（greedy 的 K 个副本必然相同）")
+                             "（greedy + K>1 是沿用的历史限制，见代码注释）")
+        if int(self.rollout_seed) < 0 or int(self.seed) < 0:
+            raise ValueError("seed / rollout_seed 必须 >= 0（副本的 reseed 种子由它们派生）")
         for name in ("tier_bonus", "carrier_bonus", "health_bonus", "health_ref"):
             v = float(getattr(self, name))
             if not math.isfinite(v):
@@ -182,7 +202,7 @@ class InferSearchConfig:
         return self
 
     def effective_rollout_mode(self) -> str:
-        """``auto`` → K=1 用 greedy（旧路径逐位一致）/ K>1 用 sample（蒙特卡洛）。"""
+        """``auto`` → K=1 用 greedy / K>1 用 sample（蒙特卡洛）。"""
         mode = str(self.rollout_mode)
         if mode == "auto":
             return "greedy" if int(self.rollouts) <= 1 else "sample"
@@ -231,7 +251,7 @@ class SearchOutcome:
     elapsed_ms: float
     leaf_steps: int
     truncated: int
-    #: 随机性感知搜索的诊断量（K=1 时为 0/None，逐位不影响旧口径）
+    #: 随机性感知搜索的诊断量（K=1 时为 0/None）
     q_se: np.ndarray = None          # f64[n]，mean 的标准误（K>1）
     sigma_se: np.ndarray = None      # f64[n]，Σ 的标准误（K>1）
     q_samples: np.ndarray = None     # f64[n,K]，每条候选的 K 次叶分（诊断/单测）
@@ -269,7 +289,7 @@ class SearchOutcome:
 # ══════════════════════════════════════════════════════════════════════════
 @dataclass
 class _Roll:
-    """一条候选的 rollout 状态（game 是 ``copy()`` 出来的独立局面）。"""
+    """一条候选的 rollout 状态（game 是 ``copy()`` 出来并 ``reseed`` 过的独立局面）。"""
 
     cand: int
     game: Any
@@ -283,9 +303,33 @@ class _Roll:
     steps: int = 0
     done: bool = False
     truncated: bool = False
-    #: 该副本的 RNG（K>1 时逐副本独立；K=1 greedy 不读）
+    #: 该副本的引擎重播种种子（只由 base_seed / seq / ci / k 决定，诊断用）
+    engine_seed: int = 0
+    #: 该副本的动作采样 RNG（K>1 时逐副本独立；K=1 greedy 不读）
     rng: Any = None
     replica: int = 0
+
+
+def _rollout_seed(base_seed: int, seq: int, ci: int, k: int) -> int:
+    """rollout 副本的引擎重播种种子：``(base_seed, seq, ci, k)`` 经 SeedSequence 混合出的 u64。
+
+    只依赖这四个整数 ⇒ 与真实对局的 RNG 状态无关；四个分量任一不同，种子就不同
+    （各副本的随机流相互独立）。``seq`` 是本 searcher 的第几次搜索。
+    """
+    ss = np.random.SeedSequence([int(base_seed), int(seq), int(ci), int(k)])
+    return int(ss.generate_state(1, dtype=np.uint64)[0])
+
+
+def _reseed(g: Any, seed: int) -> None:
+    """给 rollout 副本 ``g`` 重播种；引擎没有 ``reseed`` 时抛 :class:`ReseedUnavailable`。"""
+    fn = getattr(g, "reseed", None)
+    if not callable(fn):
+        raise ReseedUnavailable(
+            "推理期搜索需要引擎的 Game.reseed(seed)（引擎接口扩展第 2 期），当前加载的 "
+            f"{type(g).__module__}.{type(g).__name__} 没有这个方法：请重建引擎"
+            "（cd rust && python -m pip install -e .）。不做回退 —— 不重播种的副本会按真实"
+            "对局的随机数续局（看得到未来）。")
+    fn(int(seed))
 
 
 def _masked_softmax_rows(logits: Any, mask: Any) -> np.ndarray:
@@ -418,7 +462,8 @@ class InferSearcher:
         """对 ``(game, seat)`` 当前决策点跑一次推理期搜索。
 
         返回 ``None`` 表示「不搜/搜不了」（候选 < 2、无合法动作等）；
-        ``game`` 本身**不会被修改**（每条 rollout 都在 ``game.copy()`` 上做）。
+        ``game`` 本身**不会被修改**（每条 rollout 都在 ``game.copy()`` 上做，副本各自重播种，
+        见模块文档）。引擎没有 ``reseed`` 时抛 :class:`ReseedUnavailable`（不返回 ``None``）。
         """
         t0 = time.perf_counter()
         seat = int(seat)
@@ -444,10 +489,9 @@ class InferSearcher:
             root_turn = int(getattr(game, "turn", 0))
             target = root_turn + max(0, int(self.cfg.turns) - 1)
             # ── 随机性感知：每个候选跑 K 个独立副本 ─────────────────────────
-            # 引擎没有 RNG 重播种 API（``Game.copy()`` 会连同 RNG 状态一起复制），
-            # 所以独立性来自「逐副本不同的动作采样流」：副本各自从 π_base 采样后续
-            # 动作，动作序列不同 ⇒ 后续商店刷新/战斗的引擎 RNG 消耗不同 ⇒ 隐藏信息
-            # 沿不同分支展开。K=1 且 greedy 时与旧路径逐位一致。
+            # 每个副本 copy() 之后立刻 reseed：引擎的随机数只由 (base_seed, seq, ci, k) 决定，
+            # 与真实对局的未来无关，副本之间相互独立（此前副本带着真实对局的 RNG 状态续局，
+            # 等于在已实现的随机数上求值）。引擎没有 reseed 时直接抛 ReseedUnavailable。
             K = int(self.cfg.rollouts)
             eff_mode = self.cfg.effective_rollout_mode()
             base_seed = (int(self.cfg.rollout_seed) if int(self.cfg.rollout_seed) > 0
@@ -458,10 +502,12 @@ class InferSearcher:
             for ci, a in enumerate(cands.tolist()):
                 for k in range(K):
                     g = game.copy()
+                    engine_seed = _rollout_seed(base_seed, seq, ci, k)
+                    _reseed(g, engine_seed)
                     r = _Roll(cand=int(a), game=g, root_turn=root_turn,
                               target_turn=int(target), sigma=int(sigma_root),
                               tier=int(root_tier), health=int(root_health),
-                              replica=int(k))
+                              engine_seed=int(engine_seed), replica=int(k))
                     if eff_mode == "sample":
                         r.rng = np.random.default_rng(
                             [base_seed, seq, int(ci), int(k)])
@@ -557,7 +603,7 @@ class InferSearcher:
                 if not r.done:
                     r.truncated = True
                     r.done = True
-            # ── 聚合：K 次的均值 + 标准误（K=1 时与旧路径逐位一致）──────────
+            # ── 聚合：K 次的均值 + 标准误（K=1 时标准误为 0）───────────────────
             n_c = int(cands.size)
             q_samples = np.asarray([self.leaf_q(r) for r in rolls],
                                    dtype=np.float64).reshape(n_c, K)
@@ -598,6 +644,9 @@ class InferSearcher:
                 elapsed_ms=float(el), leaf_steps=int(steps_total),
                 truncated=n_trunc, q_se=q_se, sigma_se=sig_se,
                 q_samples=q_samples, rollouts=int(K))
+        except ReseedUnavailable:
+            # 有意不吞：缺少重播种时搜索的结果是「看到未来」的 oracle 量，不能静默回退。
+            raise
         except Exception:      # noqa: BLE001 - 搜索失败绝不打断评测
             self.errors += 1
             return None
@@ -876,8 +925,8 @@ class InferSearchPolicy(Policy):
 
 
 __all__ = ["ACTION_MODES", "HEALTH_REF", "InferSearchConfig", "InferSearchPolicy",
-           "InferSearcher", "SearchOutcome", "leaf_score", "leaf_value",
-           "trace_summary"]
+           "InferSearcher", "ReseedUnavailable", "SearchOutcome", "leaf_score",
+           "leaf_value", "trace_summary"]
 
 
 def trace_summary(rows: List[Dict[str, Any]], turns=(12, 15)) -> Dict[str, Any]:

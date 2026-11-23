@@ -43,6 +43,14 @@ try:
 except ImportError as exc:  # pragma: no cover - only hit before the Rust build
     raise ImportError("hsbg_engine._core is not built; run `pip install -e .` (cd rust)") from exc
 
+# fork（引擎接口扩展第 2 期）：特权观测 `Game.observe_privileged`（训练侧 critic 专用）的布局常量。
+# 第 2 期之前的构建没有这两个名字 —— 那时保持缺失（不补默认值：同一套构建上 `Game.reseed` /
+# `Game.observe_privileged` 也不存在），但不让整个包 import 失败，尚未重建的 `_core` 照常可用。
+try:
+    from hsbg_engine._core import PRIV_CARDS, PRIV_FLOATS  # noqa: F401
+except ImportError:  # pragma: no cover - 只在第 2 期之前的构建上触发
+    pass
+
 
 def data_info():
     """当前编译进二进制的卡表概况（fork 新增，便于集成核对）：
@@ -134,3 +142,4 @@ __all__ = [
     "source_hash",
     "version",
 ]
+__all__ += [name for name in ("PRIV_CARDS", "PRIV_FLOATS") if name in globals()]

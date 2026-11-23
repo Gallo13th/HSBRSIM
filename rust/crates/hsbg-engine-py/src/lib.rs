@@ -10,7 +10,8 @@ use hsbg_engine::actions::{Action, N_ACTIONS};
 use hsbg_engine::batch::{BatchEnv, SlotResult};
 use hsbg_engine::bot;
 use hsbg_engine::cards::db;
-use hsbg_engine::obs::{OBS_CARDS, OBS_FLOATS};
+use hsbg_engine::obs::{OBS_CARDS, OBS_FLOATS, PRIV_CARDS, PRIV_FLOATS};
+use hsbg_engine::rng::Rng;
 use hsbg_engine::search::{SearchConfig, search as rust_search};
 use hsbg_engine::turn_search::{
     ActionAggregate, TurnSearchConfig, turn_search as rust_turn_search,
@@ -108,6 +109,19 @@ impl PyGame {
         check_seat(&self.g, p)?;
         Ok(obs_bytes(py, &hsbg_engine::obs::observe(&self.g, p)))
     }
+    /// fork：座位 `p` 视角的**特权**观测 `(float32[PRIV_FLOATS] bytes, int32[PRIV_CARDS] bytes)`，
+    /// 布局 v1（`hsbg_engine::obs::observe_privileged`，登记在 `docs/ENGINE.md`）。
+    ///
+    /// 含全部对手的**真实**战团 / 手牌 / 饰品 / 奥秘与共享卡池余量 —— 这些是 learner 看不到的
+    /// 信息。**只给训练侧 critic 用，不得用于策略决策**（策略只能用 `observe`）。
+    /// 不含对手的酒馆（下一次商店）等属于未来的信息。纯函数：不改状态、不消耗随机数。
+    fn observe_privileged<'py>(&self, py: Python<'py>, p: usize) -> PyResult<ObsBytes<'py>> {
+        check_seat(&self.g, p)?;
+        Ok(obs_bytes(
+            py,
+            &hsbg_engine::obs::observe_privileged(&self.g, p),
+        ))
+    }
     /// The scripted bot's choice for seat `p` (the game's random stream is not moved).
     fn bot_action(&mut self, p: usize) -> PyResult<usize> {
         check_seat(&self.g, p)?;
@@ -159,6 +173,20 @@ impl PyGame {
     /// Independent deep copy (for search / rollouts).
     fn copy(&self, py: Python<'_>) -> Self {
         py.detach(|| self.clone())
+    }
+    /// fork：重播种本局的随机流 —— `rng = Rng::new(seed)`，同时把 `Game.seed` 改成同一个值。
+    ///
+    /// **只用于 `copy()` 出来的 rollout 副本或续局**：副本默认带着真实对局的 RNG 状态，在上面
+    /// 续局等于按「已实现的随机数」求值（看得到真实的下一次刷新、发现选项与战斗骰子）。副本
+    /// `reseed` 之后，它的随机数由 `seed` 决定，与真实对局的未来无关；真实对局本身不受影响
+    /// （本方法只改被调用的那个对象，没有调用时行为与之前逐位相同）。
+    ///
+    /// 两个字段一起改：`seed` 在正常对局路径上还决定鼠王的类型轮转与 Pigeon Lord 的免费刷新
+    /// （`recruit.rs::rat_king_type`），只换 `rng` 不换 `seed` 会让两者不一致。两者都随
+    /// `state_json()` 序列化（键 `seed`、`rng.s`）。
+    fn reseed(&mut self, seed: u64) {
+        self.g.rng = Rng::new(seed);
+        self.g.seed = seed;
     }
     /// 用一段玩家状态 JSON（形如 `state_json()` 里 `players[seat]` 的对象）**精确**覆盖某座位。
     ///
@@ -933,6 +961,9 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("N_ACTIONS", N_ACTIONS)?;
     m.add("OBS_FLOATS", OBS_FLOATS)?;
     m.add("OBS_CARDS", OBS_CARDS)?;
+    // fork：特权观测（`Game.observe_privileged`，critic 专用）的布局常量，v1。
+    m.add("PRIV_FLOATS", PRIV_FLOATS)?;
+    m.add("PRIV_CARDS", PRIV_CARDS)?;
     m.add("N_CARDS", db().len() + 1)?;
     m.add_class::<PyGame>()?;
     m.add_class::<PySoloEnv>()?;

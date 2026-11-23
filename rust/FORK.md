@@ -40,8 +40,20 @@
    指向被移除旧实体的 typed 引用（`link/group/src`、`hats`、`revert_golden`、`discover_targets`）就地清空；
    逐座位事务（非法输入不改状态/`next_eid`）；**不设置** `ended_turn`。语义与近似边界见
    `docs/HUMAN_BOARD_OPPONENT.md`。不改变任何既有机制/数值与默认行为（无调用时零影响）。
+8. **`Game.reseed(seed)`**（引擎接口扩展第 2 期，2026-11-23；新增能力，不被调用时零影响）：
+   `g.rng = Rng::new(seed); g.seed = seed`。**只用于 `copy()` 出来的 rollout 副本或续局**：副本默认
+   带着真实对局的 RNG 状态，在上面续局等于按「已实现的随机数」求值（`docs/RL_FORMALIZATION.md`
+   §3.3 的 oracle 量）；`reseed` 之后副本的随机数只由 `seed` 决定。两个字段必须一起改：`seed` 在
+   正常对局路径上还决定鼠王的类型轮转与 Pigeon Lord 的免费刷新（`recruit.rs::rat_king_type`）。
+   不改变任何现有对局。回归：`tests/reseed.rs`。
+9. **`Game.observe_privileged(p)` / `obs::observe_privileged`**（同上；布局 v1，`obs::PRIV_VERSION = 1`）：
+   训练侧 critic 的**特权**输入，**不得用于策略决策**。`PRIV_FLOATS = 4440`、`PRIV_CARDS = 231`，
+   Python 侧模块级常量 `PRIV_FLOATS` / `PRIV_CARDS` 一并导出；布局见 `docs/ENGINE.md`「特权观测」。
+   纯函数：不改状态、不消耗随机数；普通观测（3227 + 124）不变。回归：`src/obs.rs` 单测。
 
-除此之外，公开 API/行为、245 动作、3227+124 观测、`state_json`、seed 确定性、BatchEnv 语义与上游一致。
+除上面列出的新增与已登记的改动外，上游已有的公开 API 与行为不变：245 动作、3227+124 观测、
+`state_json`、seed 确定性、BatchEnv 语义与上游一致。**`legal_mask` 不是逐位与上游相同**：fork 加了
+`A_CANCEL` 逃生口（2026-11-08 引入，2026-11-23 收窄为只认付费饰品单，见文末两条）。
 
 ## 4. 数据
 
@@ -60,12 +72,16 @@ cd rust
 python -m pip install -e .
 cargo build --release -p hsbg-engine
 cargo test --release -p hsbg-engine
+cargo build --release -p hsbg-engine-py          # PyO3 绑定 crate 至少要能编译
 python -m pytest ../tests/test_rust_engine.py -q
+python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py -q   # reseed / 特权观测 / rollout 重播种
 ```
 
-当前（2026-11-23 实测）：43 个集成测试文件；`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`
-1 项失败（2026-11-16 起就有，原因未定位），其余全部通过。默认的 `cargo test` 遇到第一个失败的测试二进制就停，
-要看到全貌必须加 `--no-fail-fast`。`N_ACTIONS=245`、`OBS_FLOATS=3227`、`OBS_CARDS=124`。
+当前（2026-11-23 实测，`A_CANCEL` 逃生口收窄之后）：45 个集成测试文件 + 库内单测，共 47 个测试目标；
+956 通过 / 0 失败 / 1 ignored。默认的 `cargo test` 遇到第一个失败的测试二进制就停，
+要看到全貌必须加 `--no-fail-fast`。`N_ACTIONS=245`、`OBS_FLOATS=3227`、`OBS_CARDS=124`、
+`PRIV_FLOATS=4440`、`PRIV_CARDS=231`。（收窄前：45 个目标，937 通过 / 1 失败 / 1 ignored，失败的是
+`cards_diagnostics::no_action_step_and_environment_done_agree_without_terminal_reward`。）
 
 ## 6. 规则权威
 
@@ -124,9 +140,56 @@ python -m pytest ../tests/test_rust_engine.py -q
   false —— `legal_mask` 的 pending 分支只置 `A_CHOOSE*`/`A_CANCEL`，于是整座 mask 全
   false，`needs_action` 又为 true，整局卡死。
   修复：①`actions.rs::legal_mask` 在 pending 分支统计"有没有任何合法选项"，若一个都
-  没有则**强制放行 `A_CANCEL`**（逃生口）；②`recruit.rs::cancel` 识别"付费饰品单一个
+  没有则**强制放行 `A_CANCEL`**（逃生口；2026-11-23 收窄为只认付费饰品单，见文末对应条目）；
+  ②`recruit.rs::cancel` 识别"付费饰品单一个
   都买不起"的情形，走已有的 `drop_unaffordable_trinket_offers` 放弃该单（而不是报
   `nothing to cancel`）。
   验证：`tests/empty_mask.rs` 用现场 dump（`tests/fixtures/empty_mask_trinket.json`）
   断言修复后 mask 含 `A_CANCEL`、`apply` 成功；离线重放 **194/194** 个历史 dump 全部
   恢复出合法动作（修复前 18/194 复现空 mask）。
+
+## 2026-11-23 `A_CANCEL` 逃生口收窄（`legal_mask` 与 `apply` 的一致性修复）
+
+- 现象：`tests/cards_diagnostics.rs::no_action_step_and_environment_done_agree_without_terminal_reward`
+  自 2026-11-16 起失败（§5 的旧条目记为「原因未定位」）。在反事实配置「全部英雄被禁」下，
+  `SoloEnv::legal_mask()` 不再是全 False（断言 `!e.legal_mask().iter().any(|v| *v)` 失败）。
+- 根因：2026-11-08 的空 mask 死锁修复把 `actions.rs::legal_mask` 的待选分支写成
+  `m[A_CANCEL] = top.cancellable() || !any` —— **任何**待选只要一个选项都点不了就放行 `A_CANCEL`；
+  而 `recruit.rs::cancel` 只对「付费饰品单一个都买不起」返回 `Ok`，其余一律
+  `Err("nothing to cancel")`。英雄选择单的选项为空时于是出现「mask 说合法、`apply` 报错」，
+  违反「`legal_mask` 允许的动作一定被 `step` 接受」。
+  逐个核对 `option_legal` 与各 `Pending` 的构造点：默认配置下能出现「无可选项」的只有付费饰品单
+  （单子挂起后金币被花掉）。`Discover` / `Target` / `HeroPowerChoice` / `Quest` 的构造点都保证非空
+  （`Discover` 的选项被就地筛空时整张单会被移除），`ChooseOne` 恒 2 项，`Timewarp` 恒有「离开」项，
+  免费饰品单的选项恒可选；空的 `HeroSelect` 只在「大厅没有可选英雄」的反事实配置下出现。
+- 修复：新增 `Game::unaffordable_paid_trinket(p, top)`（判定与 `cancel` 逐字对应，常规单与替换单
+  都算），`legal_mask` 改为 `m[A_CANCEL] = top.cancellable() || self.unaffordable_paid_trinket(p, top)`。
+  其余「无可选项」的待选 mask 如实全 False，交给各驱动已有的「无合法动作」路径：`SoloEnv::step` →
+  `StoppedReason::NoProgress` + `illegal: "stalled: no legal action"`；`bot::run_bot_game` 与 `BatchEnv`
+  的 bot 座位 → `NoProgress`；`BatchEnv` 的受控座位提交任何动作都被拒绝（`rejected`，与此前 `apply`
+  报错时一样），采集侧的「mask 全 False」检查会如实看到全 False。`cancel` 本身没改，2026-11-08 的
+  死锁修复（付费饰品单买不起 → 放弃该单）完整保留。
+  `recruit.rs::cancel` 开头那句「与 `legal_mask` 的 `!any` 分支对应」的注释已过时
+  （该文件不在本次写范围，未改）。
+- 验证：`cards_diagnostics` 6/6 恢复通过（此前 1 项失败）；`tests/empty_mask.rs`（现场 dump，是一张
+  付费**替换**单）仍通过；新增 `tests/cancel_escape.rs` 6 项 —— 空 `HeroSelect`（真实构造路径：全部英雄
+  被禁）与 6 种无可选项的待选（含合成的空 `HeroSelect`）→ mask 全 False 且 `apply(Cancel)` 报错；
+  付费常规单 / 替换单全买不起 → mask 含 `A_CANCEL` 且 `apply` 成功、该单被移除；买得起的 /
+  免费饰品单与 Timewarp 不放行；可取消的目标选择照旧放行；12 局全 bot 对局里每个待选决策点上
+  mask 允许的每个动作都在副本上被 `apply` 接受。
+  `cargo test --release --no-fail-fast -p hsbg-engine`：47 个测试目标，956 通过 / 0 失败 / 1 ignored
+  （修复前 45 个目标，937 通过 / 1 失败 / 1 ignored）。
+- 影响：默认配置的正常对局没有行为变化。唯一差别是「无可选项且不可取消」的待选不再谎报一个会被
+  拒绝的 `A_CANCEL`；这类局面在默认配置下只会由引擎缺陷产生，原先同样卡死。
+
+## 2026-11-23 引擎接口扩展第 2 期：`Game.reseed` 与特权观测 `Game.observe_privileged`
+
+- 动机：`docs/RL_FORMALIZATION.md` §3.3 —— 搜索在 `copy()` 出来的副本上续局，副本带着真实对局的
+  RNG 状态，等于在已实现的随机数上求值（oracle 量）。`hsbg/az/train/infer_search.py` 自此对每个
+  rollout 副本 `reseed`，种子只由 `(base_seed, 第几次搜索, 候选序号, 副本序号)` 决定 ——
+  **有意的语义变化**：K=1 greedy 的搜索结果不再与旧路径逐位相同；引擎没有 `reseed` 时直接抛
+  `ReseedUnavailable`，不回退。特权观测给训练侧 critic（同文 §17 的 S3）用。
+- 改动：见 §3 第 8、9 条。不改任何机制 / 数值：`reseed` 只写两个公开字段，`observe_privileged`
+  是纯函数。
+- 验证：`tests/reseed.rs` 5 项、`src/obs.rs` 单测 7 项；Python 侧 `tests/test_rust_engine_ext.py` 9 项、
+  `tests/test_infer_search.py` 19 项（临时安装下实测）。

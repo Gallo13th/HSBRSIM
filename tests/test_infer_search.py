@@ -1,31 +1,41 @@
 """推理期搜索（``hsbg/az/train/infer_search.py``）的契约测试。
 
-覆盖五件事（否则「评测侧接一层搜索」会静默失真）：
+覆盖六件事（否则「评测侧接一层搜索」会静默失真）：
 
 1. **enabled=0 是纯 pass-through**：与裸 base 策略逐动作一致（面板 A/B 的对照臂必须
    与历史评测口径逐位相同）；
 2. **搜索不修改局面**：每条 rollout 都在 ``game.copy()`` 上；根 ``state_json`` 不变；
 3. **叶值/π 契约**：``q == L(sigma_end)``、候选 ⊆ 合法非 Move、``pi`` 支撑 ⊆ 候选且
-   和 = 1、EndTurn 候选的叶值 = 根状态 Σ、两次搜索逐位可复现；
+   和 = 1、EndTurn 候选的叶值 = 根状态 Σ、同样的配置/局面/搜索序号逐位可复现；
 4. **回合预算 + 回合守卫**：每回合最多 ``max_searches_per_turn`` 次；greedy rollout
    在病态先验下不会无限循环（``rollout_max_actions_per_turn`` 强制 EndTurn）；
 5. **统计/轨迹**：``stats()`` 的 ``search_calls / search_ms_total / mean_ms_per_call``
-   自洽，``game_rows()`` 带 ``sigma_by_turn``（t12/t15 强度比的数据源）。
+   自洽，``game_rows()`` 带 ``sigma_by_turn``（t12/t15 强度比的数据源）；
+6. **rollout 副本重播种**（2026-11-23 起，有意的语义变化，见第 7 节）：每个副本
+   ``copy()`` 之后立刻 ``reseed``，种子只由 ``(base_seed, 第几次搜索, 候选序号, 副本序号)``
+   决定 —— 副本之间独立、与真实对局的未来无关、结果确定、原局不变；引擎没有 ``reseed``
+   时直接抛 ``ReseedUnavailable``，不回退。
+
+旧的「K=1 且 greedy 时与不重播种的旧路径逐位一致」断言已删除：它依赖的正是被去掉的泄漏
+（副本带着真实对局的 RNG 状态续局，等于在已实现的随机数上求值，
+``docs/RL_FORMALIZATION.md`` §3.3）。
 """
 
 from __future__ import annotations
+
+import json
+from typing import Any
 
 import numpy as np
 import pytest
 
 from hsbg.az.train.common import mask_from_bytes, obs_arrays
 from hsbg.az.train.infer_search import (InferSearchConfig, InferSearchPolicy,
-                                        InferSearcher, _Roll, leaf_score,
-                                        leaf_value, trace_summary)
+                                        InferSearcher, ReseedUnavailable, _rollout_seed,
+                                        leaf_score, leaf_value, trace_summary)
 from hsbg.az.train.policies import Decision, Policy
-from hsbg.az.train.sandbox_rollout import (FEAT_TIER, FEAT_TIER_SCALE, MOVE_HI,
-                                           MOVE_LO, DecisionTags, pi_from_q,
-                                           root_candidates, sigmas_from_features)
+from hsbg.az.train.sandbox_rollout import (MOVE_HI, MOVE_LO, DecisionTags,
+                                           root_candidates)
 
 pytest.importorskip("hsbg_engine")
 
@@ -202,12 +212,15 @@ def test_search_contract_leaf_pi_and_no_mutation():
     if 0 in out.cands.tolist():
         i = out.cands.tolist().index(0)
         assert int(out.sigma_end[i]) == int(out.sigma_root)
-    # 确定性：再搜一次逐位相同
-    out2 = sr.search(g, 0, prior=prior, mask=mask)
+    # 确定性：同样的配置、同一个局面、同样第几次搜索（两个新建的 searcher）⇒ 逐位相同。
+    # 同一个 searcher 再搜一次是「第 2 次搜索」，副本的种子随搜索序号变（见第 7 节），
+    # 所以不拿它比。
+    sr2 = _searcher(enabled=1, turns=1, search_when="any", topk=6)
+    out2 = sr2.search(g, 0, prior=prior, mask=mask)
     assert out2 is not None
     assert np.array_equal(out.q, out2.q) and np.array_equal(out.sigma_end, out2.sigma_end)
     assert np.array_equal(out.cands, out2.cands)
-    assert sr.calls == 2 and sr.ms_total > 0.0
+    assert sr.calls == 1 and sr.ms_total > 0.0
 
 
 def test_open_candidates_include_base_top1():
@@ -370,112 +383,191 @@ def test_leaf_bonus_wired_into_search():
     assert big is not None and np.all(np.isfinite(big.q))
 
 
-# ── 7. 随机性感知搜索（StochasticSearcher：K 次采样）──────────────────────
-def _legacy_reference_search(sr: InferSearcher, game, seat: int = 0):
-    """K=1 旧路径的独立复刻（greedy rollout，用于逐位等价回归）。
+# ── 7. rollout 副本重播种（2026-11-23 起的有意语义变化）───────────────────────
+# 契约：每个 rollout 副本 ``copy()`` 之后立刻 ``reseed``，种子只由
+# ``(base_seed, 第几次搜索, 候选序号, 副本序号)`` 决定。于是
+#   - 副本之间独立、与真实对局的未来无关；
+#   - 结果确定：同配置、同局面、同搜索序号 ⇒ 逐位相同；
+#   - 原局不变；
+#   - 引擎没有 ``reseed`` 时直接抛 ``ReseedUnavailable``，不回退到旧行为。
+# 此前副本带着真实对局的 RNG 状态续局，等于在已实现的随机数上求值（oracle 量，
+# ``docs/RL_FORMALIZATION.md`` §3.3）；本节用「``reseed`` 空操作」的包装复现那条旧路径作对照。
 
-    刻意不复用 ``InferSearcher.search``，否则测试变成同义反复：这里按修改前的
-    实现（单副本、argmax rollout、叶值 = 单次 L(Σ)）重写一遍。
+#: ``A_BUY``（Buy 段起点，见 ``hsbg/env/action_space_std.py``）
+_A_BUY = 8
+
+
+class _BuyEvaluator:
+    """greedy rollout 先买（Buy 段 logit +5），买不动再 EndTurn 的假评估器。
+
+    多回合（``turns >= 2``）下 learner 每回合按新发的酒馆买牌 ⇒ 叶值 Σ 取决于后续酒馆的
+    随机内容，正好用来分辨「副本按真实对局的随机数续局」与「副本重播种」。
     """
-    f, c = obs_arrays(game.observe(seat))
-    mask = mask_from_bytes(game.legal_mask(seat))
-    p = sr.prior_batch(f[None, :], c[None, :], mask[None, :])[0]
-    cands = root_candidates(mask, p, int(sr.cfg.topk), skip_move=bool(sr.cfg.skip_move))
-    if cands.size < 2:
-        return None
-    root_turn = int(game.turn)
-    target = root_turn + max(0, int(sr.cfg.turns) - 1)
-    sigma_root = sr.sigma(f)
-    rolls = []
-    for a in cands.tolist():
-        g = game.copy()
-        r = _Roll(cand=int(a), game=g, root_turn=root_turn, target_turn=int(target),
-                  sigma=int(sigma_root), tier=max(0, int(round(float(
-                      f[FEAT_TIER]) * FEAT_TIER_SCALE))), health=sr.health(game, seat))
-        r.turn_actions = 1
-        try:
-            g.step(seat, int(a))
-        except (RuntimeError, ValueError):
-            r.truncated = r.done = True
-        if not r.done and bool(g.is_over()):
-            r.done = True
-        rolls.append(r)
-    max_steps = int(sr.cfg.max_rollout_steps) or (64 * int(sr.cfg.turns) + 64)
-    steps = 0
-    for _ in range(max_steps):
-        todo = [r for r in rolls if not r.done]
-        if not todo:
-            break
-        batch = []
-        for r in todo:
-            g = r.game
-            if bool(g.is_over()) or int(g.turn) > int(r.target_turn):
-                r.done = True
-                continue
-            if bool(g.needs_action(seat)):
-                gf, gc = obs_arrays(g.observe(seat))
-                gm = mask_from_bytes(g.legal_mask(seat))
-                batch.append((r, gf, gc, gm))
-                continue
-            if int(sr.cfg.turns) <= 1:
-                r.done = True
-                continue
-            if not sr._alive(g, seat):
-                r.done = True
-                continue
-            if not sr._advance_others(g, seat):
-                r.truncated = r.done = True
-                continue
-        if not batch:
-            continue
-        fmat = np.stack([b[1] for b in batch])
-        cmat = np.stack([b[2] for b in batch])
-        mmat = np.stack([b[3] for b in batch])
-        pri = sr.prior_batch(fmat, cmat, mmat)
-        sig = sigmas_from_features(fmat)
-        tiers = np.rint(np.asarray(fmat, dtype=np.float64)[:, FEAT_TIER]
-                        * FEAT_TIER_SCALE).astype(np.int64)
-        for k, (r, _gf, _gc, gm) in enumerate(batch):
-            r.sigma = int(round(float(sig[k])))
-            r.tier = max(0, int(tiers[k]))
-            r.health = sr.health(r.game, seat)
-            r.steps += 1
-            steps += 1
-            a = int(np.argmax(pri[k]))
-            r.turn_actions += 1
-            if int(sr.cfg.rollout_max_actions_per_turn) > 0 \
-                    and r.turn_actions > int(sr.cfg.rollout_max_actions_per_turn) \
-                    and bool(gm[0]):
-                a = 0
-            try:
-                r.game.step(seat, int(a))
-            except (RuntimeError, ValueError):
-                r.truncated = r.done = True
-                continue
-            if bool(r.game.is_over()):
-                r.done = True
-    q = np.asarray([sr.leaf_q(r) for r in rolls], dtype=np.float64)
-    sg = np.asarray([int(r.sigma) for r in rolls], dtype=np.int64)
-    from hsbg.az.train.sandbox_rollout import pi_from_q
-    pi, _tau, value = pi_from_q(p, cands, q, sr._rc)
-    return {"q": q, "sigma_end": sg, "pi": pi, "cands": np.asarray(cands),
-            "leaf_steps": int(steps)}
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def logits(self, feats, cards=None, mask=None):
+        m = np.atleast_2d(np.asarray(mask, dtype=bool))
+        n = m.shape[0]
+        self.calls += n
+        out = np.zeros((n, m.shape[1]), dtype=np.float32)
+        for i in range(n):
+            out[i, m[i]] = 0.0
+            for a in range(_A_BUY, _A_BUY + 8):
+                if m[i, a]:
+                    out[i, a] += 5.0
+            out[i, ~m[i]] = -1e9
+        return out, np.zeros((n, 8), dtype=np.float32)
 
 
-def test_k1_is_bit_identical_to_legacy_path():
-    """K=1（auto→greedy）必须与旧实现逐位一致：q / sigma_end / π / 候选。"""
-    from hsbg.az.train.sandbox_rollout import pi_from_q  # noqa: F401
+class _Proxy:
+    """把根局面 / 副本包一层：没被覆盖的属性原样转发给被包装的引擎对象。"""
+
+    def __init__(self, game: Any) -> None:
+        self._g = game
+
+    def __getattr__(self, name: str):
+        return getattr(self._g, name)
+
+
+class _LeakyCopy(_Proxy):
+    """``reseed`` 变成空操作的副本：保留真实对局的 RNG 状态（= 重播种之前的旧行为）。"""
+
+    def reseed(self, seed: int) -> None:
+        pass
+
+
+class _LeakyGame(_Proxy):
+    """``copy()`` 返回不重播种副本的根局面包装（复现旧的泄漏路径）。"""
+
+    def copy(self):
+        return _LeakyCopy(self._g.copy())
+
+
+class _OldBuildCopy(_Proxy):
+    """第 2 期之前的引擎副本：没有 ``reseed``。"""
+
+    def __getattr__(self, name: str):
+        if name == "reseed":
+            raise AttributeError("reseed")
+        return getattr(self._g, name)
+
+
+class _OldBuildGame(_Proxy):
+    """``copy()`` 返回没有 ``reseed`` 的副本的根局面包装。"""
+
+    def copy(self):
+        return _OldBuildCopy(self._g.copy())
+
+
+class _RecordingCopy(_Proxy):
+    """记录 ``reseed`` 之前的 RNG 状态与 ``reseed`` 之后 ``state_json`` 里的 ``seed``。"""
+
+    def __init__(self, game: Any, log: list) -> None:
+        super().__init__(game)
+        self._log = log
+
+    def reseed(self, seed: int) -> None:
+        rng_before = json.loads(self._g.state_json())["rng"]
+        self._g.reseed(int(seed))
+        self._log.append((int(seed), rng_before,
+                          json.loads(self._g.state_json())["seed"]))
+
+
+class _RecordingGame(_Proxy):
+    """``copy()`` 返回会记录 ``reseed`` 调用的副本。"""
+
+    def __init__(self, game: Any, log: list) -> None:
+        super().__init__(game)
+        self._log = log
+
+    def copy(self):
+        return _RecordingCopy(self._g.copy(), self._log)
+
+
+def test_rollout_copies_are_reseeded_with_independent_salts():
+    """每个副本恰好 ``reseed`` 一次；种子两两不同、只由 (base_seed, seq, ci, k) 决定、
+    与根局面无关；副本原本带着真实对局的 RNG 状态，``reseed`` 把它换掉；原局不变。"""
+    log: list = []
     g = _midgame(min_turn=5)
-    sr = _searcher(enabled=1, turns=1, search_when="any", topk=5)
-    out = sr.search(g, 0)
-    ref = _legacy_reference_search(sr, g)
-    assert out is not None and ref is not None
-    assert np.array_equal(out.cands, ref["cands"])
-    assert np.array_equal(out.q, ref["q"])
-    assert np.array_equal(out.sigma_end, ref["sigma_end"])
-    assert np.array_equal(out.pi, ref["pi"])
-    assert int(out.rollouts) == 1
-    assert np.all(out.q_se == 0.0)
+    s0 = g.state_json()
+    root_rng = json.loads(s0)["rng"]
+    kw = dict(enabled=1, turns=1, search_when="any", topk=3, rollouts=4, rollout_seed=12345)
+    out = InferSearcher(_FakeEvaluator(), InferSearchConfig(**kw)).search(
+        _RecordingGame(g, log), 0)
+    assert out is not None
+    n_c = int(out.cands.size)
+    assert n_c == 3 and int(out.rollouts) == 4
+    assert len(log) == n_c * 4, "每个副本恰好 reseed 一次"
+    seeds = [s for s, _, _ in log]
+    assert len(set(seeds)) == len(seeds), "各副本的引擎种子必须两两不同（副本之间独立）"
+    assert set(seeds) == {_rollout_seed(12345, 0, ci, k) for ci in range(n_c) for k in range(4)}
+    for seed, rng_before, seed_after in log:
+        assert rng_before == root_rng, "copy() 连 RNG 状态一起复制（旧行为的泄漏来源）"
+        assert seed_after == seed, "reseed 之后 state_json 的 seed 字段应是新种子"
+    assert g.state_json() == s0, "原局不变"
+    # 种子只由 (base_seed, seq, ci, k) 决定：换一个根局面，同一组副本拿到同一组种子
+    log2: list = []
+    g2 = _midgame(seed=420100, min_turn=5)
+    s2 = g2.state_json()
+    assert json.loads(s2)["rng"] != root_rng, "两个根局面的随机流状态应不同"
+    out2 = InferSearcher(_FakeEvaluator(), InferSearchConfig(**kw)).search(
+        _RecordingGame(g2, log2), 0)
+    assert out2 is not None and int(out2.cands.size) == n_c
+    assert [s for s, _, _ in log2] == seeds
+    assert g2.state_json() == s2
+
+
+def test_reseeded_search_is_deterministic_and_leaves_the_root_alone():
+    """结果确定：同配置、同局面、同搜索序号（两个新建的 searcher）⇒ q / Σ / π / 样本逐位相同。"""
+    g = _midgame(min_turn=5)
+    s0 = g.state_json()
+    kw = dict(enabled=1, turns=3, search_when="any", topk=4, rollouts=4, rollout_seed=777)
+    o1 = InferSearcher(_BuyEvaluator(), InferSearchConfig(**kw)).search(g, 0)
+    o2 = InferSearcher(_BuyEvaluator(), InferSearchConfig(**kw)).search(g, 0)
+    assert o1 is not None and o2 is not None
+    assert o1.q_samples.shape == (int(o1.cands.size), 4)
+    assert np.array_equal(o1.cands, o2.cands)
+    assert np.array_equal(o1.q_samples, o2.q_samples)
+    assert np.array_equal(o1.sigma_end, o2.sigma_end)
+    assert np.array_equal(o1.pi, o2.pi)
+    assert np.any(o1.q_se > 0.0), "K=4 的副本之间应有差异"
+    assert int(o1.truncated) == 0
+    assert g.state_json() == s0, "原局不变"
+
+
+def test_reseeded_rollouts_do_not_replay_the_originals_future():
+    """与旧行为（副本不重播种 = 带着真实对局的 RNG 状态续局）相比：多回合 rollout 的叶值
+    不全部相同（固定 4 个 seed，逐个确定性；只断言「至少一局不同」）。"""
+    differ = 0
+    for seed in (420000, 420001, 420002, 420003):
+        g = _midgame(seed=seed, min_turn=5)
+        s0 = g.state_json()
+        kw = dict(enabled=1, turns=3, search_when="any", topk=5, seed=4242)
+        new = InferSearcher(_BuyEvaluator(), InferSearchConfig(**kw)).search(g, 0)
+        old = InferSearcher(_BuyEvaluator(), InferSearchConfig(**kw)).search(_LeakyGame(g), 0)
+        assert new is not None and old is not None
+        assert np.array_equal(new.cands, old.cands), "候选集与重播种无关"
+        assert g.state_json() == s0, "两条路径都不改原局"
+        assert int(new.truncated) == 0 and int(old.truncated) == 0
+        differ += int(not np.array_equal(new.sigma_end, old.sigma_end))
+    assert differ >= 1, "重播种的副本与旧行为在 4 个 seed 上逐局相同：重播种没有生效？"
+
+
+def test_reseed_unavailable_raises_instead_of_falling_back():
+    """引擎没有 ``reseed``：搜索直接抛 ``ReseedUnavailable``（不被「搜索失败不打断评测」
+    的兜底吞成 ``None``），策略包装层同样往外抛。"""
+    g = _midgame(min_turn=5)
+    sr = _searcher(enabled=1, turns=1, search_when="any", topk=3)
+    with pytest.raises(ReseedUnavailable, match="reseed"):
+        sr.search(_OldBuildGame(g), 0)
+    assert sr.errors == 0 and sr.calls == 0
+    pol = InferSearchPolicy(_StubBase(), evaluator=_FakeEvaluator(),
+                            config=InferSearchConfig(enabled=1, search_when="any", topk=3))
+    pol.reset()
+    with pytest.raises(ReseedUnavailable):
+        pol.decide(_OldBuildGame(g), 0)
 
 
 def test_stochastic_rollouts_mean_se_and_seed_determinism():
@@ -498,19 +590,30 @@ def test_stochastic_rollouts_mean_se_and_seed_determinism():
     # 同 seed / 同调用序 ⇒ 逐位相同
     assert np.array_equal(o1.q, o2.q)
     assert np.array_equal(o1.q_samples, o2.q_samples)
-    # 换 seed ⇒ 至少一条候选的样本序列不同（引擎无重播种 API，用动作采样流近似）
+    # 换 seed ⇒ 至少一条候选的样本序列不同（副本的引擎种子与动作采样流都随 seed 变）
     assert not np.array_equal(o1.q_samples, o3.q_samples)
     # K 次采样确实不同（同一候选内部至少一处方差 > 0）
     assert np.any(o1.q_se > 0.0), "K=4 的采样副本完全一致：独立性没生效"
 
 
 def test_rollouts_gt1_greedy_is_rejected():
-    """greedy + K>1 的副本必然相同 ⇒ 配置层直接拒绝（不静默浪费算力）。"""
+    """greedy + K>1 是沿用的配置限制（2026-11-23 起副本各自重播种，「K 个副本必然相同」的
+    理由已不成立；放不放开属于配置面变更，留给 Lead 决定）。"""
     with pytest.raises(ValueError):
         InferSearchConfig(enabled=1, rollouts=4, rollout_mode="greedy").validate()
     # auto 在 K=1/K>1 下分别解析为 greedy/sample
     assert InferSearchConfig(rollouts=1).effective_rollout_mode() == "greedy"
     assert InferSearchConfig(rollouts=4).effective_rollout_mode() == "sample"
+
+
+def test_negative_seeds_are_rejected():
+    """副本的 reseed 种子由 seed / rollout_seed 派生，负数在配置层就拒绝（否则会在搜索里
+    被吞成 errors，搜索静默失效）。"""
+    with pytest.raises(ValueError):
+        InferSearchConfig(rollout_seed=-1).validate()
+    with pytest.raises(ValueError):
+        InferSearchConfig(seed=-7).validate()
+    assert InferSearchConfig(seed=0, rollout_seed=0).validate() is not None
 
 
 def test_search_timeout_falls_back_to_none():
