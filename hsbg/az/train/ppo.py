@@ -412,10 +412,37 @@ class CollectConfig:
     #: **默认 False = 逐位等价旧行为**；开启后同 seed 动作序列/状态也完全相同
     #: （见 ``tests/test_fast_injection.py`` 与 docs/FIDELITY_INJECTION.md）。
     human_board_fast_inject: bool = False
+    #: ── 相对对手世界（2026-11-24 Part A；``docs/DECISIONS.md`` D-20261123-07）──
+    #: 下面四项的默认值 = 旧行为（不筛选 split、只做 legacy 封顶），采集结果逐位不变。
+    #: 只在 ``--lockstep 1`` 采集路径生效。目标强度表与 legacy 封顶环境变量
+    #: ``HSBRSIM_HUMAN_BOARD_CAP_JSON`` 互斥，同时给时 worker 直接报错。
+    #: 人类库的 ``split`` 筛选（逗号分隔，如 ``"train,calibration"``；空 = 不筛选）。
+    #: 评测盘面（``evaluation``）由此与训练盘面分离（``docs/EVAL_PANELS.md``）。
+    human_board_split: str = ""
+    #: 目标强度表 ``{turn: 强度}``（整数或字符串键均可；经 JSON 往返后键是字符串）。
+    #: ``None``（默认）= 旧路径，只做 legacy 封顶；给了表 = 目标强度模式：每个注入座位的
+    #: 目标 = 表值 × ``human_board_strength_factor`` × 座位乘数，战团双向缩放到目标。
+    human_board_strength_table: Optional[Any] = None
+    #: 目标强度的全局系数（目标 = 表值 × 本系数 × 座位乘数）。
+    human_board_strength_factor: float = 1.0
+    #: 座位乘数 ``m_k``：按座位在本轮抽取名单（排除 learner 与镜像占用的座位）里的序号循环取；
+    #: 没被注入的座位（掷骰没过 / 采样失败 / 被引擎拒绝）不改变后面座位的乘数。空 = 全部 1.0。
+    #: 传了对手策略（``frozen_opponent``）且 ``frozen_seats>0`` 时，名单是座位 1..frozen_seats 之外的
+    #: 全部非 learner 座位（``frozen_seats=2`` 即座位 3–7，升序）；没有对手策略时名单是每回合从不
+    #: learner 的 7 个座位里不放回抽的 ``human_board_seats`` 个（升序），序号相对这一回合的名单而言。
+    #: 训练用跑步机是 ``(0.7, 0.9, 1.1, 1.3, 1.5)``（``learner_strength.DEFAULT_SEAT_MULTIPLIERS``）。
+    human_board_seat_multipliers: Tuple[float, ...] = ()
     #: 冻结对手模型（分裂模型/自对弈的对手）：空=引擎 bot；给 checkpoint 则 bot 座位由它驱动
     frozen_opponent: str = ""
     #: 由冻结对手模型驱动的 bot 座位数（0=全 bot，7=全部 7 席；1–2 性价比最高）
     frozen_seats: int = 0
+    #: 冻结席位是否真的由 ``frozen_opponent`` 的权重驱动。
+    #: ``0``（默认）= as-trained 行为：席位接到 worker 里包着 **learner 模型**的共享评估器，
+    #: ``--fast-act 1`` 下动作来自 learner 的当前权重（即 learner 镜像，随流水线重载而变）；
+    #: ``1`` = 每个 checkpoint 配独立评估器，席位由传入的权重驱动、不随重载而变。
+    #: 默认取 0 是为了让 ``data/baseline_sota.json`` 的命令原样复现 SOTA 当时的训练世界
+    #: （``docs/DECISIONS.md`` D-20261124-01）。
+    frozen_seats_use_checkpoint: int = 0
     #: 批量叶服务器的聚批等待窗口（ms）。单客户端（lockstep/rust collector）应设很小。
     leaf_wait_ms: float = 2.0
     #: 动作序列辅助任务：采集侧是否产出 turn 内动作 multi-hot 标签（``seq_target``）。

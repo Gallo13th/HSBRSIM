@@ -1,0 +1,238 @@
+{
+  "schema": "hsbg.relative_world_strength_table",
+  "version": 1,
+  "turns": {
+    "0": 0.0,
+    "1": 5.0,
+    "2": 11.0,
+    "3": 23.0,
+    "4": 40.0,
+    "5": 69.0,
+    "6": 114.0,
+    "7": 171.0,
+    "8": 263.0,
+    "9": 430.0,
+    "10": 596.0,
+    "11": 728.0,
+    "12": 806.5,
+    "13": 801.0,
+    "14": 851.0,
+    "15": 1002.0,
+    "16": 1099.0,
+    "17": 1320.0,
+    "18": 1410.0,
+    "19": 1646.0,
+    "20": 1383.0,
+    "21": 2656.0,
+    "22": 2656.0
+  },
+  "meta": {
+    "kind": "relative_world_init_table",
+    "generator": "scripts/build_strength_init.py",
+    "created_at": "2026-11-23T16:52:07Z",
+    "definition": "init[t] = panel.by_turn[t+1].ours_p50；最后一个回合用它自己的 ours_p50。面板的 by_turn 是回合起点强度，回合 t 的回合末 ≈ 回合 t+1 的起点。",
+    "field": "ours_p50",
+    "shift_turns": 1,
+    "panel": {
+      "path": "runs/eval_v2/d0_520000/panel.json",
+      "sha256": "e454ea00e6420da6f172a737d0917ae10af5b191e266a81e91edd1b2c296b23e",
+      "checkpoint": "runs/b15_16m_dynamic_frozen_block2/model.pt",
+      "games": 2560,
+      "seed_base": 520000,
+      "policy_rng": "per_game",
+      "human_board_split": [
+        "evaluation"
+      ],
+      "human_board": {
+        "seats": 5,
+        "p": 0.9,
+        "sample": "p75",
+        "fidelity": "full"
+      },
+      "cap": {
+        "on": true,
+        "json": "data/b13_model_p90.json",
+        "factor": 1.15,
+        "floor": 5.0
+      },
+      "ban_ids": [
+        "BG36_MagicItem_414"
+      ]
+    },
+    "caveats": [
+      "回合 τ+1 的中位数只含活到 τ+1 的局（幸存者偏差），初值略高于全部局的回合末中位数",
+      "高回合样本局数很少（见 per_turn.n），初值噪声大，由 update_table 在训练中覆盖",
+      "这是旧封顶世界里量到的 learner 强度，只当起点用"
+    ],
+    "per_turn": {
+      "0": {
+        "value": 0.0,
+        "source_turn": 1,
+        "n": 2560,
+        "own_start_value": 0.0,
+        "own_n": 2560
+      },
+      "1": {
+        "value": 5.0,
+        "source_turn": 2,
+        "n": 2560,
+        "own_start_value": 0.0,
+        "own_n": 2560
+      },
+      "2": {
+        "value": 11.0,
+        "source_turn": 3,
+        "n": 2560,
+        "own_start_value": 5.0,
+        "own_n": 2560
+      },
+      "3": {
+        "value": 23.0,
+        "source_turn": 4,
+        "n": 2560,
+        "own_start_value": 11.0,
+        "own_n": 2560
+      },
+      "4": {
+        "value": 40.0,
+        "source_turn": 5,
+        "n": 2560,
+        "own_start_value": 23.0,
+        "own_n": 2560
+      },
+      "5": {
+        "value": 69.0,
+        "source_turn": 6,
+        "n": 2560,
+        "own_start_value": 40.0,
+        "own_n": 2560
+      },
+      "6": {
+        "value": 114.0,
+        "source_turn": 7,
+        "n": 2556,
+        "own_start_value": 69.0,
+        "own_n": 2560
+      },
+      "7": {
+        "value": 171.0,
+        "source_turn": 8,
+        "n": 2549,
+        "own_start_value": 114.0,
+        "own_n": 2556
+      },
+      "8": {
+        "value": 263.0,
+        "source_turn": 9,
+        "n": 2442,
+        "own_start_value": 171.0,
+        "own_n": 2549
+      },
+      "9": {
+        "value": 430.0,
+        "source_turn": 10,
+        "n": 2441,
+        "own_start_value": 263.0,
+        "own_n": 2442
+      },
+      "10": {
+        "value": 596.0,
+        "source_turn": 11,
+        "n": 2229,
+        "own_start_value": 430.0,
+        "own_n": 2441
+      },
+      "11": {
+        "value": 728.0,
+        "source_turn": 12,
+        "n": 2228,
+        "own_start_value": 596.0,
+        "own_n": 2229
+      },
+      "12": {
+        "value": 806.5,
+        "source_turn": 13,
+        "n": 2050,
+        "own_start_value": 728.0,
+        "own_n": 2228
+      },
+      "13": {
+        "value": 801.0,
+        "source_turn": 14,
+        "n": 2072,
+        "own_start_value": 806.5,
+        "own_n": 2050
+      },
+      "14": {
+        "value": 851.0,
+        "source_turn": 15,
+        "n": 1758,
+        "own_start_value": 801.0,
+        "own_n": 2072
+      },
+      "15": {
+        "value": 1002.0,
+        "source_turn": 16,
+        "n": 879,
+        "own_start_value": 851.0,
+        "own_n": 1758
+      },
+      "16": {
+        "value": 1099.0,
+        "source_turn": 17,
+        "n": 416,
+        "own_start_value": 1002.0,
+        "own_n": 879
+      },
+      "17": {
+        "value": 1320.0,
+        "source_turn": 18,
+        "n": 163,
+        "own_start_value": 1099.0,
+        "own_n": 416
+      },
+      "18": {
+        "value": 1410.0,
+        "source_turn": 19,
+        "n": 69,
+        "own_start_value": 1320.0,
+        "own_n": 163
+      },
+      "19": {
+        "value": 1646.0,
+        "source_turn": 20,
+        "n": 26,
+        "own_start_value": 1410.0,
+        "own_n": 69
+      },
+      "20": {
+        "value": 1383.0,
+        "source_turn": 21,
+        "n": 8,
+        "own_start_value": 1646.0,
+        "own_n": 26
+      },
+      "21": {
+        "value": 2656.0,
+        "source_turn": 22,
+        "n": 1,
+        "own_start_value": 1383.0,
+        "own_n": 8
+      },
+      "22": {
+        "value": 2656.0,
+        "source_turn": 22,
+        "n": 1,
+        "own_start_value": 2656.0,
+        "own_n": 1
+      }
+    },
+    "seat_multipliers": [
+      0.7,
+      0.9,
+      1.1,
+      1.3,
+      1.5
+    ]
+  }
+}

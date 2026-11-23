@@ -21,10 +21,11 @@ from __future__ import annotations
 
 from hsbg.az.train.game_rules import game_config_json as _game_cfg
 
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -35,6 +36,7 @@ from .ppo import (CollectConfig, PPOBatch, PPOSelfPlayPolicy, _attach_rank,
 from .library_pool import board_signature
 from .human_board_pool import HumanBoardStats, SOURCE as HUMAN_BOARD_SOURCE
 from .human_board_pool import inject_turn as inject_human_boards
+from .learner_strength import legacy_cap_conflict, table_for_inject
 from .mirror_snapshots import (MirrorStats, inject_turn, mirror_seats,
                                mirror_seats_random)
 from .move_guard import aggregate_move_guard
@@ -422,6 +424,9 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                          human_board_set_tier: bool = True,
                          human_board_fidelity: str = "board",
                          human_board_fast_inject: bool = False,
+                         human_board_strength_table: Any = None,
+                         human_board_strength_factor: float = 1.0,
+                         human_board_seat_multipliers: Optional[Sequence[float]] = None,
                          gamma: float = 1.0,
                          behavior_mix: Any = None,
                          ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -449,6 +454,17 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     ``Game.apply_turn_snapshots``（Python 侧封装，Rust 零改动）把手牌 / 可推断
     counters 一起注入，注入后仍把 ``ended_turn`` 复位，让座位照常行动（同上语义）。
     见 ``docs/FIDELITY_INJECTION.md``。
+
+    **目标强度模式**（``human_board_strength_table`` 非 ``None``；相对对手世界，``docs/DECISIONS.md``
+    D-20261123-07）：每个注入座位的目标 = 表值 × ``human_board_strength_factor`` × 座位乘数
+    （``human_board_seat_multipliers``，按座位在本轮抽取名单里的序号循环取；名单排除了 learner 与被
+    镜像占用的座位，没被注入的座位不改变后面座位的乘数。传了对手策略且 ``frozen_seats>0`` 时名单是
+    ``frozen_set`` 之外的全部非 learner 座位（``frozen_seats=2`` 即座位 3–7，升序）；没有对手策略时
+    是每回合从不 learner 的 7 席里不放回抽的 ``human_board_seats`` 席），战团
+    **双向**缩放到目标，不再做 legacy 封顶；与环境变量 ``HSBRSIM_HUMAN_BOARD_CAP_JSON`` 互斥，同时
+    存在时抛 ``RuntimeError``。三个参数取默认值时不向 ``inject_turn`` 传任何新东西，对局与 meta 与
+    改动前逐位相同。``human_board_pool`` 带 ``splits``（训练盘面与评测盘面分离）时记进 meta 的
+    ``human_board_split``；模式参数记进 ``human_board_strength_*`` / ``human_board_seat_multipliers``。
 
     课程模式（``mirror_seat_random=True``）：每回合用 :func:`mirror_seats_random` 从全部
     非 learner 座位重抽 ``mirror_seats_count`` 个（learner 一定不在其中）；默认 False 时
@@ -605,6 +621,37 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
         raise ValueError(f"human_board_fidelity 非法: {human_board_fidelity!r}"
                          "（只支持 board/hand/full）")
     human_fast_inject = bool(human_board_fast_inject) and human_fidelity != "board"
+    # ── 目标强度模式（相对对手世界）：默认 None = legacy 封顶，对局与 meta 逐位不变 ──────
+    _cap_msg = legacy_cap_conflict(human_board_strength_table)
+    if _cap_msg is not None:
+        raise RuntimeError(_cap_msg)
+    if human_board_strength_table is not None and not human_on:
+        # 给了目标强度表却没有注入：不静默忽略（否则训练世界悄悄变成纯 bot）
+        raise RuntimeError(
+            "给了 human_board_strength_table，但人类盘面注入没有开启"
+            "（需要 human_board_pool、human_board_p > 0、human_board_seats > 0）")
+    human_strength_table: Optional[Dict[int, float]] = None
+    human_strength_factor = 1.0
+    human_seat_mults: Optional[Sequence[float]] = None
+    _human_mode_meta: Dict[str, Any] = {}
+    if human_board_strength_table is not None:
+        # 先规范化（整数 / 字符串键都能用；非法的表在跑任何对局之前就报错）
+        human_strength_table = table_for_inject(human_board_strength_table)
+        human_strength_factor = float(human_board_strength_factor)
+        if human_board_seat_multipliers:
+            human_seat_mults = [float(m) for m in human_board_seat_multipliers]
+        _human_mode_meta.update({
+            "human_board_strength_mode": "strength",
+            "human_board_strength_factor": human_strength_factor,
+            "human_board_seat_multipliers": [float(m) for m in (human_seat_mults or ())],
+            # 本轮用的表的指纹（规范化后按回合排序的 JSON 的 sha256 前 16 位）
+            "human_board_strength_table_sha": hashlib.sha256(json.dumps(
+                [[t, human_strength_table[t]] for t in sorted(human_strength_table)],
+                separators=(",", ":")).encode("utf-8")).hexdigest()[:16],
+        })
+    _hb_splits = sorted(getattr(human_board_pool, "splits", None) or [])
+    if human_on and _hb_splits:
+        _human_mode_meta["human_board_split"] = _hb_splits
     if human_on and human_fidelity != "board":
         _pk = int(getattr(human_board_pool, "payload_kept", 0) or 0)
         if _pk <= 0:
@@ -666,7 +713,11 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             mirror_seats=st.get("mirror_applied_seats") or (),
             num_players=N_PLAYERS, set_tier=human_set_tier,
             fidelity=human_fidelity, fast_inject=human_fast_inject,
-            seats=seats_arg)
+            seats=seats_arg,
+            # 目标强度模式（默认 None / 1.0 / None = inject_turn 自己的默认值，逐位不变）
+            strength_table=human_strength_table,
+            strength_factor=human_strength_factor,
+            seat_multipliers=human_seat_mults)
 
     def _maybe_inject(st: Dict[str, Any]) -> None:
         """新回合注入总入口（顺序固定：镜像快照 → 人类战团）。"""
@@ -1039,6 +1090,8 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             "human_board_source": HUMAN_BOARD_SOURCE,
             "human_board_fidelity": str(human_fidelity),
             "human_board_fast_inject": bool(human_fast_inject),
+            # 目标强度模式的参数 / 盘面 split：默认路径不新增任何键
+            **_human_mode_meta,
             "human_board_payload_rows": int(
                 getattr(human_board_pool, "payload_kept", 0) or 0) if human_on else 0,
             "records": int(len(records)), "illegal_actions": int(illegal),

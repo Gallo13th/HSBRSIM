@@ -38,6 +38,14 @@ INJECTION_KEYS = (
     "human_board_payload_missing", "human_board_hand_unavailable",
     "human_board_counters_unavailable", "human_board_unavailable_fields",
     "human_board_payload_rows",
+    # 缩放诊断（2026-11-24 相对对手世界 Part A）：``HumanBoardStats.to_meta`` 的标量，目标强度
+    # 模式与 legacy 封顶共用。键名不带 human_board_ 前缀（见 ``human_board_pool.py``）。
+    "human_scale_mode", "human_scale_count", "human_scale_changed",
+    "human_scale_floored", "human_scale_nearest_table", "human_cap_evaluated",
+    # 目标强度模式的参数 / 盘面 split：``collect_ppo_lockstep`` 只在非默认路径写这些键。
+    "human_board_strength_mode", "human_board_strength_factor",
+    "human_board_seat_multipliers", "human_board_strength_table_sha",
+    "human_board_split",
 )
 #: 跨 worker 聚合口径：事件计数求和、开关取 any、概率取均值、设置取首个值。
 INJECTION_SUM_KEYS = frozenset({
@@ -49,6 +57,8 @@ INJECTION_SUM_KEYS = frozenset({
     "human_board_hand_applied", "human_board_counters_applied",
     "human_board_full_applied", "human_board_payload_missing",
     "human_board_hand_unavailable", "human_board_counters_unavailable",
+    "human_scale_count", "human_scale_changed", "human_scale_floored",
+    "human_scale_nearest_table", "human_cap_evaluated",
 })
 #: 逐字段可得性计数：跨 worker 逐键求和（dict 合并）。
 INJECTION_DICT_KEYS = frozenset({"human_board_unavailable_fields"})
@@ -58,6 +68,10 @@ INJECTION_FIRST_KEYS = frozenset({
     "mirror_sample", "mirror_p_ramp", "mirror_seats", "mirror_frames",
     "human_board_sample", "human_board_seats", "human_board_source",
     "human_board_fidelity", "human_board_payload_rows",
+    "human_scale_mode",
+    "human_board_strength_mode", "human_board_strength_factor",
+    "human_board_seat_multipliers", "human_board_strength_table_sha",
+    "human_board_split",
 })
 
 

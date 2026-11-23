@@ -53,6 +53,7 @@ from .reward_shaping import aggregate_shaping
 from .tier_target import aggregate_tier_target
 from .move_guard import aggregate_move_guard
 from .archetype_bias import aggregate_archetype_bias
+from .learner_strength import legacy_cap_conflict
 from .ppo import (CollectConfig, PPOBatch, PPOSelfPlayPolicy, build_batch_from_arrays,
                   build_batch_from_records, pack_records_arrays)
 
@@ -65,6 +66,47 @@ _TRAJ_CACHE: Dict[str, Any] = {}
 _MIRROR_CACHE: Dict[Any, Any] = {}
 _HUMAN_BOARD_CACHE: Dict[Any, Any] = {}
 _OPP_CACHE: Dict[Any, Any] = {}
+
+
+def build_frozen_policies(fpaths: List[str], cfg: CollectConfig, *, device: str,
+                          learner_evaluator: Any, seed: int,
+                          server_kwargs: Optional[Dict[str, Any]] = None
+                          ) -> List[PPOSelfPlayPolicy]:
+    """给 ``--frozen-opponent`` 的每个 checkpoint 建一个对手策略。
+
+    ``cfg.frozen_seats_use_checkpoint`` 决定这些席位到底由谁驱动：
+
+    - ``0``（默认，as-trained 行为）：策略接到 ``learner_evaluator`` —— worker 里包着 **learner 模型**
+      的共享评估器。``--fast-act 1`` 时 ``PPOSelfPlayPolicy.decide()`` 走快路径，动作直接来自
+      ``eval_fn.act``，不使用这里的冻结权重；流水线每次重载权重，这些席位也跟着换。也就是说它们是
+      learner 当前权重的**镜像**（2026-11-24 发现，``docs/DECISIONS.md`` D-20261124-01）。保留这个
+      默认值是为了让 ``data/baseline_sota.json`` 里的命令原样复现 SOTA 当时的训练世界。
+    - ``1``：每个 checkpoint 配一个独立的 ``BatchLeafServer``，席位真正由传入的权重驱动，
+      不随流水线重载而变。
+    """
+    from .batch_eval import BatchLeafServer, BatchPPOEvaluator
+    from .model import load_checkpoint as _load_ckpt
+    use_ckpt = bool(int(getattr(cfg, "frozen_seats_use_checkpoint", 0) or 0))
+    skw = dict(server_kwargs or {})
+    pols: List[PPOSelfPlayPolicy] = []
+    for fpath in fpaths:
+        om, ometa = _load_ckpt(fpath, device=device)
+        if use_ckpt:
+            # 独立评估器：聚批参数与 learner 的服务器一致，只是模型和归一化统计换成 checkpoint 自己的。
+            fserver = BatchLeafServer(
+                om, device=device,
+                batch_size=int(skw.get("batch_size", 64)),
+                max_wait_ms=float(skw.get("max_wait_ms", 2.0)),
+                norm_mean=ometa.get("norm_mean"), norm_std=ometa.get("norm_std"))
+            feval: Any = BatchPPOEvaluator(fserver)
+        else:
+            feval = learner_evaluator
+        pols.append(PPOSelfPlayPolicy(
+            om, device=device, config=cfg, search_fn=None, search_config=None,
+            eval_fn=feval, engine_backend="auto", seed=seed + 31,
+            norm_mean=ometa.get("norm_mean"), norm_std=ometa.get("norm_std"),
+            move_model=False))
+    return pols
 #: 搜索行为混合（μ=(1−ε)π+ε·π_search）的 InferSearcher 缓存（按配置/seed 复用；
 #: 权重热加载是 in-place 的，searcher 自动看到新权重）。
 _MIX_SEARCHERS: Dict[Any, Any] = {}
@@ -402,6 +444,31 @@ def _raise_fd_limit(min_soft: int = 16384) -> Optional[int]:
         return None
 
 
+def _human_board_new_options_on(cfg: CollectConfig) -> bool:
+    """相对对手世界的新选项（目标强度表 / split 筛选）是否有任何一个被设置。"""
+    return (getattr(cfg, "human_board_strength_table", None) is not None
+            or bool(str(getattr(cfg, "human_board_split", "") or "").strip()))
+
+
+def _human_board_mode_error(cfg: CollectConfig) -> Optional[str]:
+    """相对对手世界的配置守卫：有问题返回错误文本，否则 ``None``（默认配置恒为 ``None``）。
+
+    1. 目标强度表与 legacy 封顶环境变量 ``HSBRSIM_HUMAN_BOARD_CAP_JSON`` 互斥
+       （``docs/DECISIONS.md`` D-20261124-02）；
+    2. 给了目标强度表或 ``human_board_split``，却没有开人类盘面注入（库路径为空或 p ≤ 0）。
+    """
+    if not _human_board_new_options_on(cfg):
+        return None
+    cap = legacy_cap_conflict(getattr(cfg, "human_board_strength_table", None))
+    if cap is not None:
+        return cap
+    if not (str(getattr(cfg, "human_boards", "") or "")
+            and float(getattr(cfg, "human_board_p", 0.0) or 0.0) > 0.0):
+        return ("配置了 human_board_strength_table / human_board_split，但人类盘面注入没有开启"
+                "（需要 human_boards 与 human_board_p > 0）")
+    return None
+
+
 def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
     """常驻 worker：load checkpoint -> 循环收任务 -> 采集/热加载 -> 回传路径与统计。"""
     import torch
@@ -543,6 +610,15 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
         t0 = time.time()
         try:
             cfg = CollectConfig(**task["cfg"])
+            # 相对对手世界：目标强度表与 legacy 封顶互斥等配置错误，在动任何权重 / 库之前报错
+            _mode_err = _human_board_mode_error(cfg)
+            if _mode_err is not None:
+                raise RuntimeError(_mode_err)
+            if (_human_board_new_options_on(cfg) and not (
+                    bool(task.get("lockstep", False)) and search_fn is None)):
+                raise RuntimeError(
+                    "human_board_strength_table / human_board_split 只在 lockstep 采集路径"
+                    "（且不带搜索）生效；当前任务走的是别的采集路径，它们会被静默忽略")
             try:
                 server.evaluator.amp = str(cfg.leaf_amp)
                 if bool(getattr(cfg, "leaf_compile", False)):
@@ -666,7 +742,11 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         mpool = cached[1]
                 # 人类战团（board-only）注入库（--human-boards/--human-board-p；默认关闭）。
                 # 与镜像快照可同时开：同座位同回合镜像优先（引擎里镜像座位已 ended_turn）。
+                # 相对对手世界（2026-11-24 Part A）：``human_board_split`` 在这里筛选库行，
+                # 并进缓存键；目标强度表 / 乘数在下面传给 collect_ppo_lockstep。
                 hpool = None
+                _hb_tbl = getattr(cfg, "human_board_strength_table", None)
+                _hb_split = str(getattr(cfg, "human_board_split", "") or "").strip()
                 if str(getattr(cfg, "human_boards", "")) and \
                         float(getattr(cfg, "human_board_p", 0.0)) > 0.0:
                     from .human_board_pool import load_pool as _load_human
@@ -676,15 +756,29 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         hkey = os.path.getmtime(hpath)
                     else:
                         hkey = None
-                    hck = (hpath, hsample)
+                    hck = (hpath, hsample, _hb_split)
                     cached = _HUMAN_BOARD_CACHE.get(hck)
                     if cached is None or cached[0] != hkey:
-                        hpool = _load_human(hpath, sample=hsample) if hkey is not None else None
+                        hpool = (_load_human(hpath, sample=hsample,
+                                             splits=(_hb_split or None))
+                                 if hkey is not None else None)
                         _HUMAN_BOARD_CACHE[hck] = (hkey, hpool)
                         if hpool is None:
                             print(f"[warn] 人类战团库为空/不存在: {hpath}", flush=True)
                     else:
                         hpool = cached[1]
+                # 新选项 fail-closed：给了 split 筛选或目标强度表，库却没载入任何行
+                # （路径不存在 / split 名字写错把行全筛掉）时不能静默退回纯 bot。
+                if hpool is None and (_hb_tbl is not None or _hb_split):
+                    _want = " 与 ".join(
+                        name for name, on in (
+                            ("human_board_strength_table", _hb_tbl is not None),
+                            (f"human_board_split={_hb_split!r}", bool(_hb_split)))
+                        if on)
+                    raise RuntimeError(
+                        f"人类战团库不可用（path={getattr(cfg, 'human_boards', '')!r}，"
+                        f"split={_hb_split or 'all'}），但配置了 {_want}："
+                        "库文件不存在，或筛选后没有任何行（split 名字不对时会把行全部筛掉）。")
                 opp_pol = None
                 opp_pols = []
                 fck = str(getattr(cfg, "frozen_opponent", "") or "")
@@ -709,27 +803,27 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                     opp_pols = [opp_pol]
                 elif fck:
                     fpaths = [p.strip() for p in fck.split(",") if p.strip()]
-                    key = tuple((p, os.path.getmtime(p) if os.path.isfile(p) else 0.0)
-                                for p in fpaths)
+                    # 席位由谁驱动（checkpoint / learner 镜像）也是缓存键的一部分
+                    use_ckpt = bool(int(getattr(cfg, "frozen_seats_use_checkpoint", 0) or 0))
+                    key = (tuple((p, os.path.getmtime(p) if os.path.isfile(p) else 0.0)
+                                 for p in fpaths),
+                           "checkpoint" if use_ckpt else "learner_mirror")
                     cached_pol = _OPP_CACHE.get(key)
                     if cached_pol is None:
-                        from .model import load_checkpoint as _load_ckpt
-                        opp_pols = []
-                        for fpath in fpaths:
-                            om, ometa = _load_ckpt(fpath, device=device)
-                            pol = PPOSelfPlayPolicy(
-                                om, device=device, config=cfg, search_fn=None,
-                                search_config=None, eval_fn=evaluator,
-                                engine_backend="auto", seed=int(task["seed"]) + 31,
-                                norm_mean=ometa.get("norm_mean"),
-                                norm_std=ometa.get("norm_std"), move_model=False)
-                            opp_pols.append(pol)
+                        opp_pols = build_frozen_policies(
+                            fpaths, cfg, device=device, learner_evaluator=evaluator,
+                            seed=int(task["seed"]),
+                            server_kwargs={
+                                "batch_size": int(payload.get("batch_size", 64)),
+                                "max_wait_ms": float(payload.get("max_wait_ms", 2.0)),
+                            })
                         _OPP_CACHE[key] = opp_pols
                     else:
                         opp_pols = cached_pol
                     opp_pol = opp_pols[0]
                     print(f"[opp] frozen_models={len(opp_pols)} "
-                          f"seats={int(getattr(cfg, 'frozen_seats', 0) or 0)}",
+                          f"seats={int(getattr(cfg, 'frozen_seats', 0) or 0)} "
+                          f"driven_by={'checkpoint' if use_ckpt else 'learner_mirror'}",
                           flush=True)
                 records, cmeta = collect_ppo_lockstep(
                     model, cfg, eval_fn=evaluator, device=device,
@@ -752,6 +846,12 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                     human_board_fidelity=str(getattr(cfg, "human_board_fidelity", "board")),
                     human_board_fast_inject=bool(
                         getattr(cfg, "human_board_fast_inject", False)),
+                    # 相对对手世界（Part A）：目标强度表 / 系数 / 座位乘数；默认值 = 旧路径
+                    human_board_strength_table=_hb_tbl,
+                    human_board_strength_factor=float(
+                        getattr(cfg, "human_board_strength_factor", 1.0)),
+                    human_board_seat_multipliers=tuple(
+                        getattr(cfg, "human_board_seat_multipliers", ()) or ()),
                     gamma=float(task.get("gamma", 1.0)),
                     opponent_policy=opp_pol,
                     opponent_policies=opp_pols,
