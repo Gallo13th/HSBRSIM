@@ -10,16 +10,17 @@
 #   bash scripts/train_baseline.sh --check            # 校验清单哈希与命令一致性，不训练
 #   bash scripts/train_baseline.sh --dry-run          # 只打印环境变量与最终命令
 #   OUT=runs/b15_block3 SEED=99993 bash scripts/train_baseline.sh
+#   MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1 SEED=... bash scripts/train_baseline.sh
 #
 # 可覆盖的块级参数（其余参数一律取基线值，改不了）：
 #   OUT（必填）      输出目录
 #   SEED（必填）
-#   CK               模型权重，默认 = 清单里的 SOTA 权重
+#   CK               模型权重，默认 = 清单 files.sota_model 的路径
 #   TS               trainer 状态。默认空 = fresh optimizer（block2–block8 的做法）；
 #                    给路径 = 精确续训（恢复 optimizer/scheduler/RNG）
 #   FROZEN_OPPONENT  冻结对手 checkpoint，逗号分隔多个时按冻结席轮换；默认 = CK
-#   STOP_DECISIONS   本块 decisions 上限，默认 10000000
-#   MINUTES          兜底时长，默认 1200
+#   STOP_DECISIONS   本块 decisions 上限，默认 = 清单的 block_defaults（SOTA 清单：10000000）
+#   MINUTES          兜底时长，默认 = 清单的 block_defaults（SOTA 清单：1200）
 #   GPUS / DEVICE / PROCESSES / THREADS / EVAL_DEVICE
 #                    默认 = block2 的布局（5,6 / cuda:7 / 16 / 1 / cuda:0）
 # 其它：TAG（默认 OUT 的 basename）、EVAL_GAMES（96，训练结束后的库内标准面板）、
@@ -35,8 +36,20 @@ cd "$ROOT"
 
 PY="${PYTHON:-/home/data/users/gaoletian/.conda/envs/hiermolgen/bin/python}"
 MANIFEST="${MANIFEST:-data/baseline_sota.json}"
-STOP_DECISIONS="${STOP_DECISIONS:-10000000}"
-MINUTES="${MINUTES:-1200}"
+# 预算默认值：清单的 block_defaults（相对对手世界的清单：100M / 1440）优先，没有这个字段的清单
+# （SOTA）沿用 10M / 1200。环境变量 STOP_DECISIONS / MINUTES 仍然优先于两者。
+BD_STOP=""; BD_MINUTES=""
+if [ -f "$MANIFEST" ]; then
+  read -r BD_STOP BD_MINUTES _ < <("$PY" -c '
+import json, sys
+m = json.load(open(sys.argv[1], encoding="utf-8"))
+d = (m.get("recipe") or {}).get("block_defaults") or m.get("block_defaults") or {}
+print(d.get("stop_at_decisions", "-"), d.get("minutes", "-"))' "$MANIFEST" 2>/dev/null) || true
+fi
+[ -n "$BD_STOP" ] && [ "$BD_STOP" != "-" ] || BD_STOP=10000000
+[ -n "$BD_MINUTES" ] && [ "$BD_MINUTES" != "-" ] || BD_MINUTES=1200
+STOP_DECISIONS="${STOP_DECISIONS:-$BD_STOP}"
+MINUTES="${MINUTES:-$BD_MINUTES}"
 GPUS="${GPUS:-5,6}"
 DEVICE="${DEVICE:-cuda:7}"
 PROCESSES="${PROCESSES:-16}"

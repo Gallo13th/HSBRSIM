@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""训练基线的渲染与校验：唯一数据源是 ``data/baseline_sota.json``。
+"""训练基线的渲染与校验：唯一数据源是基线清单（默认 ``data/baseline_sota.json``）。
 
 基线 = SOTA 权重 + 产生它的那条完整命令 + 训练期环境变量 + 评测口径。
 命令逐字取自 SOTA run 的 ``BLOCK_INFO.txt``，本脚本只负责：
@@ -8,10 +8,13 @@
 - ``check``：校验清单里各文件的 sha256，并确认渲染结果与清单命令只差允许的参数；
 - ``env``：输出训练期环境变量（launcher 直接 source 这份输出）。
 
+派生的清单（如 ``data/baseline_relative_world.json``）用 ``--manifest`` 指定，规则相同。
+
 用法::
 
     python scripts/baseline.py check                 # 哈希 + 命令一致性
     python scripts/baseline.py check --no-hashes     # 只查命令一致性
+    python scripts/baseline.py check --manifest data/baseline_relative_world.json
     python scripts/baseline.py render --json --out runs/x --seed 99993
     python scripts/baseline.py env
 """
@@ -177,7 +180,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for p in problems:
         print("[baseline][FAIL] " + p)
     if not problems:
-        print("[baseline] OK：命令与 data/baseline_sota.json 一致"
+        shown = a.manifest or os.path.relpath(DEFAULT_MANIFEST, ROOT)
+        print(f"[baseline] OK：命令与 {shown} 一致"
               + ("，文件哈希全部相符" if not a.no_hashes else "（未校验哈希）"))
     return 1 if problems else 0
 
