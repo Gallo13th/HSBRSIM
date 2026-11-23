@@ -88,3 +88,19 @@ C 同环境 GRPO
 - 环境 smoke 通过；
 - GRPO 训练循环尚未实现；
 - block10 30M 自对弈继续运行，不受影响。
+
+## 结论（2026-11-23，pilot 暂停）
+
+已跑通：
+- 受限 PIRATE 环境、双 Rogers 注入、turn1 tier6/gold10；
+- GRPO 组采样、组内 advantage、逐 episode 反传、固定 seed 前后评估；
+- 5 步与 20 步 smoke 均可运行，无崩溃。
+
+但小样本结果不支持“学会”：
+- 16 seed pre-eval strength 方差极大（约 1.1k 到 26k）；
+- 20 步 group4 训练 reward 在 6.7~8.4 间波动，无稳定上升；
+- 每步约 1 分钟，200 步成本过高；
+- 尚未做 PPO 对照与冻结人类盘面评估。
+
+判定：**当前 pilot 不稳定/无收益，不进入接入阶段。**
+下一步若要继续：缩短 horizon、稳定 reward、降低单步成本，再重做 200 步。
