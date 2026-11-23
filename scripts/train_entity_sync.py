@@ -2627,6 +2627,17 @@ def main() -> int:
                     help="真实强度口径面板局数（5 席 p0.9，默认 96）")
     ap.add_argument("--trainer-state", default="")
     ap.add_argument("--out", default="runs/az_entity_sync")
+    # ── D1 度量审计（默认关闭 = 训练路径逐位不变；见 hsbg/az/train/d1_audit.py）────
+    ap.add_argument("--d1-audit", default="",
+                    help="D1 度量审计的结果目录（空 = 关闭）。在指定 iteration 拿到 batch 之后、critic 预热与 "
+                         "trainer.update 之前只读地算诊断量，写 d1_<tag>.json 与 D1_<tag>.md")
+    ap.add_argument("--d1-audit-iters", default="0",
+                    help="在哪些 iteration 上审计（逗号分隔，默认 0）")
+    ap.add_argument("--d1-audit-exit", type=int, default=0,
+                    help="1 = 最后一个审计 iteration 审计完体面退出（不预热、不更新权重、不存 checkpoint）")
+    ap.add_argument("--d1-audit-save-batch", default="",
+                    help="非空 = 把审计的 batch 另存到该目录（batch_iter<i>.npz），可用 "
+                         "python -m hsbg.az.train.d1_audit 离线复算")
     args = ap.parse_args()
     if getattr(args, "comp_plan_only", ""):
         os.environ["HSBRSIM_COMP_PLAN_ONLY"] = str(args.comp_plan_only)
@@ -4439,6 +4450,15 @@ def main() -> int:
     _dyn: Dict[str, Any] = {"seats": int(args.dyn_start_seats) if int(args.dyn_curriculum) > 0 else 0,
                             "last_s15": None, "hold_until": 0.0, "history": []}
     _vwarm: Optional[Dict[str, Any]] = None
+    # ── D1 度量审计的状态（--d1-audit 为空时下面两行之后不再有任何审计代码被执行）──────
+    _d1_dir = str(getattr(args, "d1_audit", "") or "").strip()
+    _d1_iters: List[int] = ([int(x) for x in str(args.d1_audit_iters).split(",") if x.strip()]
+                            if _d1_dir else [])
+    if _d1_dir:
+        _d1_dir = os.path.abspath(_d1_dir)
+        os.makedirs(_d1_dir, exist_ok=True)
+        print(f"[d1-audit] on：iters={_d1_iters} out={_d1_dir} exit={int(args.d1_audit_exit)}",
+              flush=True)
     if executor is not None:
         pending = executor.submit(_collect_for, i, published["version"], published["path"])
         print(f"[pipeline] on：collect(k+1) 与 update(k) 并行；"
@@ -4625,6 +4645,53 @@ def main() -> int:
                 raise RuntimeError(
                     f"流水线滞后异常：batch_version={batch_version} "
                     f"trainer_version={trainer.updates} lag={lag}（上限 1）")
+
+            # ── D1 度量审计（--d1-audit；默认空，本块不执行）────────────────────
+            # 放在 critic 预热与 PPO 更新**之前**：此时模型就是采集这批数据的权重，策略与
+            # 价值两组诊断量互相一致。只读：不改参数、不动 optimizer 状态、不消耗全局 RNG。
+            if _d1_dir and i in _d1_iters:
+                _d1_ok = False
+                _d1_t0 = time.time()
+                try:
+                    if str(getattr(args, "d1_audit_save_batch", "") or "").strip():
+                        from dataclasses import asdict as _asdict  # noqa: PLC0415
+                        _save_dir = os.path.abspath(str(args.d1_audit_save_batch))
+                        os.makedirs(_save_dir, exist_ok=True)
+                        _meta_keep = batch.meta
+                        batch.meta = {**batch.meta, "ppo_config": to_jsonable(_asdict(trainer.config)),
+                                      "collect_meta": to_jsonable({
+                                          k: v for k, v in collect_meta.items()
+                                          if k not in ("worker_meta", "timeline")})}
+                        batch.save(os.path.join(_save_dir, f"batch_pipe{int(bool(pipeline_on))}_iter{i}.npz"))
+                        batch.meta = _meta_keep
+                    from hsbg.az.train.d1_audit import audit_and_write  # noqa: PLC0415
+                    audit_and_write(
+                        batch, model, trainer.config, out_dir=_d1_dir,
+                        tag=f"pipe{int(bool(pipeline_on))}_iter{i}",
+                        optimizer=trainer.optimizer, device=str(args.device),
+                        seed=int(args.seed) + 7919 * int(i),
+                        record_version=int(batch_version), learner_version=int(trainer.updates),
+                        lag=int(lag), pipeline=bool(pipeline_on),
+                        proj_seeds=(0, 1, 2, 3, 4, 5),
+                        train_forward=getattr(trainer, "train_forward", None),
+                        notes={"iter": int(i), "cum_decisions_before": int(cum_decisions),
+                               "before_value_warmup_and_update": True,
+                               "grad_sections": "fp32 (TF32 off)",
+                               "kl_floor_path": "trainer.train_forward（与 ppo_losses 相同的编译前向）",
+                               "frozen_seats_note": (
+                                   "冻结席在 fast-act 下经共享叶服务前向（权重 = learner），且策略对象不 reset，"
+                                   "回合计数跨 iteration 累加，超过 max_actions_per_turn 后强制 EndTurn")})
+                    _d1_ok = True
+                except BaseException as _exc:  # noqa: BLE001 - 审计失败不拖垮训练（exit 模式返回非零）
+                    import traceback as _tb  # noqa: PLC0415
+                    print(f"[d1-audit][error] iteration {i}: {_exc!r}", file=sys.stderr, flush=True)
+                    _tb.print_exc()
+                print(f"[d1-audit] iteration {i} 用时 {time.time() - _d1_t0:.1f}s", flush=True)
+                if int(args.d1_audit_exit) and i == _d1_iters[-1]:
+                    # 体面退出：finally 里关 executor / pool / 评测；不走后面的权重保存与 summary
+                    print(f"[d1-audit] --d1-audit-exit 1：审计完退出，未更新权重（ok={_d1_ok}）",
+                          flush=True)
+                    return 0 if _d1_ok else 5
 
             # 先发起下一轮采集（用当前已发布权重），再跑 update —— 这是流水的关键顺序
             if executor is not None and (end_i <= 0 or i + 1 < end_i) \
