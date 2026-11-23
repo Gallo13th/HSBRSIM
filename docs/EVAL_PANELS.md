@@ -25,16 +25,26 @@
    ΔL50（Δ = 候选 − 参照，log2 单位，正值 = 变强；各 level 用同一组 seed 和同一组重采样下标，
    写在 `ladder.json` 的 `compare_L50`）。座位乘数按座位在本轮抽取名单里的序号取，没被注入的座位
    不改变后面座位的乘数（2026-11-24 修正，`6171832`；只用一个乘数的阶梯不受影响）。
+6. **标准对手参数是预设的，口径守卫在配对比较里**（2026-11-24 修正，D-20261124-06）。
+   `eval_panel_sharded.py` 默认 `--preset holdout`：命令里没有 `--human-boards` 时补上标准对手参数
+   （`library_real_quasi_full`、5 席、p0.9、full、p75、`--human-board-set-tier 1`、无搜索、`move-guard 0`），
+   用了人类盘面而没说 split 时默认 `evaluation`。`--compare` 会先比两个面板的口径
+   （`panel_signature`：人类盘面开关 / 席数 / p / 分位 / 保真度、split、封顶、目标强度、ban、搜索、policy_rng），
+   不同就写「不可比」且不给通过 / 不通过；口径相同但不是留出集判定面板的，写「非判定口径」。
+   起因：之前文档里的短命令漏了对手参数，评测出来对手全是引擎 bot（名次 1.52、top4 99.3%），
+   与 D0 配对还给出「Δ = −2.99，通过」。要完全自己给对手参数用 `--preset none`。
 
 ```bash
-# 留出集判定面板（64 分片、4 张卡约 3.7 分钟）
+# 留出集判定面板（64 分片、4 张卡约 3.7 分钟；标准对手参数与留出集由预设补上）
 python scripts/eval_panel_sharded.py --checkpoint runs/x/model.pt --games 2560 --seed-base 520000 \
-  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --human-board-split evaluation \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
   --out-dir runs/eval_v2/x_520000 \
   --compare runs/eval_v2/d0_520000/panel.json
-# 固定阶梯
-python scripts/eval_ladder.py --checkpoint runs/x/model.pt --out-dir runs/eval_v2/x_ladder \
+# 固定阶梯（4 个 level 各 2,560 局，约 15 分钟）
+python scripts/eval_ladder.py --checkpoint runs/x/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --out-dir runs/eval_v2/x_ladder \
   --compare runs/eval_v2/d0_ladder/ladder.json
+# 跑完先看 compare 输出里的「候选口径」一行和判定；写「不可比」或「非判定口径」时数字不能用
 ```
 
 ## 2. SOTA 在协议 v2 下的水平（D0，2026-11-23）

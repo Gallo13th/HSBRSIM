@@ -10,11 +10,12 @@
 用法::
 
   python scripts/eval_panel_sharded.py --checkpoint runs/x/model.pt \\
-      --games 2560 --seed-base 520000 --shards 16 --devices cuda:0,cuda:1,cuda:2,cuda:3 \\
-      --out-dir runs/eval_v2/d0_520000 --human-boards data/real_library/library_real_quasi_full.jsonl \\
-      --human-board-seats 5 --human-board-p 0.9 --human-board-fidelity full --human-board-sample p75 \\
-      --human-board-split evaluation \\
-      [--compare REF.json --min-games 2560 --max-point -0.10]
+      --games 2560 --seed-base 520000 --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \\
+      --out-dir runs/eval_v2/x_520000 --compare runs/eval_v2/d0_520000/panel.json
+
+``--preset holdout``（默认）：透传参数里没有 ``--human-boards`` 时补上留出集判定面板的标准对手参数
+（:data:`HOLDOUT_ARGS`：5 席人类盘面 full p75 p0.9、ban 饰品、无搜索），并用评测盘面
+（``--human-board-split evaluation``）。要完全自己给对手参数就加 ``--preset none``。
 
 - 本脚本自己的参数之外，其余参数**原样透传**给 ``quality_monitor.py``
   （``--games`` / ``--seed-base`` / ``--out`` / ``--save-rows`` / ``--device`` 由本脚本管理）；
@@ -63,6 +64,20 @@ _STRENGTH_FLAGS = ("--human-board-strength-table", "--human-board-level")
 
 #: bootstrap 次数下限（S0 预注册规则：≥ 10,000）
 MIN_BOOTSTRAP = 10000
+
+#: 留出集判定面板的标准对手参数（docs/EVAL_PANELS.md §1；与 SOTA 的 D0 面板、eval_sota_panel.sh 相同）。
+#: ``--preset holdout``（默认）在透传参数里没有 ``--human-boards`` 时补上它们。
+HOLDOUT_ARGS: Tuple[str, ...] = (
+    "--human-boards", "data/real_library/library_real_quasi_full.jsonl",
+    "--human-board-seats", "5", "--human-board-p", "0.9",
+    "--human-board-fidelity", "full", "--human-board-sample", "p75",
+    "--human-board-set-tier", "1", "--move-guard", "0", "--infer-search", "0")
+
+#: 「预注册判定」只对这个口径生效：面板口径（:func:`panel_signature`）里这些项必须等于这些值，
+#: 否则配对差照常报告，但不给出「通过 / 不通过」。
+HOLDOUT_REQUIRED: Dict[str, Any] = {
+    "human_board_on": True, "human_board_split": ["evaluation"], "cap_on": True,
+    "strength_mode": "none", "policy_rng": "per_game", "search_enabled": False}
 
 #: 代码来源哈希要记录的文件（评测结果依赖它们）
 _CODE_FILES = (
@@ -348,6 +363,10 @@ def paired_compare(cand: dict, ref: dict, *, bootstrap: int = 20000, seed: int =
     判定（S0 预注册）：配对局数 ≥ ``min_games``（且两侧总局数都 ≥ ``min_games``）、
     Δrank 的 95% 单侧上界 < 0 且点估计 ≤ ``max_point`` 才「通过」，否则「不通过」；
     局数不够写「样本不足」。
+
+    口径守卫：两个面板的口径（:func:`panel_signature`）不同时直接写「不可比」并返回，不给任何
+    通过 / 不通过；口径相同但不是留出集判定面板（:data:`HOLDOUT_REQUIRED`）时数字照常报告，
+    判定写「非判定口径」。
     """
     A = panel_series(cand)
     B = panel_series(ref)
@@ -360,7 +379,15 @@ def paired_compare(cand: dict, ref: dict, *, bootstrap: int = 20000, seed: int =
                       "policy_rng": B["policy_rng"], "seeds_inferred": B["seeds_inferred"]},
         "bootstrap": int(max(MIN_BOOTSTRAP, int(bootstrap))), "bootstrap_seed": int(seed),
         "min_games": int(min_games), "max_point": float(max_point),
+        "signature": {"candidate": panel_signature(cand), "reference": panel_signature(ref)},
     }
+    mismatch = signature_mismatch(cand, ref)
+    if mismatch:
+        out["signature_mismatch"] = mismatch
+        out["verdict"] = "不可比"
+        out["reason"] = "两个面板的口径不同，配对差不是同一把尺子上的差：" + "；".join(
+            f"{k} 候选 {m['candidate']!r} / 参照 {m['reference']!r}" for k, m in mismatch.items())
+        return out
     if int(cand.get("seed_base") or 0) != int(ref.get("seed_base") or 0):
         raise SystemExit(f"配对比较要求 seed_base 相同：候选 {cand.get('seed_base')} vs "
                          f"参照 {ref.get('seed_base')}（不同 seed 的面板只能看未配对的均值差）")
@@ -418,6 +445,15 @@ def paired_compare(cand: dict, ref: dict, *, bootstrap: int = 20000, seed: int =
     out["enough_games"] = bool(enough)
     out["upper_below_zero"] = bool(mr["upper95"] < 0.0)
     out["point_ok"] = bool(mr["delta"] <= float(max_point))
+    off = [k for k, v in HOLDOUT_REQUIRED.items() if out["signature"]["candidate"].get(k) != v]
+    if off:
+        out["holdout_caliber"] = False
+        out["verdict"] = "非判定口径"
+        out["reason"] = ("预注册的通过 / 不通过只对留出集判定面板生效（"
+                         + "、".join(f"{k}={v!r}" for k, v in HOLDOUT_REQUIRED.items())
+                         + "）；本面板不同的项：" + "、".join(off) + "。配对差照常报告")
+        return out
+    out["holdout_caliber"] = True
     if not enough:
         out["verdict"] = "样本不足"
         out["reason"] = (f"配对 {n} 局 < min_games {int(min_games)}"
@@ -437,8 +473,79 @@ def paired_compare(cand: dict, ref: dict, *, bootstrap: int = 20000, seed: int =
     return out
 
 
+def _has_flag(passthrough: Sequence[str], flag: str) -> bool:
+    return any(str(tok) == flag for tok in passthrough)
+
+
+def apply_preset(a, passthrough: Sequence[str]) -> List[str]:
+    """``--preset holdout``（默认）：透传参数里没有 ``--human-boards`` 时补上标准对手参数。
+
+    不补的话对手全是引擎 bot，面板会好看得离谱（2026-11-24 实测：漏传这些参数的「留出集面板」
+    名次 1.52、top4 99.3%，配对比较还给出「通过」）。显式给了 ``--human-boards``、或
+    ``--preset none`` 时不补；``--preset none`` 又没有 ``--human-boards`` 时打一行醒目的警告。
+    ``--human-board-split`` 没给时补 ``evaluation``（留出集）。
+    """
+    out = [str(x) for x in passthrough]
+    preset = str(getattr(a, "preset", "holdout") or "holdout")
+    if preset == "holdout" and not _has_flag(out, "--human-boards"):
+        out = [*HOLDOUT_ARGS, *out]
+        print(f"[sharded] 预设 holdout：补上标准对手参数（5 席人类盘面 full p75 p0.9；"
+              f"{HOLDOUT_ARGS[1]}）", flush=True)
+    elif not _has_flag(out, "--human-boards"):
+        print("[sharded][warn] --preset none 且没有给 --human-boards：对手全是引擎 bot。"
+              "这样的面板不能和留出集面板比（配对比较会写「不可比」或「非判定口径」）", flush=True)
+    # 留出集：用了人类盘面而没说用哪些 split 时，默认只用评测盘面（与 D0 面板、固定阶梯相同）
+    if preset == "holdout" and _has_flag(out, "--human-boards") \
+            and not _has_flag(out, "--human-board-split"):
+        out += ["--human-board-split", "evaluation"]
+    return out
+
+
 def _f4(x: Any) -> str:
     return "n/a" if x is None else f"{float(x):.4f}"
+
+
+#: 面板口径里参与「可比性」检查的量：两个面板配对比较时必须相同
+_SIG_KEYS = ("policy_rng", "human_board_on", "human_board_seats", "human_board_p",
+             "human_board_sample", "human_board_fidelity", "human_board_split", "cap_on",
+             "cap_json", "cap_factor", "strength_mode", "strength_level", "strength_factor",
+             "strength_seat_multipliers", "strength_reference_table", "ban_ids", "move_guard",
+             "search_enabled")
+
+
+def panel_signature(d: dict) -> Dict[str, Any]:
+    """面板 JSON 里决定「对手是谁、怎么打」的量（口径）。两个面板口径相同，配对差才是同一把尺子上的差。"""
+    hb = d.get("human_board") or {}
+    cap = d.get("cap") or {}
+    st = d.get("strength") or {}
+    cap_on = bool(cap.get("on"))
+    ref = st.get("reference_table")
+    return {
+        "policy_rng": d.get("policy_rng"),
+        "human_board_on": bool(hb.get("on")),
+        "human_board_seats": hb.get("seats"),
+        "human_board_p": hb.get("p"),
+        "human_board_sample": hb.get("sample"),
+        "human_board_fidelity": hb.get("fidelity"),
+        "human_board_split": sorted(str(x) for x in (d.get("human_board_split") or [])),
+        "cap_on": cap_on,
+        "cap_json": cap.get("json") if cap_on else None,
+        "cap_factor": cap.get("factor") if cap_on else None,
+        "strength_mode": st.get("mode"),
+        "strength_level": st.get("level"),
+        "strength_factor": st.get("factor"),
+        "strength_seat_multipliers": [float(x) for x in (st.get("seat_multipliers") or [])],
+        "strength_reference_table": os.path.basename(str(ref)) if ref else None,
+        "ban_ids": list(d.get("ban_ids") or []),
+        "move_guard": bool(d.get("move_guard")),
+        "search_enabled": bool((d.get("infer_search") or {}).get("search_enabled")),
+    }
+
+
+def signature_mismatch(cand: dict, ref: dict) -> Dict[str, Dict[str, Any]]:
+    """两个面板口径不同的项：``{键: {"candidate": …, "reference": …}}``（空 = 可比）。"""
+    a, b = panel_signature(cand), panel_signature(ref)
+    return {k: {"candidate": a[k], "reference": b[k]} for k in _SIG_KEYS if a[k] != b[k]}
 
 
 def format_compare(c: dict) -> str:
@@ -451,6 +558,13 @@ def format_compare(c: dict) -> str:
          f"policy_rng={c['candidate'].get('policy_rng')}）",
          f"  参照 rank {_f4(c['reference'].get('mean_rank'))}（n={c['reference'].get('n')}，"
          f"policy_rng={c['reference'].get('policy_rng')}）"]
+    if (c.get("signature") or {}).get("candidate"):
+        s = c["signature"]["candidate"]
+        L.append("  候选口径：人类盘面 {}（{} 席 p={} {} {}，split={}）；封顶 {}；目标强度 {}；搜索 {}".format(
+            "开" if s.get("human_board_on") else "关（对手全是引擎 bot）", s.get("human_board_seats"),
+            s.get("human_board_p"), s.get("human_board_sample"), s.get("human_board_fidelity"),
+            s.get("human_board_split") or "全部", "开" if s.get("cap_on") else "关",
+            s.get("strength_mode"), s.get("search_enabled")))
     for m, v in (c.get("metrics") or {}).items():
         if v is None:
             L.append(f"  {m:9s}（面板缺逐局数据）")
@@ -476,6 +590,7 @@ def write_sidecar(a, run: Dict[str, Any], white: Dict[str, str], passthrough: Se
         "checkpoint_sha256": _file_sha(ck),
         "games": int(a.games), "seed_base": int(a.seed_base), "shard_count": int(a.shards),
         "policy_rng": str(a.policy_rng), "cap": str(a.cap),
+        "preset": str(getattr(a, "preset", "holdout") or "holdout"),
         "env": dict(white),
         "python": str(a.python),
         "engine_dir": engine_dir or None,
@@ -527,8 +642,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--boot-seed", type=int, default=20261123)
     ap.add_argument("--no-merged-rows", type=int, default=0, choices=(0, 1),
                     help="1=不写合并后的 <tag>.rows.jsonl（各分片的行仍在 shards/ 下）")
+    ap.add_argument("--preset", default="holdout", choices=("holdout", "none"),
+                    help="holdout（默认）= 透传参数里没有 --human-boards 时补上留出集判定面板的标准对手"
+                         "参数，并用评测盘面；none=全部自己给（见 apply_preset）")
     a, rest = ap.parse_known_args(argv)
-    passthrough = [str(x) for x in rest]
+    passthrough = apply_preset(a, [str(x) for x in rest])
     for tok in passthrough:
         if tok in _MANAGED:
             ap.error(f"{tok} 由本脚本管理，不要透传")

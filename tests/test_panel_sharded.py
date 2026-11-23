@@ -92,9 +92,26 @@ def test_child_env_whitelist_cap_and_engine_dir(monkeypatch):
 # ────────────────────────── 配对比较 ──────────────────────────
 
 
-def _panel(seeds, ranks, alive=None, seed_base=520000, with_seeds=True):
-    d = {"placements": [int(x) for x in ranks], "seed_base": int(seed_base),
+def _holdout_fields(**over):
+    """留出集判定面板的口径字段（quality_monitor 输出里的键）；默认值 = D0 面板的口径。"""
+    d = {"policy_rng": "per_game", "human_board_split": ["evaluation"],
+         "human_board": {"on": True, "seats": 5, "p": 0.9, "sample": "p75", "fidelity": "full"},
+         "cap": {"on": True, "json": "data/b13_model_p90.json", "factor": 1.15, "floor": 5.0},
+         "strength": {"mode": "none", "level": None, "factor": 1.0, "seat_multipliers": [1.0],
+                      "reference_table": None},
+         "ban_ids": ["BG36_MagicItem_414"], "move_guard": False,
+         "infer_search": {"search_enabled": 0}}
+    d.update(over)
+    return d
+
+
+def _panel(seeds, ranks, alive=None, seed_base=520000, with_seeds=True, caliber=None):
+    d = {**_holdout_fields(), **(caliber or {}),
+         "placements": [int(x) for x in ranks], "seed_base": int(seed_base),
          "policy_rng": "per_game"}
+    for k in ("policy_rng",):
+        if caliber and k in caliber:
+            d[k] = caliber[k]
     if with_seeds:
         d["seeds"] = [int(x) for x in seeds]
     d["alive_turns"] = ([int(x) for x in alive] if alive is not None
@@ -145,6 +162,79 @@ def test_paired_compare_detects_improvement_and_insufficient_sample():
     assert S.paired_compare(cand, ref, bootstrap=10000, seed=1) == c
     txt = S.format_compare(c)
     assert "通过" in txt and "Δrank" in txt and "Δtop4" in txt
+
+
+def test_paired_compare_refuses_mismatched_calibers():
+    """口径不同的两个面板（例如一边是人类盘面、一边全是 bot）：写「不可比」，不给通过 / 不通过。
+
+    2026-11-24 实测：漏传对手参数的「留出集面板」对手全是引擎 bot（名次 1.52），与 D0 配对后
+    给出 Δ = −2.99「通过」。这个守卫就是为这种情况加的。
+    """
+    seeds = list(range(520000, 520000 + 2560))
+    ref = _panel(seeds, [4] * 2560)
+    bot_only = _panel(seeds, [1] * 2560, caliber={
+        "human_board": {"on": False, "seats": 5, "p": 0.9, "sample": "p75", "fidelity": "full"}})
+    c = S.paired_compare(bot_only, ref, bootstrap=10000, seed=1)
+    assert c["verdict"] == "不可比" and list(c["signature_mismatch"]) == ["human_board_on"]
+    assert "metrics" not in c and "n_paired" not in c      # 口径不同：不做配对，直接返回
+    txt = S.format_compare(c)
+    assert "不可比" in txt and "对手全是引擎 bot" in txt and "Δrank" not in txt
+    # 封顶开 / 关、留出集 / 全库、强度 level、搜索：任一项不同都不可比
+    for over, key in (({"cap": {"on": False}}, "cap_on"),
+                      ({"human_board_split": []}, "human_board_split"),
+                      ({"strength": {"mode": "level", "level": 2.0}}, "strength_mode"),
+                      ({"infer_search": {"search_enabled": 1}}, "search_enabled"),
+                      ({"ban_ids": []}, "ban_ids"),
+                      ({"human_board": {"on": True, "seats": 3, "p": 0.9, "sample": "p75",
+                                        "fidelity": "full"}}, "human_board_seats")):
+        c = S.paired_compare(_panel(seeds, [3] * 2560, caliber=over), ref, bootstrap=10000, seed=1)
+        assert c["verdict"] == "不可比" and key in c["signature_mismatch"], (over, c["reason"])
+    # 参考表只比文件名（绝对 / 相对路径不算不同）
+    same = _panel(seeds, [4] * 2560, caliber={"strength": {"mode": "level", "level": 1.0,
+                                                           "reference_table": "/a/b/data/b13_model_p90.json"}})
+    same_ref = _panel(seeds, [4] * 2560, caliber={"strength": {"mode": "level", "level": 1.0,
+                                                               "reference_table": "data/b13_model_p90.json"}})
+    assert S.paired_compare(same, same_ref, bootstrap=10000, seed=1)["verdict"] == "非判定口径"
+
+
+def test_paired_compare_same_caliber_but_not_holdout_has_no_verdict():
+    """两个同样口径但不是留出集判定面板的面板（比如都是 bot 面板）：数字照常，判定写「非判定口径」。"""
+    seeds = list(range(520000, 520000 + 2560))
+    bot = {"human_board": {"on": False}, "cap": {"on": False}}
+    a = _panel(seeds, [2] * 2560, caliber=bot)
+    b = _panel(seeds, [5] * 2560, caliber=bot)
+    c = S.paired_compare(a, b, bootstrap=10000, seed=1)
+    assert c["delta_rank"] == -3.0 and c["delta_rank_upper95"] < 0 and c["enough_games"] is True
+    assert c["verdict"] == "非判定口径" and c["holdout_caliber"] is False
+    assert "human_board_on" in c["reason"] and "cap_on" in c["reason"]
+    assert "signature_mismatch" not in c
+    assert "非判定口径" in S.format_compare(c)
+
+
+def test_apply_preset_adds_standard_opponents_and_holdout_split(capsys):
+    from types import SimpleNamespace
+    hold = SimpleNamespace(preset="holdout")
+    none = SimpleNamespace(preset="none")
+    # 什么都没给：补标准对手参数 + 留出集；已有的参数排在后面（后者覆盖前者）
+    out = S.apply_preset(hold, ["--checkpoint", "x.pt", "--move-guard", "1"])
+    assert out[:len(S.HOLDOUT_ARGS)] == list(S.HOLDOUT_ARGS)
+    assert out[len(S.HOLDOUT_ARGS):] == ["--checkpoint", "x.pt", "--move-guard", "1",
+                                         "--human-board-split", "evaluation"]
+    assert out.count("--move-guard") == 2 and out.index("--move-guard") < out.index("x.pt")
+    assert "预设 holdout" in capsys.readouterr().out
+    # 自己给了对手参数：不重复补，只补 split
+    out = S.apply_preset(hold, ["--human-boards", "lib.jsonl", "--human-board-seats", "3",
+                               "--human-board-level", "2"])
+    assert out == ["--human-boards", "lib.jsonl", "--human-board-seats", "3",
+                   "--human-board-level", "2", "--human-board-split", "evaluation"]
+    out = S.apply_preset(hold, ["--human-boards", "lib.jsonl", "--human-board-split", "train"])
+    assert out == ["--human-boards", "lib.jsonl", "--human-board-split", "train"]
+    # --preset none：什么都不补，没有对手参数时警告
+    capsys.readouterr()
+    assert S.apply_preset(none, ["--checkpoint", "x.pt"]) == ["--checkpoint", "x.pt"]
+    assert "对手全是引擎 bot" in capsys.readouterr().out
+    assert S.apply_preset(none, ["--human-boards", "lib.jsonl"]) == ["--human-boards", "lib.jsonl"]
+    assert S.apply_preset(SimpleNamespace(), ["--checkpoint", "x.pt"])[:2] == list(S.HOLDOUT_ARGS[:2])
 
 
 def test_paired_compare_pairs_by_seed_value_not_by_position():
@@ -294,8 +384,10 @@ def test_build_ladder_and_do_compare_on_synthetic_panels(tmp_path: Path):
     cmps = L.do_compare(lad, str(out_dir / "ladder.json"), a)
     assert [c["level"] for c in cmps] == levels
     for c in cmps:
-        assert c["n_paired"] == n and c["delta_rank"] == 0.0 and c["verdict"] == "不通过"
-        assert c["metrics"]["rank"]["tie"] == n
+        # 同口径（可配），但阶梯面板不是留出集判定面板：数字照常，判定写「非判定口径」
+        assert c["n_paired"] == n and c["delta_rank"] == 0.0 and c["verdict"] == "非判定口径"
+        assert c["metrics"]["rank"]["tie"] == n and c["holdout_caliber"] is False
+        assert "signature_mismatch" not in c
     md = L.render_md(lad, a, cmps)
     assert "| 0.5 | 256 |" in md and "## 与参照阶梯" in md and "L50 =" in md
     assert L.render_md(lad, a, []).count("## 与参照阶梯") == 0
