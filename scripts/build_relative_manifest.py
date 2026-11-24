@@ -155,7 +155,8 @@ DIFF_RATCHET: Dict[str, Dict[str, Any]] = {
     "--human-board-ratchet-every": {"new": ["20"], "why": "棘轮的判定窗口：20 个 iteration（约 330 万个决策）"},
     "--human-board-ratchet-rank": {"new": ["4.0"],
                                    "why": "上调门槛：窗口内 learner 的平均终局名次（8 席）不高于 4.0。"
-                                          "2 席网络席位是空壳，等于在 6 个真实席位里平均排第 2"},
+                                          "2 席网络席位是空壳（不买东西，平均只活约 10 个回合），通常排在 learner 后面，"
+                                          "所以 4.0 大致是在 6 个真实席位里排第 4——平均压过 5 个注入席位里的 2 个"},
     "--human-board-ratchet-step": {"new": ["0.05"], "why": "每次上调 s 加 0.05：t14 的参考强度乘 13.6^0.05 ≈ 1.14，t12 乘 1.07"},
     "--human-board-ratchet-max-s": {"new": ["1.0"], "why": "s 的上限：人类强度"},
 }
@@ -184,6 +185,11 @@ _RATCHET_INPUTS = {
         "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
         "棘轮的上端"),
 }
+
+#: ``ratchet`` 清单第一段启动时 ``--human-board-ratchet-rank`` 的说明文字。那句话写错了（平均名次 4.0 大致是在
+#: 6 个真实席位里排第 4，不是第 2；D-20261124-11）。清单要保持那一段启动时的字节，所以只对这个已停用的变体沿用。
+LEGACY_WHY_RANK = ("上调门槛：窗口内 learner 的平均终局名次（8 席）不高于 4.0。"
+                   "2 席网络席位是空壳，等于在 6 个真实席位里平均排第 2")
 
 #: 变体：输出文件、改动表、新增输入、说明。``treadmill`` 不改 ``--games``（派生时会核对）。
 VARIANTS: Dict[str, Dict[str, Any]] = {
@@ -313,6 +319,9 @@ def build(sota_path: str = SOTA_MANIFEST, variant: str = "treadmill") -> Dict[st
         raise SystemExit(f"未知的变体: {variant!r}（可选 {sorted(VARIANTS)}）")
     var = VARIANTS[variant]
     DIFF = var["diff"]
+    if variant == "ratchet":      # 已停用的第一段：保持启动时的字节（含那句写错的说明文字）
+        DIFF = {**DIFF, "--human-board-ratchet-rank": {**DIFF["--human-board-ratchet-rank"],
+                                                       "why": LEGACY_WHY_RANK}}
     sota = json.load(open(os.path.join(ROOT, sota_path), encoding="utf-8"))
     recipe = sota["recipe"]
     groups = parse_command(list(recipe["command"])[1:])

@@ -70,8 +70,23 @@ def test_summarize_and_format_on_a_synthetic_panel(tmp_path):
     assert s["games"] == 100 and s["geo_mean_ratio"] == pytest.approx(0.5)
     assert s["turns"]["12"] == {"ours": 1600.0, "human": 3200.0, "ratio": 0.5, "turns_behind": pytest.approx(1.0)}
     assert s["loss_rate"]["by_turn"] == {10: 0.0, 11: 1.0, 12: 0.0} and s["loss_rate"]["overall"] == pytest.approx(1 / 3)
+    # 存活率：4 局在 t10、t11、t12 都活着，t13 只剩 4 局（_row 的行都带 t13）；等级来自面板的 by_turn
+    assert s["alive_share"] == {10: 1.0, 11: 1.0, 12: 1.0} and s["rows"] == 4
     txt = HG.format_table([dict(s, label="X")], 10, 12)
     assert "X" in txt and "t12" in txt and "0.50" in txt and "+1.0" in txt and "0.33" in txt
+    # 掉血率的样本不够（4 局 < max(50, 5% × 4)）：只给局数，不给会误读的比率
+    assert "—(4)" in txt and "alive" in txt and " 1.00 " not in txt
+    # 样本够时照常给出
+    rows = [_row([(9, 30), (10, 30), (11, 20), (12, 20), (13, 10)]) for _ in range(100)]
+    (tmp_path / "panel.rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    by_turn = [dict(r, tier_p50=3.0) for r in by_turn]
+    panel.update(by_turn=by_turn, tier_ge4_ratio=0.25, upgrades_per_game_mean=2.5, survive_t15_ratio=0.1)
+    (tmp_path / "panel.json").write_text(json.dumps(panel), encoding="utf-8")
+    s = HG.summarize(str(tmp_path), human=HUMAN, lo=10, hi=12)
+    assert s["tier_p50"] == {10: 3.0, 12: 3.0} and s["scalars"]["tier_ge4_ratio"] == 0.25
+    assert s["scalars"]["death_turn_p50"] is None                        # 面板里没有的标量是 None
+    txt = HG.format_table([dict(s, label="X")], 10, 12)
+    assert " 1.00 " in txt and "100%" in txt and "到过4级 0.250" in txt and "每局升本 2.500" in txt
     # 没有 rows.jsonl 的面板：没有掉血率，但比值和回合差照常
     d2 = tmp_path / "no_rows"
     d2.mkdir()

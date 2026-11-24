@@ -52,26 +52,31 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 训练结束后 launcher 自动跑 96 局库内面板（`runs/eval_panel/<TAG>_panel.json`），那只是趋势参考。
 
-### 1.1 固定参考 × 倍率 + 大批量（试跑中）
+### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
+现行清单是 `data/baseline_ratchet10.json`；它 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
+固定参考的配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
 （`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
 `derived_from.diff_from_sota` 的 22 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-10）。
 
 - **对手**：参考表是旧封顶世界里人类席注入后强度的中位数（`data/relative_world_floor_cap115.json`），
-  5 个席位分别是它的 0.7 / 0.9 / 1.1 / 1.3 / 1.5 倍，每局打乱。参考表固定，不依赖 learner。
+  5 个席位分别是它的 0.7 / 0.9 / 1.1 / 1.3 / 1.5 倍，每局打乱。参考表不依赖 learner。
 - **批量**：一个 iteration 768 局，只走一步（约 16 万个决策）；lr 1.2e-5；无流水线；
   每个 iteration 更新前重热 critic 头。
-- **基线没有变**：SOTA 配方仍是 `data/baseline_sota.json`。这份清单要过预注册的规则才算数。
+- **棘轮**（`ratchet10` 多出来的 5 个参数）：交给采集的参考表在基准表与人类强度表
+  （`data/human_reference_p50.json`）之间逐回合按对数插值，`表[t] = 基准[t]^(1−s) × 人类[t]^s`。
+  learner 连续 10 个 iteration 的平均终局名次 ≤ 4.0 时 `s` 加 0.05，上限 1.0，**永不下调**；`s = 0` 与固定参考逐位相同。
+  `s` 与没判定的窗口随表落在 `<OUT>/strength_table.json` 的 `meta.ratchet_state`，续训时自动恢复。
+- **基线没有变**：SOTA 配方仍是 `data/baseline_sota.json`；所有配对比较都以 SOTA 的面板为参照。
 
 ```bash
-MANIFEST=data/baseline_fixed_reference.json bash scripts/train_baseline.sh --check
-MANIFEST=data/baseline_fixed_reference.json OUT=runs/fw_w2_20m SEED=220002 \
-  bash scripts/train_baseline.sh --dry-run
+MANIFEST=data/baseline_ratchet10.json bash scripts/train_baseline.sh --check
+MANIFEST=data/baseline_ratchet10.json OUT=runs/x SEED=220002 bash scripts/train_baseline.sh --dry-run
 
-# 20M 的 pilot（约 2.7 小时；清单里的默认预算是 100M / 18 h）
-MANIFEST=data/baseline_fixed_reference.json OUT=runs/fw_w2_20m SEED=220002 \
-  STOP_DECISIONS=20000000 MINUTES=300 GPUS=0,1 DEVICE=cuda:2 EVAL_DEVICE=cuda:3 \
+# 精确续训（从某个快照接着跑；同目录续训要 FORCE=1，launcher 只拒绝「非空 OUT」这一种情况）
+MANIFEST=data/baseline_ratchet10.json OUT=runs/fr_stage_100m SEED=220002 \
+  CK=runs/fr_stage_100m/snapshots/step_000381/model.pt TS=runs/fr_stage_100m/snapshots/step_000381/trainer.pt \
+  STOP_DECISIONS=37253842 MINUTES=480 GPUS=4,5 DEVICE=cuda:6 EVAL_DEVICE=cuda:7 FORCE=1 \
   bash scripts/train_baseline.sh
 ```
 
@@ -80,12 +85,19 @@ MANIFEST=data/baseline_fixed_reference.json OUT=runs/fw_w2_20m SEED=220002 \
 - `[ppo] epoch 1/1 … post_kl=…`（history 里是 `ppo.epochs[0].post_step_kl`）：这一步策略移动了多少。
   大批量 + 无流水线时同一行里的 `kl=` 恒是地板，没有信息。冒烟里 `post_kl` 约 1e-3。
 - `[value-warmup] … loss A -> B`：每个 iteration 重热 critic 头，B 应在 1.1 附近。
-- `[relative-world] iter i 表 sha=…`：表固定，sha 不变；括号里的「中位」是 learner 自己的回合末强度，
-  和它前面的表值（参考）对比着看。
+- `[relative-world] iter i 表 sha=… 棘轮 s=… 名次 …（窗口 k 轮）`：`名次` 是本轮 learner 的训练世界平均名次
+  （history 里是 `relative_world.learner_rank_mean`），窗口满 10 轮时 ≤ 4.0 就会看到 `s` 上调、sha 变化。
+  同一行后面是逐回合的「表值（learner 中位，n）」；晚回合的 n 小是幸存者，不要当成强度。
 - 快照在 `<OUT>/snapshots/step_<iteration>/model.pt`，每 20 个 iteration 一个。
 
+中途要停就对准快照：先确认 `snapshots/step_XXXXXX/{model.pt,trainer.pt}` 都已落盘，再给 trainer 发 `SIGTERM`
+（`SIGINT` 停不住，它在等采集）。launcher 会在 trainer 退出后收掉采集子进程；重启时从最新的快照续训，
+两次快照之间的 iteration 丢弃。
+
 已经停用的清单：`data/baseline_relative_world.json`（相对对手世界 / 跑步机，W1 训练到 18.8M 时显著变差，
-D-20261124-05 的结果），保留作记录，不要再拿它起训。
+D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
+（判定窗口 20 轮，只跑了 iteration 361–380），由 `ratchet10` 接替；`data/baseline_fixed_reference.json`
+是 20M pilot 与前 59M 用的配方。
 
 ## 2. 判定是否刷新 SOTA
 
@@ -113,10 +125,23 @@ python scripts/eval_ladder.py --checkpoint runs/b15_block11/model.pt \
 现行 SOTA 的参照值：留出集 4.523 ± 0.023（三个面板合并 7,680 局），`L50 = 0.97`
 （`runs/eval_v2/`，哈希记在 `data/baseline_sota.json` 的 `inputs`）。
 
+**主尺子是 7 席人类参照阶梯**（2026-11-24 晚起，[EVAL_PANELS.md](EVAL_PANELS.md) §4）：目标是让强度逼近人类高手，
+留出集面板只作回归核对。SOTA 在这条阶梯上的 L50 是 0.629 [0.616, 0.642]（`runs/eval_v2/d0_human7/`）。
+
+```bash
+python scripts/eval_ladder.py --checkpoint runs/x/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
+  --reference-table data/human_reference_p50.json --reference-factor 1.0 \
+  --levels 0.125,0.25,0.5,1,2 --human-board-seats 7 \
+  --out-dir runs/eval_v2/x_human7 --compare runs/eval_v2/d0_human7/ladder.json
+python scripts/human_gap.py runs/eval_v2/d0_human7/level_1 runs/eval_v2/x_human7/level_1 --label SOTA --label X
+```
+
 两点限制：
 
 - 96 局库内面板不带 cap、标准误约 0.10–0.15，只看趋势，不用于判定；不要和留出集面板混算。
-- 现行试跑（固定参考 × 倍率 + 大批量）过预注册的规则之前不单独刷新（`ROADMAP.md`）。
+- 现行试跑的块不单独刷新 `data/baseline_sota.json`（项目所有者不再要求簿记，D-20261124-11）；
+  SOTA 的权重与面板是所有配对比较的参照，保持不动。
 
 旧协议的 320 局面板仍然可以跑，只用于核对基线清单是否完好：
 

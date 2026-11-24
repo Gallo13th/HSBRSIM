@@ -10,6 +10,10 @@
 > 那 2 席在参数上写作「冻结 checkpoint」，实际由 learner 的当前权重驱动，且从第 2 个 iteration 起每回合只按 EndTurn
 > （`DECISIONS.md` D-20261124-01；等于两席空壳，尚未修）。
 > SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`；方向与工作顺序见 `docs/ROADMAP.md`。
+> **目标与尺子**（2026-11-24 晚，项目所有者，`DECISIONS.md` D-20261124-11）：只关心让强度逼近人类高手。
+> 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`）与
+> `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
+> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮（`data/baseline_ratchet10.json`，`runs/fr_stage_100m`）。
 
 ## 1. 目录
 
@@ -51,6 +55,9 @@ checkpoints/             # 不入库：基线权重与未入库输入的本机�
   规则预注册在 `DECISIONS.md` D-20261124-02，操作见 `docs/EVAL_PANELS.md`）。对手参数由脚本预设；
   `--compare` 的判定写「不可比」或「非判定口径」时，数字不能当判定用（D-20261124-06）。
   `scripts/eval_sota_panel.sh` 是旧口径（320 局），只用于核对基线清单。改配方要另存清单，不得原地改基线命令。
+  试跑的块不刷新 `data/baseline_sota.json`；它们的主尺子是 7 席人类参照阶梯
+  （`--reference-table data/human_reference_p50.json --reference-factor 1.0 --human-board-seats 7`，
+  参照 `runs/eval_v2/d0_human7/`，`docs/EVAL_PANELS.md` §4）。
 - **语言**：代码注释/文档中文；标识符英文；UTF-8。
 
 ## 3. 命令

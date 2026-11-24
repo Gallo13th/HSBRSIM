@@ -2017,7 +2017,8 @@ def main() -> int:
                     help="棘轮的判定窗口（iteration 数）；默认 20")
     ap.add_argument("--human-board-ratchet-rank", type=float, default=4.0,
                     help="上调 s 的门槛：窗口内 learner 的平均终局名次（8 席，1 最好）不高于它才上调。"
-                         "默认 4.0：2 席网络席位是空壳，等于在 6 个真实席位里平均排第 2")
+                         "默认 4.0：2 席网络席位是空壳（不买东西，平均只活约 10 个回合），通常排在 learner 后面，"
+                         "所以 4.0 大致是在 6 个真实席位里排第 4——平均压过 5 个注入席位里的 2 个")
     ap.add_argument("--human-board-ratchet-step", type=float, default=0.05, help="每次上调的 s 增量；默认 0.05")
     ap.add_argument("--human-board-ratchet-max-s", type=float, default=1.0, help="s 的上限；默认 1.0（人类强度）")
     ap.add_argument("--human-board-ratchet-s0", type=float, default=0.0, help="s 的初值；默认 0（与基准表逐位相同）")

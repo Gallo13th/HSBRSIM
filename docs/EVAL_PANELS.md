@@ -3,12 +3,13 @@
 > **2026-11-24 起的口径（协议 v2）**。依据 `RL_FORMALIZATION.md` §9：旧协议 320 局面板的标准误是 0.12，
 > 只能检出 0.44 以上的差异；训练和评测用同一份盘面库；策略采样随机数不按局重置，无法并行。
 
-## 1. 三种面板
+## 1. 四种面板
 
 | 面板 | 命令 | 规模 | 对手 | 用途 |
 |---|---|---|---|---|
-| **留出集判定面板** | `scripts/eval_panel_sharded.py` | 默认 2,560 局，seed 520000，留出集 | 5 席人类盘面 full、p75、p0.9，cap1.15，ban 饰品，无搜索 | 候选与现任的同 seed 配对判定 |
-| **固定阶梯** | `scripts/eval_ladder.py` | level 0.5 / 1 / 2 / 4，各 2,560 局 | 目标强度 = level × 参考表，双向缩放 | 量绝对进度（`L50`） |
+| **留出集判定面板** | `scripts/eval_panel_sharded.py` | 默认 2,560 局，seed 520000，留出集 | 5 席人类盘面 full、p75、p0.9，cap1.15，ban 饰品，无搜索 | 候选与现任的同 seed 配对判定；2026-11-24 晚起只作回归核对 |
+| **人类参照的 7 席阶梯**（§4） | `scripts/eval_ladder.py` + `scripts/human_gap.py` | level 0.125 / 0.25 / 0.5 / 1 / 2，各 2,560 局 | 7 席全部注入，目标强度 = level × 人类中位数 | **主尺子**：`L50`、逐回合强度比值、酒馆等级 |
+| 固定阶梯 | `scripts/eval_ladder.py` | level 0.5 / 1 / 2 / 4，各 2,560 局 | 目标强度 = level × 参考表，双向缩放 | 回归核对（`L50`） |
 | 库内趋势面板 | `scripts/eval_panel.sh` | 96 局，`legacy` 随机数 | 不带 cap | 只看趋势 |
 
 协议 v2 的四个变化：
@@ -83,6 +84,49 @@ python scripts/eval_ladder.py --checkpoint runs/x/model.pt --games 2560 --seed-b
 
 旧口径下 SOTA（block2）：320 局 rank 4.4875 / top4 46.875% / win 14.7% / survive12 53.4%。
 同一个 B13 在带 cap 与不带 cap 的 96 局面板上是 5.302 对 5.688。
+
+## 4. 人类参照的 7 席阶梯与「离人类还有多远」（2026-11-24 晚，D-20261124-11）
+
+项目所有者只关心让强度逼近人类高手，所以从 2026-11-24 晚起**主尺子是这一条阶梯**；留出集面板与旧固定阶梯只作回归核对。
+
+- **参考表**：`data/human_reference_p50.json`——10k+ MMR 玩家回合末战团 Σ(攻击 + 生命) 的中位数。
+  t8 266、t9 546.5、t10 1,128.5、t12 4,458、t14 21,136、t15 26,516；从 t8 到 t14 每回合翻一倍。
+- **对手**：7 席**全部**注入，目标强度 = level × 人类表（`--reference-factor 1.0`；默认的 1.15 是旧固定阶梯的口径）。
+  留 2 席弱 bot 的 5 席版不要用：SOTA 在 ℓ=0.25 / 0.5 / 1 / 2 的名次是 2.87 / 3.59 / 4.54 / 6.13，L50 0.973——ℓ=1 就已经在
+  「平均第 4.5」附近，弱 bot 席把名次托在 6 以内。7 席版是 2.58 / 3.19 / 4.08 / 5.34 / 7.03（ℓ=0.125–2），L50 0.629。
+- **`L50` 的含义**：learner 平均排第 4.5 时，对手是人类中位数的多少倍。
+
+```bash
+# 7 席人类参照阶梯（5 个 level 各 2,560 局，4 张卡约 22 分钟），与 SOTA 的阶梯同 seed 配对
+python scripts/eval_ladder.py --checkpoint runs/x/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 \
+  --reference-table data/human_reference_p50.json --reference-factor 1.0 \
+  --levels 0.125,0.25,0.5,1,2 --human-board-seats 7 \
+  --out-dir runs/eval_v2/x_human7 --compare runs/eval_v2/d0_human7/ladder.json
+# 离人类还有多远：逐回合强度比值、回合差、存活率 / 掉血率、酒馆等级（对手 = 人类中位数的那一档最有代表性）
+python scripts/human_gap.py runs/eval_v2/d0_human7/level_1 runs/eval_v2/x_human7/level_1 --label SOTA --label X
+```
+
+参照阶梯：SOTA `runs/eval_v2/d0_human7/`、固定参考世界的终点 `runs/eval_v2/fw_w2_58m_human7/`。
+
+`human_gap.py` 的读法：
+
+| 量 | 含义 | 怎么读 |
+|---|---|---|
+| 强度比值 `ratio` | learner 回合末战团强度中位数 ÷ 人类中位数 | 主指标；表底给 t9–t15 的几何平均 |
+| 回合差 `behind` | learner 在回合 t 的强度相当于人类曲线上的第几回合 | 正数 = 落后几个回合 |
+| `alive` | 回合 t 开始时 learner 还活着的局的比例 | 晚回合的 `ours`、`ratio` 都是幸存者的数字 |
+| `loss` | 相邻两回合开始时血量下降的比例（≈ 这场战斗输了） | 样本不够时只给局数 `—(n)`，不给比率 |
+| `tier` | 回合 t 的酒馆等级中位数 | 整局停在 3 = 强度曲线在 t10 以后是平的 |
+
+掉血率的样本门槛是「相邻两回合都活着的局数 ≥ max(50, 5% × 局数)」。起因：ℓ=2 的面板里 SOTA 中位第 9 回合出局，
+t13 / t14 只剩 73 / 9 局，曾把那几十局的 50% 读成「对手再强也只输一半」。
+
+现状（SOTA）：L1 面板上强度比值 t9 / t10 / t12 / t15 = 0.48 / 0.39 / 0.17 / 0.03，几何平均 0.135；活过 t12 63%、t15 1%；
+到过 4 级的局 38.4%，每局升本 2.33 次。
+
+已知限制：回合一开始席位有待定的选择时注入被拒（`pending_choice`），t6 与 t9 是 100%；席位出局后也被拒。
+7 席 ℓ=2 的面板里全部尝试的 36% 被拒。对手带着上一回合的战团打 t6、t9 的战斗，阶梯在这两场系统性偏松，还没有修。
 
 ---
 
