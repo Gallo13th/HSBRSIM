@@ -14,8 +14,10 @@
   已经能通过的强度上多等 20 轮。文件保持那一段启动时的字节（BLOCK_INFO.txt 记了它的 sha256）。
 - ``ratchet10``（``data/baseline_ratchet10.json``）：与 ``ratchet`` 只差判定窗口（10 个 iteration）。棘轮 stage 的
   第二段（iteration 381–440），``s`` 停在 0.15。
-- ``ratchet10_floor30``（``data/baseline_ratchet10_floor30.json``，现行）：与 ``ratchet10`` 只差 ``s`` 的下限 0.30
-  （D-20261124-11）。
+- ``ratchet10_floor30``（``data/baseline_ratchet10_floor30.json``）：与 ``ratchet10`` 只差 ``s`` 的下限 0.30
+  （D-20261124-11）。棘轮 stage 的第三段。
+- ``ratchet_f30_lr40``（``data/baseline_ratchet_f30_lr40.json``，现行试跑）：世界同 ``ratchet10_floor30``，学习率 4e-5、
+  按块长退火，从快照以 fresh optimizer 起新块（D-20261124-12）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -187,6 +189,22 @@ DIFF_RATCHET10_F30: Dict[str, Dict[str, Any]] = {
                "活过 t15 ≤ 12%，奖励对「更强一点」的区分度开始消失"},
 }
 
+#: ``ratchet_f30_lr40`` = ratchet10_floor30 + 学习率 4e-5、按块长设的退火（D-20261124-12）。
+#: 大批量线上每步的步后 KL 只有 3e-5–9e-5（与学习率的平方成正比），74M decisions 累计 0.028 nats：策略几乎没动。
+#: 从一个快照以 fresh optimizer 起新块时用这份清单。
+DIFF_RATCHET_F30_LR40: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET10_F30,
+    "--lr": {
+        "new": ["4e-5"],
+        "why": "原来的 3.3 倍。大批量线（lr 1.2e-5，退火到 7.3e-6 之后）每步的步后 KL 只有 3e-5–9e-5，"
+               "pilot 的 20M 到棘轮 stage 的 74M decisions 累计 0.028 nats，而且每步在变小；"
+               "KL 与学习率的平方成正比（系数约 540），4e-5 对应稳态约 9e-4 一步"},
+    "--max-updates": {
+        "new": ["180"],
+        "why": "学习率按 iteration 线性退火到 lr_min_ratio（0.5）：设成这个块的 iteration 数"
+               "（30M decisions，约 18 万一个 iteration）"},
+}
+
 #: 评测阶梯：默认沿用清单里的旧封顶阶梯；变体可以用 ``ladder`` 覆盖。
 DEFAULT_LADDER_ARGS = "--levels 0.5,1,2,4 --compare runs/eval_v2/d0_ladder/ladder.json"
 
@@ -280,6 +298,20 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "之后只升不降",
             "训练世界里的名次同时是棘轮的判据和监控量，但它对对手强度不敏感；进度看 7 席人类阶梯与逐回合强度比值",
             "learner 的酒馆等级整局停在 3 级；阶段末要同时报 tier_ge4_ratio / upgrades_per_game_mean 与 scripts/human_gap.py",
+        ],
+        "ladder": HUMAN_LADDER,
+    },
+    "ratchet_f30_lr40": {
+        "out": "data/baseline_ratchet_f30_lr40.json", "diff": DIFF_RATCHET_F30_LR40,
+        "name": "ratchet_f30_lr40",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "summary": ("棘轮世界（s 的下限 0.30、判定窗口 10 轮）+ 大批量 + 学习率 4e-5：从一个快照以 fresh optimizer 起新块，"
+                    "30M decisions（--max-updates 180，学习率退火到一半）。世界与 ratchet10_floor30 相同，只改学习率与退火长度"),
+        "decision": "docs/DECISIONS.md D-20261124-11（棘轮、窗口与下限）、D-20261124-12（学习率）",
+        "status": "试跑：检验「策略能动的条件下，s = 0.30 的世界会不会把强度推向人类」",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效（优化器与调度器的状态从 trainer.pt 恢复）",
+            "进度看 7 席人类阶梯与 scripts/human_gap.py；训练世界里的名次对对手强度不敏感",
         ],
         "ladder": HUMAN_LADDER,
     },

@@ -355,3 +355,26 @@ def test_ratchet10_floor30_manifest_differs_from_ratchet10_by_the_floor_only(man
     assert f30["recipe"]["env"] == docs["ratchet10"]["recipe"]["env"] and f30["eval"] == docs["ratchet10"]["eval"]
     if _relative_files_present(f30):
         assert baseline.check(f30, {}, hashes=True) == []
+
+
+def test_ratchet_f30_lr40_manifest_differs_from_floor30_by_lr_and_horizon_only(manifest):
+    """ratchet_f30_lr40（学习率试跑）= ratchet10_floor30 + lr 4e-5 + 按块长设的退火，只差两个参数。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet10_floor30", "ratchet_f30_lr40")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet10_floor30"], rc["ratchet_f30_lr40"])) == {"--lr", "--max-updates"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc["ratchet_f30_lr40"], "--lr") == ["4e-5"] and get(rc["ratchet_f30_lr40"], "--max-updates") == ["180"]
+    assert get(rc["ratchet_f30_lr40"], "--lr-min-ratio") == ["0.5"]
+    assert get(rc["ratchet_f30_lr40"], "--human-board-ratchet-min-s") == ["0.30"]
+    # 学习率 4e-5 配的退火长度是 180 个 iteration：按每步约 16.6 万个决策正好 30M
+    lr40 = docs["ratchet_f30_lr40"]
+    assert lr40["inputs"] == docs["ratchet10_floor30"]["inputs"] and lr40["eval"] == docs["ratchet10_floor30"]["eval"]
+    if _relative_files_present(lr40):
+        assert baseline.check(lr40, {}, hashes=True) == []
