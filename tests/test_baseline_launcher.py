@@ -378,3 +378,23 @@ def test_ratchet_f30_lr40_manifest_differs_from_floor30_by_lr_and_horizon_only(m
     assert lr40["inputs"] == docs["ratchet10_floor30"]["inputs"] and lr40["eval"] == docs["ratchet10_floor30"]["eval"]
     if _relative_files_present(lr40):
         assert baseline.check(lr40, {}, hashes=True) == []
+
+
+def test_ratchet_f30_lr30_manifest_differs_from_lr40_by_lr_only(manifest):
+    """ratchet_f30_lr30（现行试跑）= ratchet_f30_lr40，只差学习率（4e-5 的冒烟偏热）。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_f30_lr40", "ratchet_f30_lr30")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr40"], rc["ratchet_f30_lr30"])) == {"--lr"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc["ratchet_f30_lr30"], "--lr") == ["3e-5"] and get(rc["ratchet_f30_lr30"], "--max-updates") == ["180"]
+    lr30 = docs["ratchet_f30_lr30"]
+    assert lr30["inputs"] == docs["ratchet_f30_lr40"]["inputs"] and lr30["eval"] == docs["ratchet_f30_lr40"]["eval"]
+    if _relative_files_present(lr30):
+        assert baseline.check(lr30, {}, hashes=True) == []

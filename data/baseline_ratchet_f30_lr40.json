@@ -9,7 +9,7 @@
   "进度看 7 席人类阶梯与 scripts/human_gap.py；训练世界里的名次对对手强度不敏感"
  ],
  "variant": "ratchet_f30_lr40",
- "status": "试跑：检验「策略能动的条件下，s = 0.30 的世界会不会把强度推向人类」",
+ "status": "只跑了 1M 的冒烟：头三步的步后 KL 6.0e-3 / 1.5e-2 / 7.6e-3，critic 重热后 CE 1.12–1.14，偏热；块改用 ratchet_f30_lr30",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",
