@@ -2006,6 +2006,21 @@ def main() -> int:
     ap.add_argument("--human-board-strength-cold-start", type=int, default=-1,
                     help="冷启动的更新次数：这几次更新里样本足够的回合直接取训练 batch 的中位数"
                          "（初值表来自评测面板，与训练世界不是一个分布）；-1=等于 pool-iters，0=关闭")
+    # ---- 棘轮（只升不降）：参考表在基准表与人类强度表之间按对数插值，s 只升不降 ──────────
+    ap.add_argument("--human-board-ratchet-table", default="",
+                    help="棘轮：人类强度参考表（{turn: 强度}，如 data/human_reference_p50.json）。给了之后人类席的"
+                         "参考表 = 基准表^(1−s) × 人类表^s（逐回合、对数插值）；s=0 就是基准表，s=1 是每个回合都取"
+                         "人类强度。learner 在训练世界里的平均名次连续 --human-board-ratchet-every 个 iteration 不高于 "
+                         "--human-board-ratchet-rank 时 s 加 --human-board-ratchet-step，上限 "
+                         "--human-board-ratchet-max-s；永不下调。需要固定基准表（--human-board-strength-halflife 0）")
+    ap.add_argument("--human-board-ratchet-every", type=int, default=20,
+                    help="棘轮的判定窗口（iteration 数）；默认 20")
+    ap.add_argument("--human-board-ratchet-rank", type=float, default=4.0,
+                    help="上调 s 的门槛：窗口内 learner 的平均终局名次（8 席，1 最好）不高于它才上调。"
+                         "默认 4.0：2 席网络席位是空壳，等于在 6 个真实席位里平均排第 2")
+    ap.add_argument("--human-board-ratchet-step", type=float, default=0.05, help="每次上调的 s 增量；默认 0.05")
+    ap.add_argument("--human-board-ratchet-max-s", type=float, default=1.0, help="s 的上限；默认 1.0（人类强度）")
+    ap.add_argument("--human-board-ratchet-s0", type=float, default=0.0, help="s 的初值；默认 0（与基准表逐位相同）")
     ap.add_argument("--human-board-strength-floor", default="",
                     help="绝对下限表（{turn: 强度} 的 JSON，如 scripts/build_strength_floor.py 的产物）："
                          "给了之后交给采集的表逐回合取 max(滑动的表, 下限)。纯跑步机的目标取 learner 自己的"
@@ -2839,6 +2854,12 @@ def main() -> int:
         pool_iters=int(args.human_board_strength_pool_iters),
         cold_start=int(args.human_board_strength_cold_start),
         floor=str(args.human_board_strength_floor),
+        ratchet_table=str(args.human_board_ratchet_table),
+        ratchet_every=int(args.human_board_ratchet_every),
+        ratchet_rank=float(args.human_board_ratchet_rank),
+        ratchet_step=float(args.human_board_ratchet_step),
+        ratchet_max_s=float(args.human_board_ratchet_max_s),
+        ratchet_s0=float(args.human_board_ratchet_s0),
         use_checkpoint=int(args.frozen_seats_use_checkpoint),
         frozen_opponent=str(args.frozen_opponent), frozen_seats=int(args.frozen_seats))
     for _e in _rw_errs:
@@ -3777,6 +3798,9 @@ def main() -> int:
     _rw_floor: Any = None
     if str(args.human_board_strength_floor).strip():
         _rw_floor = _rw_load_table(str(args.human_board_strength_floor))[0]
+    _rw_human: Any = None
+    if str(args.human_board_ratchet_table).strip():
+        _rw_human = _rw_load_table(str(args.human_board_ratchet_table))[0]
     if str(args.human_board_strength_table).strip():
         _rw_src, _rw_kind = resolve_table_source(
             args.out, str(args.human_board_strength_table), start_i)
@@ -3787,6 +3811,9 @@ def main() -> int:
             pool_iters=int(args.human_board_strength_pool_iters),
             cold_start_updates=int(args.human_board_strength_cold_start),
             floor=_rw_floor,
+            ratchet_human=_rw_human, ratchet_every=int(args.human_board_ratchet_every),
+            ratchet_rank=float(args.human_board_ratchet_rank), ratchet_step=float(args.human_board_ratchet_step),
+            ratchet_max_s=float(args.human_board_ratchet_max_s), ratchet_s0=float(args.human_board_ratchet_s0),
             norm_mean=norm_mean, norm_std=norm_std, seat=0)
         print(f"[relative-world] on：table={_rw_src}（{_rw_kind}，{len(_rw_treadmill.table)} 个回合，"
               f"sha={_rw_treadmill.sha()}）；乘数={list(_rw_mults)} 置换={int(args.human_board_seat_mult_shuffle)}；"
@@ -3794,7 +3821,12 @@ def main() -> int:
               f" 单步限幅={args.human_board_strength_max_step:g} "
               f"最少局数={int(args.human_board_strength_min_games)} 汇集={int(args.human_board_strength_pool_iters)} "
               f"冷启动={_rw_treadmill.cold_start_updates}；锚（下限表）="
-              f"{args.human_board_strength_floor or '无'}；冻结席 use_checkpoint="
+              f"{args.human_board_strength_floor or '无'}；棘轮="
+              + (f"on（人类表 {args.human_board_ratchet_table}，s={_rw_treadmill.s:g}，"
+                 f"每 {int(args.human_board_ratchet_every)} 轮、平均名次 ≤ {args.human_board_ratchet_rank:g} 时 "
+                 f"+{args.human_board_ratchet_step:g}，上限 {args.human_board_ratchet_max_s:g}）"
+                 if _rw_treadmill.ratchet else "off")
+              + f"；冻结席 use_checkpoint="
               f"{int(args.frozen_seats_use_checkpoint)}；盘面 split={args.human_board_split or '不筛选'}",
               flush=True)
         _rw_treadmill.save(_rw_table_path, meta={"iteration": int(start_i), "source": _rw_kind})
@@ -4995,8 +5027,11 @@ def main() -> int:
             if _rw_treadmill is not None:
                 # 一行摘要：表指纹、冷启动、窗口、被限幅的回合数，以及若干回合的表值与窗口中位数
                 _rw_h = rec["relative_world"]
+                _rw_rc = _rw_h.get("ratchet")
                 print(f"[relative-world] iter {i} 表 sha={_rw_h['table_sha']}"
-                      f" 冷启动={_rw_h['cold_start']} 窗口 {_rw_h['pool_iters']} 轮/"
+                      + (f" 棘轮 s={_rw_rc['s']:.2f} 名次 {_rw_h['learner_rank_mean']:.2f}"
+                         f"（窗口 {_rw_rc['window_iters']} 轮）" if _rw_rc else "")
+                      + f" 冷启动={_rw_h['cold_start']} 窗口 {_rw_h['pool_iters']} 轮/"
                       f"{_rw_h['pool_games']} 局 限幅回合={_rw_h['limited_turns']} 缩放 "
                       f"{(_rw_h['collect'] or {}).get('human_scale_count', 0)}/"
                       f"落下限 {(_rw_h['collect'] or {}).get('human_scale_floored', 0)} | "

@@ -47,6 +47,8 @@ from hsbg.env.obs_std import MINION_F, N_BOARD, OBS_FLOATS, SLICE_BOARD
 
 #: 落盘文件的标识（``load_table`` 校验）。
 TABLE_SCHEMA = "hsbg.relative_world_strength_table"
+#: 人类强度参考表的标识（``data/human_reference_p50.json``；``load_table`` 认这个 schema 下的 ``p90`` 键）。
+HUMAN_REFERENCE_SCHEMA = "hsbg.human_board_reference"
 TABLE_VERSION = 1
 
 #: 训练用跑步机的座位乘数 ``m_k``（``CollectConfig.human_board_seat_multipliers``）。
@@ -340,8 +342,9 @@ def save_table(path: str, table: Any, meta: Optional[Mapping[str, Any]] = None) 
 def load_table(path: str) -> Tuple[Dict[int, float], Dict[str, Any]]:
     """读 :func:`save_table` 写的文件，返回 ``({int 回合: float 强度}, meta)``。
 
-    也接受裸的 ``{turn: 强度}``（此时 ``meta`` 为空）。旧封顶表 ``{"p90": {...}}``
-    （如 ``data/b13_model_p90.json``）不是目标强度表，直接报错。
+    也接受裸的 ``{turn: 强度}``（此时 ``meta`` 为空），以及人类强度参考表
+    （``schema == "hsbg.human_board_reference"``，数值在 ``p90`` 键下；``scripts/build_human_reference.py`` 的产物，
+    棘轮的上端用它）。旧封顶表 ``{"p90": {...}}``（如 ``data/b13_model_p90.json``）不是目标强度表，直接报错。
     """
     with open(str(path), "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -350,6 +353,10 @@ def load_table(path: str) -> Tuple[Dict[int, float], Dict[str, Any]]:
     if "turns" in raw:
         turns_src = raw.get("turns")
         meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
+    elif raw.get("schema") == HUMAN_REFERENCE_SCHEMA and isinstance(raw.get("p90"), dict):
+        turns_src = raw["p90"]             # 人类强度参考表：评测的阶梯也读它（键名沿用 p90，值是中位数）
+        meta = {"schema": raw["schema"], "kind": "human_board_reference",
+                **({"source_meta": raw["meta"]} if isinstance(raw.get("meta"), dict) else {})}
     elif all(str(k).lstrip("-+").isdigit() for k in raw.keys()) and raw:
         turns_src, meta = raw, {}          # 裸的 {turn: 强度}
     else:

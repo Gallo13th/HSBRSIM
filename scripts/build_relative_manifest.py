@@ -6,7 +6,10 @@
   （``docs/DECISIONS.md`` D-20261124-05）；清单保留作记录，不要再拿它起训。
 - ``fixed``（``data/baseline_fixed_reference.json``）：固定参考 × 倍率，加上大批量。参考表是旧封顶世界里
   对手的实际强度，5 个席位分别是它的 0.7–1.5 倍，不依赖 learner；一个 iteration 768 局、只走一步
-  （``--grad-accum 512``），lr 1.2e-5，关掉流水线（D-20261124-10）。
+  （``--grad-accum 512``），lr 1.2e-5，关掉流水线（D-20261124-10）。20M 的 pilot 在留出集面板上比 SOTA 好 0.21 名。
+- ``ratchet``（``data/baseline_ratchet.json``，现行）：``fixed`` 加上只升不降的棘轮——参考表在基准表与
+  人类强度表（``data/human_reference_p50.json``）之间按对数插值，``s`` 从 0 起，learner 在训练世界里稳定打赢时
+  才上调，永不下调（D-20261124-11）。目标是让强度逼近人类高手。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -16,6 +19,7 @@
 
   python scripts/build_relative_manifest.py                          # 写出 treadmill 清单
   python scripts/build_relative_manifest.py --variant fixed          # 写出 fixed 清单
+  python scripts/build_relative_manifest.py --variant ratchet        # 写出 ratchet 清单（现行）
   python scripts/build_relative_manifest.py --variant fixed --check  # 用同一套规则重算，要求与已有文件逐项相等
 """
 
@@ -137,6 +141,22 @@ DIFF_FIXED: Dict[str, Dict[str, Any]] = {
                                              "本配方不改这一项"},
 }
 
+#: 棘轮变体 = fixed 的全部改动 + 棘轮（参考表在基准表与人类强度表之间按对数插值，s 只升不降）。
+DIFF_RATCHET: Dict[str, Dict[str, Any]] = {
+    **DIFF_FIXED,
+    "--human-board-ratchet-table": {
+        "new": ["data/human_reference_p50.json"],
+        "why": "棘轮：参考表 = 基准表^(1−s) × 人类表^s（逐回合、对数插值）。s=0 与固定参考逐位相同，"
+               "s=1 是每个回合都取人类高手（10k+ MMR）回合末战团强度的中位数。目标是让强度逼近人类高手："
+               "固定参考表的后期上限太低（t14 最强席位 2,327，人类中位数 21,136），learner 很快就没有压力"},
+    "--human-board-ratchet-every": {"new": ["20"], "why": "棘轮的判定窗口：20 个 iteration（约 330 万个决策）"},
+    "--human-board-ratchet-rank": {"new": ["4.0"],
+                                   "why": "上调门槛：窗口内 learner 的平均终局名次（8 席）不高于 4.0。"
+                                          "2 席网络席位是空壳，等于在 6 个真实席位里平均排第 2"},
+    "--human-board-ratchet-step": {"new": ["0.05"], "why": "每次上调 s 加 0.05：t14 的参考强度乘 13.6^0.05 ≈ 1.14，t12 乘 1.07"},
+    "--human-board-ratchet-max-s": {"new": ["1.0"], "why": "s 的上限：人类强度"},
+}
+
 #: 变体：输出文件、改动表、新增输入、说明。``treadmill`` 不改 ``--games``（派生时会核对）。
 VARIANTS: Dict[str, Dict[str, Any]] = {
     "treadmill": {
@@ -150,6 +170,28 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "学习率在一个 stage 内线性退火到一半。一个 stage = 100M decisions，从 SOTA 权重以 fresh optimizer 起训"),
         "decision": "docs/DECISIONS.md D-20261123-07（方向）、D-20261124-05（本清单与 W1 的预注册）",
         "status": "已停用：W1 训练到 19M 时对固定对手显著变差（D-20261124-05），保留作记录",
+    },
+    "ratchet": {
+        "out": "data/baseline_ratchet.json", "diff": DIFF_RATCHET,
+        "name": "ratchet",
+        "new_inputs": {
+            "reference_table": (
+                "data/relative_world_floor_cap115.json",
+                "固定参考表（基准表）：旧封顶世界里人类席注入后强度的中位数（scripts/build_strength_floor.py 生成）"),
+            "human_reference": (
+                "data/human_reference_p50.json",
+                "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
+                "棘轮的上端")},
+        "summary": ("固定参考 × 倍率 + 大批量 + 棘轮：与 fixed 相同，另加只升不降的棘轮——人类席的参考表在基准表与"
+                    "人类强度表之间按对数插值，s 从 0 起；learner 在训练世界里连续 20 个 iteration 的平均名次不高于 4.0 时 "
+                    "s 加 0.05，上限 1.0，永不下调"),
+        "decision": "docs/DECISIONS.md D-20261124-10（fixed 的配方与结果）、D-20261124-11（棘轮）",
+        "status": "现行：从 fixed 的 stage 快照精确续训",
+        "notes": [
+            "s = 0 时与 fixed 清单的世界逐位相同（基准表原样拷贝），所以可以从 fixed 的任意快照接着跑",
+            "基准表在 t4–t7 已经是人类水平（库里的原始战团），在 t10 以后远低于人类中位数（t14 是 1/13.6）："
+            "对数插值让早回合基本不动、晚回合逐步抬向人类",
+        ],
     },
     "fixed": {
         "out": "data/baseline_fixed_reference.json", "diff": DIFF_FIXED,

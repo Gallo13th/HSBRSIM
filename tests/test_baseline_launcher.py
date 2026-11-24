@@ -237,3 +237,30 @@ kill $F1 $F2 $F3 2>/dev/null; wait 2>/dev/null
     lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
     assert "python scripts/train_entity_sync.py --out /tmp/x 30" in lines, r.stdout + r.stderr
     assert not any(ln.startswith("grep ") or "--help" in ln for ln in lines), r.stdout + r.stderr
+
+
+def test_ratchet_manifest_extends_the_fixed_one_by_the_ratchet_flags_only(manifest):
+    """棘轮清单 = fixed 的全部改动 + 5 个棘轮参数；两份清单都由 SOTA 机械派生。"""
+    from scripts import build_relative_manifest as BRM
+    rel_path = os.path.join(ROOT, "data", "baseline_ratchet.json")
+    fixed_path = os.path.join(ROOT, "data", "baseline_fixed_reference.json")     # REL_MANIFEST 是跑步机清单
+    if not (os.path.isfile(rel_path) and os.path.isfile(fixed_path)):
+        pytest.skip("派生清单还没有生成")
+    rat, fixed = baseline.load_manifest(rel_path), baseline.load_manifest(fixed_path)
+    assert BRM.build(variant="ratchet") == rat and BRM.build(variant="fixed") == fixed
+    assert rat["variant"] == "ratchet" and rat["recipe"]["allowed_overrides"] == manifest["recipe"]["allowed_overrides"]
+    rc, fc = rat["recipe"]["command"], fixed["recipe"]["command"]
+    changed = set(baseline.diff_flags(fc, rc))
+    assert changed == {"--human-board-ratchet-table", "--human-board-ratchet-every",
+                       "--human-board-ratchet-rank", "--human-board-ratchet-step",
+                       "--human-board-ratchet-max-s"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc, "--human-board-ratchet-table") == ["data/human_reference_p50.json"]
+    assert get(rc, "--human-board-strength-halflife") == ["0"]            # 棘轮要求固定基准表
+    assert rat["inputs"]["reference_table"]["path"] == "data/relative_world_floor_cap115.json"
+    assert rat["inputs"]["human_reference"]["path"] == "data/human_reference_p50.json"
+    # 人类表就是评测里「人类参照阶梯」的参考表：训练的上端与评测的尺子是同一条曲线
+    href = json.load(open(os.path.join(ROOT, "data", "human_reference_p50.json"), encoding="utf-8"))
+    assert href["p90"]["12"] == pytest.approx(4458.0) and href["p90"]["14"] == pytest.approx(21136.0)
+    if _relative_files_present(rat):
+        assert baseline.check(rat, {}, hashes=True) == []

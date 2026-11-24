@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import random
 from types import SimpleNamespace
@@ -323,6 +324,22 @@ def test_check_relative_world_args_accepts_the_manifest_and_rejects_misuse(tmp_p
     assert any("需要 --frozen-opponent" in e for e in bad(use_checkpoint=1))
     assert bad(use_checkpoint=1, frozen_opponent="x.pt", frozen_seats=2) == []
     assert bad(halflife=0.0, cold_start=4) == []            # 固定表是合法配置
+    # 棘轮：需要目标强度模式 + 固定基准表；人类表要存在且是强度表
+    rt = "data/human_reference_p50.json"
+    if not os.path.isfile(os.path.join(ROOT_DIR, rt)):
+        pytest.skip("人类强度表不在这台机器上")
+    assert any("只在给了 --human-board-strength-table" in e for e in bad(strength_table="", ratchet_table=rt))
+    assert any("需要固定基准表" in e for e in bad(halflife=10.0, ratchet_table=rt))
+    assert bad(ratchet_table=rt, halflife=0.0) == []          # 固定基准表 + 人类表：合法
+    for over_, frag in ((dict(ratchet_every=0), "--human-board-ratchet-every"),
+                        (dict(ratchet_rank=0.0), "--human-board-ratchet-rank"),
+                        (dict(ratchet_step=0.0), "--human-board-ratchet-step"),
+                        (dict(ratchet_max_s=1.2), "--human-board-ratchet-max-s"),
+                        (dict(ratchet_s0=0.5, ratchet_max_s=0.3), "--human-board-ratchet-s0"),
+                        (dict(ratchet_table=str(tmp_path / "nope.json")), "文件不存在"),
+                        (dict(ratchet_table=str(not_table)), "不是强度表")):
+        errs = bad(halflife=0.0, **{"ratchet_table": rt, **over_})
+        assert len(errs) == 1 and frag in errs[0], (over_, errs)
     # 锚（绝对下限表）：只在目标强度模式下生效；文件要存在且是强度表
     fl = tmp_path / "floor.json"
     RW.save_table(str(fl), {10: 500.0})
@@ -457,3 +474,124 @@ def test_fixed_table_never_moves_but_still_reports_the_learner(tmp_path):
     assert back.fixed is True and back.table == table and back.updates == 0 and back.games_seen == 180
     with pytest.raises(ValueError):
         RW.StrengthTreadmill(table, halflife_iters=-1.0)
+
+
+# ────────────────────────── 10. 棘轮（只升不降） ──────────────────────────
+
+BASE = {4: 36.0, 8: 327.0, 10: 850.0, 12: 1202.0, 14: 1551.0, 20: 530.0}
+HUMAN = {4: 26.0, 8: 266.0, 10: 1128.5, 12: 4458.0, 14: 21136.0}       # 没有 t20
+
+
+def _ranked(per_game: dict, rank_by_game: dict):
+    """给合成 batch 加上终局名次（每局一条记录名次相同，重复几条模拟一个局的多个决策）。"""
+    b = batch_of(per_game)
+    rows = [(g, r) for g, r in rank_by_game.items() for _ in per_game.get(g, {1: 1})]
+    b.ranks = np.asarray([r for _g, r in rows], dtype=np.int64)
+    b.game_ids = np.asarray([g for g, _r in rows], dtype=np.int64)
+    b.turns = np.ones(len(rows), dtype=np.int32)
+    b.features = np.zeros((len(rows), b.features.shape[1]), dtype=np.float32)
+    b.seats = np.zeros(len(rows), dtype=np.int64)
+    return b
+
+
+def test_ratchet_requires_fixed_base_and_valid_parameters():
+    kw = dict(halflife_iters=0.0, ratchet_human=HUMAN)
+    assert RW.StrengthTreadmill(BASE, **kw).ratchet is True
+    assert RW.StrengthTreadmill(BASE, halflife_iters=0.0).ratchet is False
+    with pytest.raises(ValueError, match="固定基准表"):
+        RW.StrengthTreadmill(BASE, halflife_iters=10.0, ratchet_human=HUMAN)
+    for bad in (dict(ratchet_every=0), dict(ratchet_rank=0.0), dict(ratchet_rank=float("nan")),
+                dict(ratchet_step=0.0), dict(ratchet_max_s=1.2), dict(ratchet_s0=0.5, ratchet_max_s=0.3)):
+        with pytest.raises(ValueError):
+            RW.StrengthTreadmill(BASE, **kw, **bad)
+
+
+def test_ratchet_interpolates_in_log_space_and_s0_is_the_base_table():
+    tm = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN)
+    assert tm.s == 0.0 and tm.effective_table() == BASE           # s = 0：逐位等于基准表
+    plain = RW.StrengthTreadmill(BASE, halflife_iters=0.0)
+    assert tm.sha() == plain.sha() and tm.table_for_cfg() == plain.table_for_cfg()
+    tm.s = 0.5
+    eff = tm.effective_table()
+    for t in HUMAN:
+        assert eff[t] == pytest.approx(math.sqrt(BASE[t] * HUMAN[t]), rel=1e-12)
+    assert eff[20] == 530.0                                         # 人类表里没有的回合：基准值
+    tm.s = 1.0
+    eff = tm.effective_table()
+    for t in HUMAN:
+        assert eff[t] == pytest.approx(HUMAN[t], rel=1e-12)
+    assert tm.sha() != plain.sha()
+    # 逐回合相对基准的倍数：t14 是 13.6^s，t10 是 1.33^s
+    tm.s = 0.5
+    assert tm.effective_table()[14] / BASE[14] == pytest.approx(math.sqrt(21136.0 / 1551.0), rel=1e-12)
+
+
+def test_ratchet_raises_only_on_sustained_wins_and_never_goes_down(tmp_path):
+    tm = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN,
+                              ratchet_every=3, ratchet_rank=4.0, ratchet_step=0.1)
+    games = {g: {10: 500, 12: 900} for g in range(60)}
+
+    def feed(rank_of_game):
+        return tm.observe(_ranked(games, rank_of_game))["learner_rank"]
+
+    # 窗口没满：名次再好也不动
+    info = feed({g: 1 for g in games})
+    assert info["rank_mean"] == 1.0 and info["window_iters"] == 1 and "check" not in info
+    feed({g: 2 for g in games})
+    assert tm.s == 0.0 and len(tm.rank_window) == 2
+    # 第 3 轮：窗口均值 (1 + 2 + 3) / 3 = 2 ≤ 4 → s += 0.1，窗口清空
+    info = feed({g: 3 for g in games})
+    ck = info["check"]
+    assert ck["raised"] is True and ck["mean_rank"] == pytest.approx(2.0) and ck["games"] == 180
+    assert ck["s_before"] == 0.0 and ck["s_after"] == pytest.approx(0.1)
+    assert tm.s == pytest.approx(0.1) and tm.rank_window == []
+    # 接下来名次很差：不下调（只升不降）
+    for _ in range(3):
+        info = feed({g: 6 for g in games})
+    assert info["check"]["raised"] is False and tm.s == pytest.approx(0.1)
+    assert len(tm.ratchet_events) == 2
+    # 一直赢：每次 +0.1，到 1.0 封顶；封顶之后再赢也不动
+    for _ in range(12):
+        for _k in range(3):
+            info = feed({g: 2 for g in games})
+    assert tm.s == pytest.approx(1.0)
+    assert sum(1 for e in tm.ratchet_events if e["raised"]) == 10
+    assert info["check"]["raised"] is False
+    assert tm.effective_table()[14] == pytest.approx(21136.0, rel=1e-12)
+    # history 与落盘恢复（含判定记录）
+    h = tm.history_entry(tm.last_info)
+    assert h["ratchet"]["s"] == pytest.approx(1.0) and h["ratchet"]["checks"] == len(tm.ratchet_events)
+    assert h["learner_rank_mean"] == 2.0
+    back = RW.StrengthTreadmill.load(tm.save(str(tmp_path / "r.json")), halflife_iters=0.0,
+                                     ratchet_human=HUMAN, ratchet_every=3)
+    assert back.s == pytest.approx(1.0) and back.ratchet_events == tm.ratchet_events
+    # 没有棘轮的配置读同一份文件：s 不生效，就是基准表
+    plain = RW.StrengthTreadmill.load(str(tmp_path / "r.json"), halflife_iters=0.0)
+    assert plain.ratchet is False and plain.effective_table() == BASE
+    # 窗口没判定完就落盘：恢复后接着攒
+    tm5 = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN, ratchet_every=3)
+    tm5.observe(_ranked(games, {g: 1 for g in games}))
+    back5 = RW.StrengthTreadmill.load(tm5.save(str(tmp_path / "r5.json")), halflife_iters=0.0,
+                                      ratchet_human=HUMAN, ratchet_every=3)
+    assert back5.rank_window == [(60, 60.0)] and back5.observations == 1 and back5.s == 0.0
+    back5.observe(_ranked(games, {g: 1 for g in games}))
+    back5.observe(_ranked(games, {g: 1 for g in games}))
+    assert back5.s == pytest.approx(0.05)                            # 默认步长
+
+
+def test_ratchet_threshold_is_inclusive_and_counts_games_not_decisions():
+    games = {0: {10: 500, 12: 900, 14: 1500}, 1: {10: 500}, 2: {10: 500}}   # 三局的决策数不同
+    tm = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN, ratchet_every=1)
+    info = tm.observe(_ranked(games, {0: 1, 1: 8, 2: 3}))["learner_rank"]   # 按局：均值 4.0
+    assert info["games"] == 3 and info["rank_mean"] == pytest.approx(4.0)
+    assert info["check"]["raised"] is True and tm.s == pytest.approx(0.05)  # 恰好等于阈值：上调
+    tm2 = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN, ratchet_every=1)
+    info = tm2.observe(_ranked(games, {0: 1, 1: 8, 2: 4}))["learner_rank"]  # 均值 4.33
+    assert info["check"]["raised"] is False and tm2.s == 0.0
+
+
+def test_ratchet_without_ranks_in_batch_is_a_noop():
+    tm = RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_human=HUMAN, ratchet_every=1)
+    info = tm.observe(batch_of({g: {10: 500} for g in range(10)}))          # 合成 batch 没有 ranks
+    assert "learner_rank" not in info and tm.s == 0.0 and tm.rank_window == []
+    assert tm.history_entry(info)["ratchet"]["window_iters"] == 0

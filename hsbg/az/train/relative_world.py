@@ -21,6 +21,14 @@ iteration 做三件事：
 +0.19 [+0.09, +0.29]（`DECISIONS.md` D-20261124-05），所以现行配方用固定表：参考表取旧封顶世界里对手的
 实际强度，席位乘数把它从弱到强排开。``observe`` 仍然统计 learner 的回合末强度（供监控），但不动表。
 
+**棘轮（只升不降）**（``ratchet_human``，一张人类强度的 ``{turn: 强度}`` 表）：交给采集的参考表在
+基准表与人类表之间逐回合按对数插值，``base^(1−s) × human^s``。``s = 0`` 就是基准表（与固定表逐位相同），
+``s = 1`` 是每个回合都取人类强度。learner 在训练世界里连续 ``ratchet_every`` 个 iteration 的平均名次不高于
+``ratchet_rank`` 时 ``s`` 加 ``ratchet_step``，上限 ``ratchet_max_s``；**永不下调**。
+动机（D-20261124-10 的结果之后）：目标是在强度上逼近人类高手；固定参考表的后期上限太低，
+learner 很快就没有压力。W1 的跑步机会跟着 learner 变弱（对「整体水平」中性）；棘轮只朝一个方向走，
+变弱不会被对手迁就。
+
 **冷启动**（前 ``cold_start_updates`` 次更新，默认到窗口填满为止）：样本足够的回合直接取训练 batch
 的中位数，不做指数滑动。初值表来自评测面板（贪心策略、2 席 bot、每回合 7 抽 5 的人类席），和训练
 世界（采样策略、2 席 learner 镜像、固定 5 席）不是一个分布——实测 SOTA 在训练世界里 t12–t16 的
@@ -38,10 +46,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import random
 from collections import deque
 from typing import Any, Deque, Dict, List, Mapping, Optional, Sequence, Tuple
+
+import numpy as np
 
 from .learner_strength import (DEFAULT_SEAT_MULTIPLIERS, eot_strength_by_game, legacy_cap_conflict,
                                load_table, save_table, table_for_inject, turn_medians,
@@ -104,6 +115,7 @@ class StrengthTreadmill:
     - 前 ``cold_start_updates`` 次更新（默认 ``pool_iters`` 次）是冷启动：样本足够的回合直接取
       中位数（见模块说明）；
     - 可选的绝对下限 ``floor``：交给采集的表逐回合取 ``max(滑动的表, 下限)``（见模块说明）；
+    - 可选的棘轮 ``ratchet_human``（需要固定基准表）：参考表 = base^(1−s) × human^s，``s`` 只升不降（见模块说明）；
     - ``save`` / :meth:`load`：原子落盘与续训恢复（文件格式见 :func:`save_table`；下限是配置，不进落盘的表）。
     """
 
@@ -111,6 +123,8 @@ class StrengthTreadmill:
                  max_rel_change: float = 0.10, min_games: int = 50, pool_iters: int = 4,
                  cold_start_updates: int = -1, cold_max_rel_change: float = 1.0,
                  floor: Any = None,
+                 ratchet_human: Any = None, ratchet_every: int = 20, ratchet_rank: float = 4.0,
+                 ratchet_step: float = 0.05, ratchet_max_s: float = 1.0, ratchet_s0: float = 0.0,
                  norm_mean: Any = None, norm_std: Any = None, seat: int = 0):
         if int(pool_iters) < 1:
             raise ValueError(f"pool_iters 需要 ≥ 1，得到 {pool_iters!r}")
@@ -129,13 +143,38 @@ class StrengthTreadmill:
         self.cold_max_rel_change = float(cold_max_rel_change)
         # 绝对下限（空 = 纯跑步机）。只影响交给采集的表，不影响 self.table（滑动的状态）
         self.floor: Optional[Dict[int, float]] = (table_for_inject(floor) if floor else None)
+        # 棘轮（只升不降）：给了人类强度表才启用；基准表必须是固定表（半衰期 0）
+        self.human: Optional[Dict[int, float]] = (table_for_inject(ratchet_human) if ratchet_human else None)
+        self.ratchet = self.human is not None
+        self.ratchet_every = int(ratchet_every)
+        self.ratchet_rank = float(ratchet_rank)
+        self.ratchet_step = float(ratchet_step)
+        self.ratchet_max_s = float(ratchet_max_s)
+        self.s = float(ratchet_s0)
+        if self.ratchet:
+            if not self.fixed:
+                raise ValueError("棘轮需要固定基准表：halflife_iters 必须是 0")
+            if self.ratchet_every < 1:
+                raise ValueError(f"ratchet_every 需要 ≥ 1，得到 {ratchet_every!r}")
+            if not (math.isfinite(self.ratchet_rank) and self.ratchet_rank > 0.0):
+                raise ValueError(f"ratchet_rank 需要是正数，得到 {ratchet_rank!r}")
+            if not (math.isfinite(self.ratchet_step) and self.ratchet_step > 0.0):
+                raise ValueError(f"ratchet_step 需要是正数，得到 {ratchet_step!r}")
+            if not (0.0 <= self.ratchet_max_s <= 1.0):
+                raise ValueError(f"ratchet_max_s 需要在 [0, 1]，得到 {ratchet_max_s!r}")
+            if not (0.0 <= self.s <= self.ratchet_max_s):
+                raise ValueError(f"ratchet_s0 需要在 [0, ratchet_max_s]，得到 {ratchet_s0!r}")
+        self.rank_window: List[Tuple[int, float]] = []       # 窗口里每个 iteration 的 (局数, 名次和)
+        self.ratchet_events: List[Dict[str, Any]] = []
         self.norm_mean = norm_mean
         self.norm_std = norm_std
         self.seat = int(seat)
         self.pool: Deque[Dict[int, Dict[int, float]]] = deque(maxlen=self.pool_iters)
         self.updates = 0
+        self.observations = 0
         self.games_seen = 0
         self.last_info: Optional[Dict[str, Any]] = None
+        self.last_rank: Optional[Dict[str, Any]] = None
 
     # ── 更新 ──────────────────────────────────────────────────────────
 
@@ -158,7 +197,58 @@ class StrengthTreadmill:
         info: Dict[str, Any] = {"fixed": True, "cold_start": False, "pool_iters": int(len(self.pool)),
                                 "games": int(len(eot)), "turns": turns}
         self.games_seen += int(len(eot))
+        self.observations += 1
         self.last_info = info
+        self.last_rank = None
+        if self.ratchet:
+            self.last_rank = self._ratchet_observe(batch)
+            if self.last_rank is not None:
+                info["learner_rank"] = self.last_rank
+        return info
+
+    def _ratchet_observe(self, batch: Any) -> Optional[Dict[str, Any]]:
+        """棘轮一步：把本轮 learner 的终局名次记进窗口；窗口满了就判定是否上调 ``s``。
+
+        名次取自 batch（每局一个终局名次，1 = 最好；训练世界里 8 席）。返回本轮的名次统计与判定结果
+        （batch 里没有名次时返回 ``None``）。
+        """
+        ranks = getattr(batch, "ranks", None)
+        gids = getattr(batch, "game_ids", None)
+        seats = getattr(batch, "seats", None)
+        if ranks is None or gids is None:
+            return None
+        ranks = np.asarray(ranks, dtype=np.float64).reshape(-1)
+        gids = np.asarray(gids, dtype=np.int64).reshape(-1)
+        if ranks.size == 0 or ranks.size != gids.size:
+            return None
+        if seats is not None and np.asarray(seats).reshape(-1).size == ranks.size:
+            keep = np.asarray(seats, dtype=np.int64).reshape(-1) == self.seat
+            ranks, gids = ranks[keep], gids[keep]
+        if ranks.size == 0:
+            return None
+        last: Dict[int, float] = {}
+        for gi, rk in zip(gids.tolist(), ranks.tolist()):      # 同一局的名次相同；留一条即可
+            last[gi] = float(rk)
+        vals = np.asarray(list(last.values()), dtype=np.float64)
+        self.rank_window.append((int(vals.size), float(vals.sum())))
+        info: Dict[str, Any] = {"games": int(vals.size), "rank_mean": float(vals.mean()),
+                                "s": float(self.s), "window_iters": int(len(self.rank_window))}
+        wn = sum(w[0] for w in self.rank_window)
+        info["window_mean_rank"] = (sum(w[1] for w in self.rank_window) / wn) if wn else None
+        if len(self.rank_window) >= self.ratchet_every:
+            mean = float(info["window_mean_rank"])
+            ev: Dict[str, Any] = {"observation": int(self.observations), "games": int(wn),
+                                  "mean_rank": mean, "s_before": float(self.s),
+                                  "s_after": float(self.s), "raised": False}
+            # 按整数步推进（floor(s / step) + 1）：不用 s + step，避免 0.1 累加十次得到 0.999… 而多走一步
+            if mean <= self.ratchet_rank and self.s < self.ratchet_max_s - 1e-12:
+                nxt = (math.floor(self.s / self.ratchet_step + 0.5) + 1) * self.ratchet_step
+                self.s = float(min(self.ratchet_max_s, nxt))
+                ev.update(s_after=self.s, raised=bool(self.s > ev["s_before"] + 1e-12))
+            self.ratchet_events.append(ev)
+            self.rank_window = []
+            info["check"] = ev
+            info["s"] = float(self.s)
         return info
 
     def observe(self, batch: Any) -> Dict[str, Any]:
@@ -202,6 +292,18 @@ class StrengthTreadmill:
         只在一边出现的回合照用那一边的值（下限里有而滑动表里还没有的回合，用下限）。
         """
         out: Dict[int, float] = {int(t): float(v) for t, v in self.table.items()}
+        if self.ratchet and self.s > 0.0:
+            # 对数插值：base^(1−s) × human^s。s = 0 走上面的原样拷贝（与固定表逐位相同）。
+            # 只在一边出现的回合、或基准值为 0 的回合（插值没有定义）：取有值的那一边 / 基准值。
+            assert self.human is not None
+            for t in set(self.table) | set(self.human):
+                b, h = self.table.get(int(t)), self.human.get(int(t))
+                if b is None:
+                    out[int(t)] = float(h)
+                elif h is None or b <= 0.0 or h <= 0.0:
+                    out[int(t)] = float(b)
+                else:
+                    out[int(t)] = math.exp((1.0 - self.s) * math.log(b) + self.s * math.log(h))
         if self.floor:
             for t, f in self.floor.items():
                 if out.get(int(t)) is None or float(f) > out[int(t)]:
@@ -253,6 +355,13 @@ class StrengthTreadmill:
             "status_counts": status,
             "turns": {},
         }
+        if self.ratchet:      # 只在棘轮模式下多两个键（其它模式的 history 结构不变）
+            out["learner_rank_mean"] = (self.last_rank or {}).get("rank_mean")
+            out["ratchet"] = {
+                "s": float(self.s), "window_iters": int(len(self.rank_window)),
+                "window_mean_rank": (self.last_rank or {}).get("window_mean_rank"),
+                "checks": int(len(self.ratchet_events)),
+                "last_check": (self.ratchet_events[-1] if self.ratchet_events else None)}
         eff = self.effective_table()
         for t in HISTORY_TURNS:
             if t in eff:
@@ -272,13 +381,21 @@ class StrengthTreadmill:
                 "min_games": self.min_games, "pool_iters": self.pool_iters, "seat": self.seat,
                 "cold_start_updates": self.cold_start_updates,
                 "cold_max_rel_change": self.cold_max_rel_change,
-                "floor_turns": len(self.floor) if self.floor else 0}
+                "floor_turns": len(self.floor) if self.floor else 0,
+                **({"ratchet_every": self.ratchet_every, "ratchet_rank": self.ratchet_rank,
+                    "ratchet_step": self.ratchet_step, "ratchet_max_s": self.ratchet_max_s}
+                   if self.ratchet else {})}
 
     # ── 落盘 ──────────────────────────────────────────────────────────
 
     def save(self, path: str, meta: Optional[Mapping[str, Any]] = None) -> str:
         m = dict(self.params())
-        m.update({"updates": int(self.updates), "games_seen": int(self.games_seen)})
+        m.update({"updates": int(self.updates), "games_seen": int(self.games_seen),
+                  "observations": int(self.observations)})
+        if self.ratchet:      # 棘轮的状态随表落盘：s、没判定的窗口、判定记录
+            m["ratchet_state"] = {"s": float(self.s),
+                                  "window": [[int(n), float(sm)] for n, sm in self.rank_window],
+                                  "events": list(self.ratchet_events)}
         m.update(dict(meta or {}))
         return save_table(path, self.table, meta=m)
 
@@ -289,6 +406,12 @@ class StrengthTreadmill:
         tm = cls(table, **kw)
         tm.updates = int(meta.get("updates", 0) or 0)
         tm.games_seen = int(meta.get("games_seen", 0) or 0)
+        tm.observations = int(meta.get("observations", 0) or 0)
+        rs = meta.get("ratchet_state")
+        if tm.ratchet and isinstance(rs, dict):       # 只在本次也启用棘轮时恢复
+            tm.s = float(rs.get("s", tm.s))
+            tm.rank_window = [(int(n), float(sm)) for n, sm in (rs.get("window") or [])]
+            tm.ratchet_events = [dict(e) for e in (rs.get("events") or [])]
         return tm
 
 
@@ -330,7 +453,10 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
                               halflife: float = 10.0, max_rel_change: float = 0.10,
                               min_games: int = 50, pool_iters: int = 4, cold_start: int = -1,
                               floor: str = "", use_checkpoint: int = 0, frozen_opponent: str = "",
-                              frozen_seats: int = 0) -> List[str]:
+                              frozen_seats: int = 0,
+                              ratchet_table: str = "", ratchet_every: int = 20,
+                              ratchet_rank: float = 4.0, ratchet_step: float = 0.05,
+                              ratchet_max_s: float = 1.0, ratchet_s0: float = 0.0) -> List[str]:
     """训练入口里相对对手世界参数的校验，返回错误列表（空 = 通过）。
 
     目标强度模式关闭、乘数与置换都没给、``use_checkpoint=0`` 时恒通过（默认路径不设限）。
@@ -356,6 +482,30 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
                     load_table(fpath)
                 except (ValueError, OSError, json.JSONDecodeError) as exc:
                     errs.append(f"--human-board-strength-floor 不是强度表: {fpath}（{exc}）")
+    # 棘轮（只升不降）：需要目标强度模式 + 固定基准表；人类表要存在且是强度表；参数逐项校验
+    if str(ratchet_table or "").strip():
+        rpath = str(ratchet_table).strip()
+        if not table_on:
+            errs.append("--human-board-ratchet-table 只在给了 --human-board-strength-table（目标强度模式）时生效")
+        elif float(halflife) != 0.0:
+            errs.append("--human-board-ratchet-table 需要固定基准表：--human-board-strength-halflife 0")
+        if int(ratchet_every) < 1:
+            errs.append(f"--human-board-ratchet-every 需要 ≥ 1，得到 {ratchet_every!r}")
+        if not (float(ratchet_rank) > 0.0 and float(ratchet_rank) == float(ratchet_rank)):
+            errs.append(f"--human-board-ratchet-rank 需要是正数，得到 {ratchet_rank!r}")
+        if not (float(ratchet_step) > 0.0 and float(ratchet_step) == float(ratchet_step)):
+            errs.append(f"--human-board-ratchet-step 需要是正数，得到 {ratchet_step!r}")
+        if not (0.0 <= float(ratchet_max_s) <= 1.0):
+            errs.append(f"--human-board-ratchet-max-s 需要在 [0, 1]，得到 {ratchet_max_s!r}")
+        elif not (0.0 <= float(ratchet_s0) <= float(ratchet_max_s)):
+            errs.append(f"--human-board-ratchet-s0 需要在 [0, --human-board-ratchet-max-s]，得到 {ratchet_s0!r}")
+        if not os.path.isfile(rpath):
+            errs.append(f"--human-board-ratchet-table 文件不存在: {rpath}")
+        else:
+            try:
+                load_table(rpath)
+            except (ValueError, OSError, json.JSONDecodeError) as exc:
+                errs.append(f"--human-board-ratchet-table 不是强度表: {rpath}（{exc}）")
     if table_on:
         if not (str(human_boards or "").strip() and float(human_board_p) > 0.0):
             errs.append("--human-board-strength-table 需要人类盘面注入：--human-boards 与 --human-board-p > 0")

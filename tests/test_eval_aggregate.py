@@ -330,8 +330,21 @@ def test_resolve_strength_mode_none_table_and_level(monkeypatch, tmp_path: Path)
         assert lv["targets"][1] == pytest.approx(2 * 5.0)         # p90 为 0 时取下限
         # 现行封顶的数值：level 1 的目标 == legacy 的 cap = max(5, 1.15 × p90)
         l1 = Q.resolve_strength_mode(_args(human_board_level=1.0))["targets"]
+        assert lv["reference_factor"] == 1.15 and none["reference_factor"] is None
         for t, v in p90.items():
             assert l1[int(t)] == pytest.approx(max(5.0, 1.15 * v))
+        # 以人类强度为参照：参考乘数 1.0 + 人类中位数表，level 就是「人类中位战团强度的几倍」
+        href = ROOT / "data" / "human_reference_p50.json"
+        if href.is_file():
+            hv = Q.resolve_strength_mode(_args(human_board_level=0.5, human_board_reference_table=str(href),
+                                                human_board_reference_factor=1.0))
+            human = json.loads(href.read_text(encoding="utf-8"))["p90"]
+            assert hv["reference_factor"] == 1.0 and hv["reference_table"] == str(href)
+            for t_, v_ in human.items():
+                assert hv["targets"][int(t_)] == pytest.approx(max(5.0, float(v_)) * 0.5)
+        for bad in (0.0, -1.0, float("nan")):
+            with pytest.raises(ValueError, match="reference-factor"):
+                Q.resolve_strength_mode(_args(human_board_level=1.0, human_board_reference_factor=bad))
 
 
 def test_resolve_strength_mode_rejects_conflicts(monkeypatch, tmp_path: Path):
@@ -525,3 +538,24 @@ def test_live_mutual_exclusion_exits_nonzero(tmp_path: Path):
     # 留出集 split 写错 -> 筛完为空 -> 报错退出，不静默退回纯 bot（这一步要等模型加载完才会发现）
     proc = run(["--human-board-split", "no_such_split", "--seed-base", "1"], env)
     assert proc.returncode == 2 and "筛完为空" in proc.stderr and not out.exists()
+
+
+def test_build_human_reference_matches_calibration():
+    """人类参照表 = strength_calibration.json 里真实玩家的逐回合中位数；--check 的同一逻辑可复现。"""
+    src = ROOT / "data" / "real_library" / "strength_calibration.json"
+    if not src.is_file():
+        pytest.skip("strength_calibration.json 不在这台机器上")
+    from scripts import build_human_reference as BHR
+    doc = BHR.build()
+    cal = json.loads(src.read_text(encoding="utf-8"))
+    assert doc["schema"] == "hsbg.human_board_reference" and doc == BHR.build()
+    # 只收有中位数的回合（最后一个回合可能没有数据）
+    assert sorted(int(k) for k in doc["p90"]) == sorted(
+        int(k) for k in cal if str(k).isdigit() and (cal[k].get("real") or {}).get("p50") is not None)
+    assert len(doc["p90"]) >= 15
+    for t_, v_ in doc["p90"].items():
+        assert v_ == pytest.approx(float(cal[t_]["real"]["p50"]))
+        assert doc["meta"]["per_turn"][t_]["count"] == cal[t_]["real"]["count"]
+    out = ROOT / "data" / "human_reference_p50.json"
+    if out.is_file():
+        assert json.loads(out.read_text(encoding="utf-8")) == doc      # 入库的文件没有过时

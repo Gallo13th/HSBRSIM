@@ -3,8 +3,11 @@
 对手强度的变化，并算出 ``L50``（mean_rank = 4.5 对应的 level）。
 
 每个 level 调一次 ``scripts/eval_panel_sharded.py``：目标强度模式 ``--human-board-level L``
-（目标 = L × 1.15 × p90[turn]，p90 取自 ``--human-board-reference-table``，下限 5.0，即现行
-封顶的数值）、``--cap none``（与 legacy 封顶互斥）、``per_game``。其余参数原样透传
+（目标 = L × 参考乘数 × 表[turn]；默认参考乘数 1.15、表取自 ``--human-board-reference-table``、下限 5.0，即现行
+封顶的数值）。**以人类强度为参照的阶梯**：``--reference-table data/human_reference_p50.json
+--reference-factor 1.0 --levels 0.25,0.5,1,2``，此时 level 是人类高手（10k+ MMR 玩家回合末战团强度的
+中位数）的几倍，``L50`` 是 learner 与这个倍数的对手打成平手时的倍数——离人类高手有多近的直接读数。
+``--cap none``（与 legacy 封顶互斥）、``per_game``。其余参数原样透传
 （``--checkpoint`` / ``--games`` / ``--seed-base`` / ``--shards`` / ``--devices`` /
 ``--human-boards`` / ``--human-board-split`` ……）。
 
@@ -518,8 +521,8 @@ def render_md(lad: dict, a, compares: List[dict], l50_cmp: Optional[dict] = None
     p0 = lad["panels"][0]
     L = [f"# 强度阶梯（{datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}）", "",
          f"- checkpoint：`{a.checkpoint}`",
-         f"- 对手：目标强度模式，目标 = level × 1.15 × p90[turn]（参考表 `{a.reference_table}`，"
-         f"下限 5.0）；库 split = {p0.get('human_board_split') or '全部'}",
+         f"- 对手：目标强度模式，目标 = level × {float(getattr(a, 'reference_factor', 1.15)):g} × 参考表[turn]"
+         f"（参考表 `{a.reference_table}`，下限 5.0）；库 split = {p0.get('human_board_split') or '全部'}",
          f"- 每 level {p0['games']} 局（配对局数 {lad['games_paired']}），seed_base "
          f"{lad['seed_base']}，policy_rng = {p0.get('policy_rng')}",
          f"- 注入（level {p0['level']:g}；其余 level 见 ladder.json）：attempt "
@@ -615,7 +618,8 @@ def run_ladder(a, rest: Sequence[str]) -> int:
             # 本脚本的参数放在透传参数**之后**：用户重复给时以这里为准
             cmd += ["--cap", "none",
                     "--human-board-level", f"{lv:g}",
-                    "--human-board-reference-table", str(a.reference_table)]
+                    "--human-board-reference-table", str(a.reference_table),
+                    "--human-board-reference-factor", f"{float(getattr(a, 'reference_factor', 1.15)):g}"]
             print(f"[ladder] {time.strftime('%H:%M:%S')} level {lv:g}: " + " ".join(cmd), flush=True)
             t0 = time.time()
             rc = subprocess.call(cmd, cwd=ROOT)
@@ -639,6 +643,7 @@ def run_ladder(a, rest: Sequence[str]) -> int:
     lad["created"] = started
     lad["checkpoint"] = str(a.checkpoint)
     lad["reference_table"] = str(a.reference_table)
+    lad["reference_factor"] = float(getattr(a, 'reference_factor', 1.15))
     lad["bootstrap"] = int(max(MIN_BOOTSTRAP, int(a.bootstrap)))
     lad["boot_seed"] = int(a.boot_seed)
     lad["compare"] = compares
@@ -660,7 +665,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--levels", default="0.5,1,2,4", help="目标强度 level，逗号分隔（必须 > 0）")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--reference-table", default=os.path.join(ROOT, "data", "b13_model_p90.json"),
-                    help="p90 参考表（目标 = level × 1.15 × p90[turn]，下限 5.0）")
+                    help="参考表（目标 = level × 参考乘数 × 表[turn]，下限 5.0）。默认 B13 的 p90 表；"
+                         "以人类强度为参照时用 data/human_reference_p50.json 并配 --reference-factor 1.0，"
+                         "此时 level 就是人类高手（10k+ MMR 中位数）战团强度的倍数")
+    ap.add_argument("--reference-factor", type=float, default=1.15,
+                    help="参考表的乘数（默认 1.15，即现行封顶的数值；人类参照表用 1.0）")
     ap.add_argument("--l50-target", type=float, default=4.5, help="L50 对应的 mean_rank")
     ap.add_argument("--bootstrap", type=int, default=10000, help="逐局 bootstrap 次数（≥ 10,000）")
     ap.add_argument("--boot-seed", type=int, default=20261123)

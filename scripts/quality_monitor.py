@@ -871,7 +871,7 @@ def resolve_strength_mode(args) -> dict:
         str(getattr(args, "human_board_strength_multipliers", "1.0") or "1.0"),
         "--human-board-strength-multipliers")
     info: Dict[str, Any] = {"mode": "none", "table": None, "reference_table": None,
-                            "level": None, "factor": factor,
+                            "reference_factor": None, "level": None, "factor": factor,
                             "seat_multipliers": mults, "targets": None}
     if not (tbl_path or level is not None):
         return info
@@ -898,9 +898,15 @@ def resolve_strength_mode(args) -> dict:
         lv = float(level)            # type: ignore[arg-type]
         if not (np.isfinite(lv) and lv >= 0.0):
             raise ValueError(f"--human-board-level 非法: {level!r}")
-        # REF[turn] = max(下限, 1.15 × p90[turn])，即现行封顶的数值；目标 = L × REF × factor
-        info.update(mode="level", reference_table=ref_path, level=lv,
-                    targets={t: max(STRENGTH_REF_FLOOR, STRENGTH_REF_FACTOR * v) * lv * factor
+        # REF[turn] = max(下限, ref_factor × 表[turn])；目标 = L × REF × factor。
+        # ref_factor 默认 1.15（参考表是 B13 的 p90，即现行封顶的数值）；以人类强度为参照的阶梯
+        # （参考表 data/human_reference_p50.json = 10k+ MMR 玩家回合末战团强度的中位数）用 1.0。
+        _rf_raw = getattr(args, "human_board_reference_factor", None)
+        ref_factor = STRENGTH_REF_FACTOR if _rf_raw is None else float(_rf_raw)
+        if not (np.isfinite(ref_factor) and ref_factor > 0.0):
+            raise ValueError(f"--human-board-reference-factor 非法: {ref_factor!r}")
+        info.update(mode="level", reference_table=ref_path, reference_factor=ref_factor, level=lv,
+                    targets={t: max(STRENGTH_REF_FLOOR, ref_factor * v) * lv * factor
                              for t, v in sorted(p90.items())})
     return info
 
@@ -1581,7 +1587,11 @@ def main() -> int:
                     help="目标强度模式：目标 = L × REF[turn]，REF[turn] = 1.15 × p90[turn]"
                          "（下限 5.0，即现行封顶的数值；p90 取自参考表）")
     ap.add_argument("--human-board-reference-table", default=STRENGTH_REF_TABLE,
-                    help="--human-board-level 的 p90 参考表（默认 data/b13_model_p90.json，字段 p90）")
+                    help="--human-board-level 的参考表（默认 data/b13_model_p90.json，字段 p90）")
+    ap.add_argument("--human-board-reference-factor", type=float, default=STRENGTH_REF_FACTOR,
+                    help="参考表的乘数（默认 1.15，即现行封顶的数值）。以人类强度为参照的阶梯用 1.0："
+                         "参考表 data/human_reference_p50.json，level 就是「人类高手（10k+ MMR 中位数）"
+                         "战团强度的几倍」")
     ap.add_argument("--human-board-strength-multipliers", default="1.0",
                     help="目标强度的座位乘数，逗号分隔，按本次调用里被注入座位的顺序循环取（默认 1.0）")
     args = ap.parse_args()
