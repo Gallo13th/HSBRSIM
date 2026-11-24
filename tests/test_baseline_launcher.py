@@ -398,3 +398,33 @@ def test_ratchet_f30_lr30_manifest_differs_from_lr40_by_lr_only(manifest):
     assert lr30["inputs"] == docs["ratchet_f30_lr40"]["inputs"] and lr30["eval"] == docs["ratchet_f30_lr40"]["eval"]
     if _relative_files_present(lr30):
         assert baseline.check(lr30, {}, hashes=True) == []
+
+
+def test_human_shape_manifest_differs_from_lr30_by_the_world_shape_only(manifest):
+    """human_shape_lr30（现行试跑）= ratchet_f30_lr30 换成人类形状的世界：基准表、席位倍率、去掉 s 的下限、
+    加 --human-board-resolve-pending；学习率与批量不变。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_f30_lr30", "human_shape_lr30")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30"], rc["human_shape_lr30"])) == {
+        "--human-board-strength-table", "--human-board-seat-multipliers", "--human-board-ratchet-min-s",
+        "--human-board-resolve-pending"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    h = rc["human_shape_lr30"]
+    assert get(h, "--human-board-strength-table") == ["data/human_shape_base_l60.json"]
+    assert get(h, "--human-board-seat-multipliers") == ["0.5,0.7,0.9,1.1,1.3"]
+    assert get(h, "--human-board-ratchet-min-s") is None
+    assert get(h, "--human-board-resolve-pending") == ["3"]
+    assert get(h, "--human-board-ratchet-table") == ["data/human_reference_p50.json"]
+    assert get(h, "--lr") == ["3e-5"] and get(h, "--max-updates") == ["180"]
+    hs = docs["human_shape_lr30"]
+    assert hs["inputs"]["shape_base"]["path"] == "data/human_shape_base_l60.json"
+    assert "--human-board-resolve-pending 3" in hs["eval"]["ladder"]["args"]       # 修正口径的尺子
+    if _relative_files_present(hs):
+        assert baseline.check(hs, {}, hashes=True) == []

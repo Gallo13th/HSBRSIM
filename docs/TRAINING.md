@@ -106,6 +106,9 @@ MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002
 两次快照之间的 iteration 丢弃。`history.jsonl` 是追加式的：同一个目录里续训时，把超过快照的行移到备份文件，
 否则同一个 iteration 会有两行。
 
+已预注册、待启动的下一个块用 `data/baseline_human_shape_lr30.json`（D-20261124-14）：世界形状取人类曲线
+（基准表 `data/human_shape_base_l60.json` = 人类表 × 0.6，棘轮走到人类表），席位倍率 0.5–1.3，`--human-board-resolve-pending 3`。
+
 已经停用的清单：`data/baseline_relative_world.json`（相对对手世界 / 跑步机，W1 训练到 18.8M 时显著变差，
 D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
 （判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），

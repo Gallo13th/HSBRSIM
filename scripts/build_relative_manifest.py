@@ -18,7 +18,9 @@
   （D-20261124-11）。棘轮 stage 的第三段。
 - ``ratchet_f30_lr40`` / ``ratchet_f30_lr30``（``data/baseline_ratchet_f30_lr40.json`` / ``…_lr30.json``）：世界同
   ``ratchet10_floor30``，学习率 4e-5 / 3e-5、按块长退火，从快照以 fresh optimizer 起新块（D-20261124-12）。
-  4e-5 的冒烟偏热，块用 ``ratchet_f30_lr30``（现行试跑）。
+  4e-5 的冒烟偏热，块用 ``ratchet_f30_lr30``。
+- ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``，现行试跑）：世界形状取人类曲线（基准表 = 人类表 × 0.6，
+  棘轮的上端 = 人类表），注入前先清掉待定选择，学习率 3e-5（D-20261124-14）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -221,6 +223,35 @@ DIFF_RATCHET_F30_LR30: Dict[str, Dict[str, Any]] = {
                "（30M decisions，约 18 万一个 iteration）"},
 }
 
+#: ``human_shape_lr30``（D-20261124-14）：训练世界的形状直接取人类曲线。基准表 = 人类表 × 0.6，棘轮的上端 = 人类表，
+#: 所以参考表 = 人类表 × 0.6^(1−s)（s 从 0 走到 1，倍数从 0.6 走到 1）；席位倍率围绕基准表 0.5–1.3；
+#: 注入前先清掉席位待定的选择（t6、t9 的注入才进得去）；学习率 3e-5、按块长退火。
+#: 与 ratchet_f30_lr30 的差别：基准表、席位倍率、去掉 s 的下限（它只在 ``DIFF_RATCHET10_F30`` 里加过，
+#: 不在 SOTA 的命令里，所以是「不加」而不是「删掉」）、加 --human-board-resolve-pending。
+DIFF_HUMAN_SHAPE_LR30: Dict[str, Dict[str, Any]] = {
+    **{k: v for k, v in DIFF_RATCHET10_F30.items() if k != "--human-board-ratchet-min-s"},
+    "--human-board-strength-table": {
+        "new": ["data/human_shape_base_l60.json"],
+        "why": "基准表换成人类形状：人类强度表 × 0.6（scripts/build_human_shape_table.py）。旧的基准表是旧封顶世界里对手的"
+               "实际强度，t8 比人类中位数高、t10 以后远低于人类中位数，形状与目标不一致；对数插值的棘轮只能一点一点把它"
+               "拉向人类。ℓ0 = 0.6 取自修正口径下 learner 的 L50 约 0.55（7 席均匀）：席位倍率的均值是 0.9，"
+               "平均席位 ≈ 0.54 × 人类，learner 开局在真实席位的中间"},
+    "--human-board-seat-multipliers": {
+        "new": ["0.5,0.7,0.9,1.1,1.3"],
+        "why": "席位倍率围绕基准表 0.5–1.3（均值 0.9）：最弱席位 0.3 × 人类、最强 0.78 × 人类。早期回合（t3–t9）比现行世界"
+               "松（learner 已经能赢），t11 起每个席位都远强于它——压力落在它最缺的地方"},
+    "--human-board-resolve-pending": {
+        "new": ["3"],
+        "why": "注入前先清掉席位待定的选择（D-20261124-13）：t6 与 t9 的注入从 0% 到接近 100%。不开的话对手在 t9 带着"
+               "t8 的战团打，人类曲线在 t9 的翻倍从来没有加上过（修正口径下 SOTA 的 L50 从 0.63 降到 0.54）"},
+    "--lr": dict(DIFF_RATCHET_F30_LR30["--lr"]),
+    "--max-updates": dict(DIFF_RATCHET_F30_LR30["--max-updates"]),
+}
+
+#: 修正口径的评测阶梯（注入前清掉待定选择）：D-20261124-13 起的主尺子。参照由变体自己给。
+HUMAN_LADDER_RP3_ARGS = ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
+                         "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3")
+
 #: 评测阶梯：默认沿用清单里的旧封顶阶梯；变体可以用 ``ladder`` 覆盖。
 DEFAULT_LADDER_ARGS = "--levels 0.5,1,2,4 --compare runs/eval_v2/d0_ladder/ladder.json"
 
@@ -344,6 +375,31 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "进度看 7 席人类阶梯与 scripts/human_gap.py；训练世界里的名次对对手强度不敏感",
         ],
         "ladder": HUMAN_LADDER,
+    },
+    "human_shape_lr30": {
+        "out": "data/baseline_human_shape_lr30.json", "diff": DIFF_HUMAN_SHAPE_LR30,
+        "name": "human_shape_lr30",
+        "new_inputs": {
+            **_RATCHET_INPUTS,
+            "shape_base": (
+                "data/human_shape_base_l60.json",
+                "人类形状的基准表：人类强度表 × 0.6（scripts/build_human_shape_table.py 生成）；棘轮的起点"),
+        },
+        "summary": ("人类形状的对手世界 + 大批量 + 学习率 3e-5：人类席的参考表 = 人类强度表 × 0.6^(1−s)（5 个席位是它的"
+                    "0.5–1.3 倍），注入前先清掉席位待定的选择，learner 连续 10 个 iteration 的平均名次不高于 4.0 时 s 加 0.05；"
+                    "从一个快照以 fresh optimizer 起新块，30M decisions（学习率退火到一半）"),
+        "decision": "docs/DECISIONS.md D-20261124-12（学习率）、D-20261124-13（注入前清待定选择）、D-20261124-14（本清单与预注册）",
+        "status": "试跑：世界形状与尺子一致（人类曲线），检验升本能不能变成强度",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "reference": ("修正口径的 7 席人类阶梯：参照是这个块的起点（lr 3e-5 那一块的终点）在同一口径下的阶梯；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
     },
     "fixed": {
         "out": "data/baseline_fixed_reference.json", "diff": DIFF_FIXED,

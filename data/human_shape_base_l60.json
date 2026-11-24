@@ -1,0 +1,32 @@
+{
+  "schema": "hsbg.relative_world_strength_table",
+  "version": 1,
+  "turns": {
+    "1": 1.8,
+    "2": 3.0,
+    "3": 9.0,
+    "4": 15.6,
+    "5": 28.8,
+    "6": 46.2,
+    "7": 78.6,
+    "8": 159.6,
+    "9": 327.9,
+    "10": 677.1,
+    "11": 1321.8,
+    "12": 2674.8,
+    "13": 5799.9,
+    "14": 12681.6,
+    "15": 15909.6,
+    "16": 11577.6,
+    "17": 13591.8
+  },
+  "meta": {
+    "kind": "human_shape_base_table",
+    "generator": "scripts/build_human_shape_table.py",
+    "created_at": "2026-11-24T23:34:49",
+    "definition": "turns[t] = 人类强度表 × 0.6：10k+ MMR 玩家回合末战团 Σ(攻击 + 生命) 的中位数乘起点倍数；棘轮的上端是同一张人类表（倍数 1.0）",
+    "source": "data/human_reference_p50.json",
+    "source_sha256": "2deaf271f3100e73c8cffa2559b8489902675c2eb8a3845ee56a95a4a3c986f4",
+    "base_level": 0.6
+  }
+}
