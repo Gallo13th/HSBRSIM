@@ -12,7 +12,10 @@
   永不下调（D-20261124-11）。判定窗口 20 个 iteration。只跑了 iteration 361–381（``s`` 一直是 0）就被
   ``ratchet10`` 接替：从 58M 的快照起 learner 在基准世界里名次 3.85，离阈值 4.0 有余量，20 轮的窗口会让它在
   已经能通过的强度上多等 20 轮。文件保持那一段启动时的字节（BLOCK_INFO.txt 记了它的 sha256）。
-- ``ratchet10``（``data/baseline_ratchet10.json``，现行）：与 ``ratchet`` 只差判定窗口（10 个 iteration）。
+- ``ratchet10``（``data/baseline_ratchet10.json``）：与 ``ratchet`` 只差判定窗口（10 个 iteration）。棘轮 stage 的
+  第二段（iteration 381–440），``s`` 停在 0.15。
+- ``ratchet10_floor30``（``data/baseline_ratchet10_floor30.json``，现行）：与 ``ratchet10`` 只差 ``s`` 的下限 0.30
+  （D-20261124-11）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -22,7 +25,7 @@
 
   python scripts/build_relative_manifest.py                          # 写出 treadmill 清单
   python scripts/build_relative_manifest.py --variant fixed          # 写出 fixed 清单
-  python scripts/build_relative_manifest.py --variant ratchet10      # 写出 ratchet10 清单（现行）
+  python scripts/build_relative_manifest.py --variant ratchet10_floor30   # 写出 ratchet10_floor30 清单（现行）
   python scripts/build_relative_manifest.py --variant fixed --check  # 用同一套规则重算，要求与已有文件逐项相等
 """
 
@@ -172,8 +175,30 @@ DIFF_RATCHET10: Dict[str, Dict[str, Any]] = {
                "（误判一次 = 多走一小步 0.05，t14 的参考强度乘 1.14）"},
 }
 
+#: ``ratchet10_floor30`` = ratchet10 + ``s`` 的下限 0.30（棘轮 stage 中途的干预，D-20261124-11）。
+DIFF_RATCHET10_F30: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET10,
+    "--human-board-ratchet-min-s": {
+        "new": ["0.30"],
+        "why": "s 的下限 0.30：续训时落盘的 s（0.15）低于它就抬上去。名次门槛对对手强度不敏感（对手参考表从基准表抬到"
+               "人类中位数，训练世界里的平均名次只差 0.18），棘轮停在 0.15——那里 3 级战团打磨一下就够。"
+               "0.30 时最弱的注入席位（0.7 倍）在 t12 / t14 比 learner 当时的强度中位数高约 9% / 19%，"
+               "次弱席位（0.9 倍）高约 40% / 53%：再往上要升本才够得着；而 s ≥ 0.35 之后胜率 ≤ 1.3%、"
+               "活过 t15 ≤ 12%，奖励对「更强一点」的区分度开始消失"},
+}
+
 #: 评测阶梯：默认沿用清单里的旧封顶阶梯；变体可以用 ``ladder`` 覆盖。
 DEFAULT_LADDER_ARGS = "--levels 0.5,1,2,4 --compare runs/eval_v2/d0_ladder/ladder.json"
+
+#: 棘轮变体的评测阶梯：人类参照的 7 席版（D-20261124-11）。
+HUMAN_LADDER = {
+    "script": "scripts/eval_ladder.py",
+    "args": ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
+             "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 "
+             "--compare runs/eval_v2/d0_human7/ladder.json"),
+    "reference": ("人类强度表 data/human_reference_p50.json（10k+ MMR 玩家回合末战团强度的中位数）；"
+                  "7 席全部注入。5 席版（2 席弱 bot）在 SOTA 上就饱和（L50 0.97），不要用"),
+}
 
 #: 两个棘轮变体共用的输入：基准表（下端）与人类强度表（上端）。
 _RATCHET_INPUTS = {
@@ -238,14 +263,25 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "阶段末要同时报 tier_ge4_ratio / upgrades_per_game_mean（留出集面板）与逐回合强度比值"
             "（scripts/human_gap.py）",
         ],
-        "ladder": {
-            "script": "scripts/eval_ladder.py",
-            "args": ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
-                     "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 "
-                     "--compare runs/eval_v2/d0_human7/ladder.json"),
-            "reference": ("人类强度表 data/human_reference_p50.json（10k+ MMR 玩家回合末战团强度的中位数）；"
-                          "7 席全部注入。5 席版（2 席弱 bot）在 SOTA 上就饱和（L50 0.97），不要用"),
-        },
+        "ladder": HUMAN_LADDER,
+    },
+    "ratchet10_floor30": {
+        "out": "data/baseline_ratchet10_floor30.json", "diff": DIFF_RATCHET10_F30,
+        "name": "ratchet10_floor30",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "summary": ("固定参考 × 倍率 + 大批量 + 棘轮（判定窗口 10 轮，s 的下限 0.30）：与 ratchet10 相同，"
+                    "另加下限——续训时 s 至少 0.30，之后 learner 连续 10 个 iteration 的平均名次不高于 4.0 时再上调 0.05，"
+                    "上限 1.0，永不下调"),
+        "decision": "docs/DECISIONS.md D-20261124-10（fixed 的配方与结果）、D-20261124-11（棘轮、窗口与下限）",
+        "status": ("现行：棘轮 stage 的第三段。第一段 ratchet（窗口 20，iteration 361–380）、第二段 ratchet10（窗口 10，"
+                   "381–440，s 停在 0.15）之后，从 runs/fr_stage_100m/snapshots/step_000441 精确续训到 100M"),
+        "notes": [
+            "s = 0 时与 fixed 清单的世界逐位相同（基准表原样拷贝）；s 的下限只在续训或启动时把 s 抬到 0.30，"
+            "之后只升不降",
+            "训练世界里的名次同时是棘轮的判据和监控量，但它对对手强度不敏感；进度看 7 席人类阶梯与逐回合强度比值",
+            "learner 的酒馆等级整局停在 3 级；阶段末要同时报 tier_ge4_ratio / upgrades_per_game_mean 与 scripts/human_gap.py",
+        ],
+        "ladder": HUMAN_LADDER,
     },
     "fixed": {
         "out": "data/baseline_fixed_reference.json", "diff": DIFF_FIXED,

@@ -336,10 +336,14 @@ def test_check_relative_world_args_accepts_the_manifest_and_rejects_misuse(tmp_p
                         (dict(ratchet_step=0.0), "--human-board-ratchet-step"),
                         (dict(ratchet_max_s=1.2), "--human-board-ratchet-max-s"),
                         (dict(ratchet_s0=0.5, ratchet_max_s=0.3), "--human-board-ratchet-s0"),
+                        (dict(ratchet_min_s=1.2), "--human-board-ratchet-min-s"),
+                        (dict(ratchet_min_s=0.5, ratchet_max_s=0.3), "--human-board-ratchet-min-s"),
                         (dict(ratchet_table=str(tmp_path / "nope.json")), "文件不存在"),
                         (dict(ratchet_table=str(not_table)), "不是强度表")):
         errs = bad(halflife=0.0, **{"ratchet_table": rt, **over_})
         assert len(errs) == 1 and frag in errs[0], (over_, errs)
+    assert bad(ratchet_table=rt, halflife=0.0, ratchet_min_s=0.3) == []       # 下限在 [0, 上限] 内：合法
+    assert any("只在给了 --human-board-ratchet-table" in e for e in bad(halflife=0.0, ratchet_min_s=0.3))
     # 锚（绝对下限表）：只在目标强度模式下生效；文件要存在且是强度表
     fl = tmp_path / "floor.json"
     RW.save_table(str(fl), {10: 500.0})
@@ -595,3 +599,54 @@ def test_ratchet_without_ranks_in_batch_is_a_noop():
     info = tm.observe(batch_of({g: {10: 500} for g in range(10)}))          # 合成 batch 没有 ranks
     assert "learner_rank" not in info and tm.s == 0.0 and tm.rank_window == []
     assert tm.history_entry(info)["ratchet"]["window_iters"] == 0
+
+
+def test_ratchet_floor_applies_on_start_and_on_resume(tmp_path):
+    """``ratchet_min_s``：启动时 s 不低于下限；续训时落盘的 s 低于下限就抬上去、旧窗口作废、记一条 floor 事件。"""
+    kw = dict(halflife_iters=0.0, ratchet_human=HUMAN, ratchet_every=3)
+    tm0 = RW.StrengthTreadmill(BASE, **kw)                                  # 默认 0：什么都不变
+    assert tm0.s == 0.0 and tm0.ratchet_events == [] and tm0.params()["ratchet_min_s"] == 0.0
+    # 启动：初值 0、下限 0.3 → s = 0.3，表是 base^0.7 × human^0.3
+    tm = RW.StrengthTreadmill(BASE, **kw, ratchet_min_s=0.3)
+    assert tm.s == pytest.approx(0.3) and len(tm.ratchet_events) == 1
+    ev = tm.ratchet_events[0]
+    assert ev["kind"] == "floor" and ev["s_before"] == 0.0 and ev["s_after"] == pytest.approx(0.3)
+    assert ev["games"] == 0 and ev["mean_rank"] is None and ev["raised"] is True
+    assert tm.params()["ratchet_min_s"] == pytest.approx(0.3)
+    eff = tm.effective_table()
+    for t in HUMAN:
+        assert eff[t] == pytest.approx(BASE[t] ** 0.7 * HUMAN[t] ** 0.3, rel=1e-12)
+    # 落盘的 s 高于下限：不动、不记事件
+    tm_hi = RW.StrengthTreadmill(BASE, **kw, ratchet_s0=0.6)
+    back = RW.StrengthTreadmill.load(tm_hi.save(str(tmp_path / "hi.json")), **kw, ratchet_min_s=0.3)
+    assert back.s == pytest.approx(0.6) and back.ratchet_events == []
+    # 续训：落盘的 s = 0.1（低于下限），窗口里攒了 2 轮 → 抬到 0.3，窗口清空，记 floor 事件
+    games = {g: {10: 500, 12: 900} for g in range(30)}
+    tm_lo = RW.StrengthTreadmill(BASE, **kw, ratchet_s0=0.1)
+    tm_lo.observe(_ranked(games, {g: 1 for g in games}))
+    tm_lo.observe(_ranked(games, {g: 1 for g in games}))
+    path = tm_lo.save(str(tmp_path / "lo.json"))
+    same = RW.StrengthTreadmill.load(path, **kw)                            # 不给下限：原样恢复
+    assert same.s == pytest.approx(0.1) and same.rank_window == [(30, 30.0), (30, 30.0)]
+    up = RW.StrengthTreadmill.load(path, **kw, ratchet_min_s=0.3)
+    assert up.s == pytest.approx(0.3) and up.rank_window == [] and up.observations == 2
+    assert [e.get("kind", "check") for e in up.ratchet_events] == ["floor"]
+    assert up.ratchet_events[0]["observation"] == 2
+    # 抬过之后照常判定：窗口要重新攒满 3 轮；赢 → 按整数步 +0.05
+    info = up.observe(_ranked(games, {g: 1 for g in games}))["learner_rank"]
+    assert info["window_iters"] == 1 and "check" not in info
+    up.observe(_ranked(games, {g: 1 for g in games}))
+    info = up.observe(_ranked(games, {g: 1 for g in games}))["learner_rank"]
+    assert info["check"]["raised"] is True and up.s == pytest.approx(0.35)
+    # 再落盘再读：s 已高于下限，不重复记 floor 事件
+    again = RW.StrengthTreadmill.load(up.save(str(tmp_path / "up.json")), **kw, ratchet_min_s=0.3)
+    assert again.s == pytest.approx(0.35)
+    assert [e.get("kind", "check") for e in again.ratchet_events] == ["floor", "check"]
+    h = again.history_entry(again.last_info)
+    assert h["ratchet"]["s"] == pytest.approx(0.35) and h["ratchet"]["checks"] == 2
+    # 参数校验
+    for bad in (dict(ratchet_min_s=1.2), dict(ratchet_min_s=-0.1)):
+        with pytest.raises(ValueError, match="ratchet_min_s"):
+            RW.StrengthTreadmill(BASE, **kw, **bad)
+    with pytest.raises(ValueError, match="只在棘轮模式下有效"):
+        RW.StrengthTreadmill(BASE, halflife_iters=0.0, ratchet_min_s=0.3)

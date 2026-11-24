@@ -2022,6 +2022,9 @@ def main() -> int:
     ap.add_argument("--human-board-ratchet-step", type=float, default=0.05, help="每次上调的 s 增量；默认 0.05")
     ap.add_argument("--human-board-ratchet-max-s", type=float, default=1.0, help="s 的上限；默认 1.0（人类强度）")
     ap.add_argument("--human-board-ratchet-s0", type=float, default=0.0, help="s 的初值；默认 0（与基准表逐位相同）")
+    ap.add_argument("--human-board-ratchet-min-s", type=float, default=0.0,
+                    help="s 的下限：启动与续训时 s 至少是这个值（课程中途把世界抬到某个强度）；"
+                         "续训时落盘的 s 低于它就抬上去、没判定的窗口作废，并在判定记录里记一条 kind=floor。默认 0")
     ap.add_argument("--human-board-strength-floor", default="",
                     help="绝对下限表（{turn: 强度} 的 JSON，如 scripts/build_strength_floor.py 的产物）："
                          "给了之后交给采集的表逐回合取 max(滑动的表, 下限)。纯跑步机的目标取 learner 自己的"
@@ -2861,6 +2864,7 @@ def main() -> int:
         ratchet_step=float(args.human_board_ratchet_step),
         ratchet_max_s=float(args.human_board_ratchet_max_s),
         ratchet_s0=float(args.human_board_ratchet_s0),
+        ratchet_min_s=float(args.human_board_ratchet_min_s),
         use_checkpoint=int(args.frozen_seats_use_checkpoint),
         frozen_opponent=str(args.frozen_opponent), frozen_seats=int(args.frozen_seats))
     for _e in _rw_errs:
@@ -3815,6 +3819,7 @@ def main() -> int:
             ratchet_human=_rw_human, ratchet_every=int(args.human_board_ratchet_every),
             ratchet_rank=float(args.human_board_ratchet_rank), ratchet_step=float(args.human_board_ratchet_step),
             ratchet_max_s=float(args.human_board_ratchet_max_s), ratchet_s0=float(args.human_board_ratchet_s0),
+            ratchet_min_s=float(args.human_board_ratchet_min_s),
             norm_mean=norm_mean, norm_std=norm_std, seat=0)
         print(f"[relative-world] on：table={_rw_src}（{_rw_kind}，{len(_rw_treadmill.table)} 个回合，"
               f"sha={_rw_treadmill.sha()}）；乘数={list(_rw_mults)} 置换={int(args.human_board_seat_mult_shuffle)}；"
@@ -3825,7 +3830,9 @@ def main() -> int:
               f"{args.human_board_strength_floor or '无'}；棘轮="
               + (f"on（人类表 {args.human_board_ratchet_table}，s={_rw_treadmill.s:g}，"
                  f"每 {int(args.human_board_ratchet_every)} 轮、平均名次 ≤ {args.human_board_ratchet_rank:g} 时 "
-                 f"+{args.human_board_ratchet_step:g}，上限 {args.human_board_ratchet_max_s:g}）"
+                 f"+{args.human_board_ratchet_step:g}，上限 {args.human_board_ratchet_max_s:g}"
+                 + (f"，下限 {args.human_board_ratchet_min_s:g}" if float(args.human_board_ratchet_min_s) > 0.0 else "")
+                 + "）"
                  if _rw_treadmill.ratchet else "off")
               + f"；冻结席 use_checkpoint="
               f"{int(args.frozen_seats_use_checkpoint)}；盘面 split={args.human_board_split or '不筛选'}",

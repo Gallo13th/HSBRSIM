@@ -331,3 +331,27 @@ def test_ratchet10_manifest_differs_from_ratchet_by_the_window_only(manifest):
     assert "--compare runs/eval_v2/d0_human7/ladder.json" in lad
     if _relative_files_present(r10):
         assert baseline.check(r10, {}, hashes=True) == []
+
+
+def test_ratchet10_floor30_manifest_differs_from_ratchet10_by_the_floor_only(manifest):
+    """ratchet10_floor30（棘轮 stage 的第三段）= ratchet10 + s 的下限 0.30，只差一个参数。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet10", "ratchet10_floor30")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+        assert d["recipe"]["allowed_overrides"] == manifest["recipe"]["allowed_overrides"]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet10"], rc["ratchet10_floor30"])) == {"--human-board-ratchet-min-s"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc["ratchet10_floor30"], "--human-board-ratchet-min-s") == ["0.30"]
+    assert get(rc["ratchet10_floor30"], "--human-board-ratchet-every") == ["10"]
+    assert get(rc["ratchet10_floor30"], "--human-board-ratchet-max-s") == ["1.0"]
+    f30 = docs["ratchet10_floor30"]
+    assert f30["inputs"] == docs["ratchet10"]["inputs"] and f30["files"] == docs["ratchet10"]["files"]
+    assert f30["recipe"]["env"] == docs["ratchet10"]["recipe"]["env"] and f30["eval"] == docs["ratchet10"]["eval"]
+    if _relative_files_present(f30):
+        assert baseline.check(f30, {}, hashes=True) == []

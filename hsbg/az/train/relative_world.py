@@ -116,6 +116,7 @@ class StrengthTreadmill:
       中位数（见模块说明）；
     - 可选的绝对下限 ``floor``：交给采集的表逐回合取 ``max(滑动的表, 下限)``（见模块说明）；
     - 可选的棘轮 ``ratchet_human``（需要固定基准表）：参考表 = base^(1−s) × human^s，``s`` 只升不降（见模块说明）；
+      ``ratchet_min_s`` 是 ``s`` 的下限（启动与续训时都生效）；
     - ``save`` / :meth:`load`：原子落盘与续训恢复（文件格式见 :func:`save_table`；下限是配置，不进落盘的表）。
     """
 
@@ -125,6 +126,7 @@ class StrengthTreadmill:
                  floor: Any = None,
                  ratchet_human: Any = None, ratchet_every: int = 20, ratchet_rank: float = 4.0,
                  ratchet_step: float = 0.05, ratchet_max_s: float = 1.0, ratchet_s0: float = 0.0,
+                 ratchet_min_s: float = 0.0,
                  norm_mean: Any = None, norm_std: Any = None, seat: int = 0):
         if int(pool_iters) < 1:
             raise ValueError(f"pool_iters 需要 ≥ 1，得到 {pool_iters!r}")
@@ -150,6 +152,7 @@ class StrengthTreadmill:
         self.ratchet_rank = float(ratchet_rank)
         self.ratchet_step = float(ratchet_step)
         self.ratchet_max_s = float(ratchet_max_s)
+        self.ratchet_min_s = float(ratchet_min_s)
         self.s = float(ratchet_s0)
         if self.ratchet:
             if not self.fixed:
@@ -164,8 +167,13 @@ class StrengthTreadmill:
                 raise ValueError(f"ratchet_max_s 需要在 [0, 1]，得到 {ratchet_max_s!r}")
             if not (0.0 <= self.s <= self.ratchet_max_s):
                 raise ValueError(f"ratchet_s0 需要在 [0, ratchet_max_s]，得到 {ratchet_s0!r}")
+            if not (0.0 <= self.ratchet_min_s <= self.ratchet_max_s):
+                raise ValueError(f"ratchet_min_s 需要在 [0, ratchet_max_s]，得到 {ratchet_min_s!r}")
+        elif self.ratchet_min_s != 0.0:
+            raise ValueError(f"ratchet_min_s 只在棘轮模式下有效（需要 ratchet_human），得到 {ratchet_min_s!r}")
         self.rank_window: List[Tuple[int, float]] = []       # 窗口里每个 iteration 的 (局数, 名次和)
         self.ratchet_events: List[Dict[str, Any]] = []
+        self._apply_floor()            # 初值低于下限时从下限起（没有可清的窗口，只记事件）
         self.norm_mean = norm_mean
         self.norm_std = norm_std
         self.seat = int(seat)
@@ -206,6 +214,21 @@ class StrengthTreadmill:
                 info["learner_rank"] = self.last_rank
         return info
 
+    def _apply_floor(self) -> bool:
+        """``s`` 的下限：低于 ``ratchet_min_s`` 就抬到下限，记一条 ``kind="floor"`` 的事件，
+        并清空没判定的窗口（窗口里的局是在旧表下采集的，名次不能与新表下的混在一起）。返回是否抬过。
+        """
+        if not self.ratchet or self.s >= self.ratchet_min_s - 1e-12:
+            return False
+        before = float(self.s)
+        self.s = float(self.ratchet_min_s)
+        self.rank_window = []
+        # 构造时 observations 还没初始化（第一次观测之前的下限），用 getattr
+        self.ratchet_events.append({"observation": int(getattr(self, "observations", 0)), "games": 0,
+                                    "mean_rank": None, "s_before": before, "s_after": float(self.s),
+                                    "raised": True, "kind": "floor"})
+        return True
+
     def _ratchet_observe(self, batch: Any) -> Optional[Dict[str, Any]]:
         """棘轮一步：把本轮 learner 的终局名次记进窗口；窗口满了就判定是否上调 ``s``。
 
@@ -245,6 +268,7 @@ class StrengthTreadmill:
                 nxt = (math.floor(self.s / self.ratchet_step + 0.5) + 1) * self.ratchet_step
                 self.s = float(min(self.ratchet_max_s, nxt))
                 ev.update(s_after=self.s, raised=bool(self.s > ev["s_before"] + 1e-12))
+            self._apply_floor()         # 常规情况下是空操作（s 不会低于下限）
             self.ratchet_events.append(ev)
             self.rank_window = []
             info["check"] = ev
@@ -383,7 +407,8 @@ class StrengthTreadmill:
                 "cold_max_rel_change": self.cold_max_rel_change,
                 "floor_turns": len(self.floor) if self.floor else 0,
                 **({"ratchet_every": self.ratchet_every, "ratchet_rank": self.ratchet_rank,
-                    "ratchet_step": self.ratchet_step, "ratchet_max_s": self.ratchet_max_s}
+                    "ratchet_step": self.ratchet_step, "ratchet_max_s": self.ratchet_max_s,
+                    "ratchet_min_s": self.ratchet_min_s}
                    if self.ratchet else {})}
 
     # ── 落盘 ──────────────────────────────────────────────────────────
@@ -412,6 +437,7 @@ class StrengthTreadmill:
             tm.s = float(rs.get("s", tm.s))
             tm.rank_window = [(int(n), float(sm)) for n, sm in (rs.get("window") or [])]
             tm.ratchet_events = [dict(e) for e in (rs.get("events") or [])]
+            tm._apply_floor()        # 下限高于落盘的 s（课程中途抬下限）：抬上去，旧窗口作废
         return tm
 
 
@@ -456,7 +482,8 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
                               frozen_seats: int = 0,
                               ratchet_table: str = "", ratchet_every: int = 20,
                               ratchet_rank: float = 4.0, ratchet_step: float = 0.05,
-                              ratchet_max_s: float = 1.0, ratchet_s0: float = 0.0) -> List[str]:
+                              ratchet_max_s: float = 1.0, ratchet_s0: float = 0.0,
+                              ratchet_min_s: float = 0.0) -> List[str]:
     """训练入口里相对对手世界参数的校验，返回错误列表（空 = 通过）。
 
     目标强度模式关闭、乘数与置换都没给、``use_checkpoint=0`` 时恒通过（默认路径不设限）。
@@ -499,6 +526,8 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
             errs.append(f"--human-board-ratchet-max-s 需要在 [0, 1]，得到 {ratchet_max_s!r}")
         elif not (0.0 <= float(ratchet_s0) <= float(ratchet_max_s)):
             errs.append(f"--human-board-ratchet-s0 需要在 [0, --human-board-ratchet-max-s]，得到 {ratchet_s0!r}")
+        if not (0.0 <= float(ratchet_min_s) <= float(ratchet_max_s)):
+            errs.append(f"--human-board-ratchet-min-s 需要在 [0, --human-board-ratchet-max-s]，得到 {ratchet_min_s!r}")
         if not os.path.isfile(rpath):
             errs.append(f"--human-board-ratchet-table 文件不存在: {rpath}")
         else:
@@ -506,6 +535,8 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
                 load_table(rpath)
             except (ValueError, OSError, json.JSONDecodeError) as exc:
                 errs.append(f"--human-board-ratchet-table 不是强度表: {rpath}（{exc}）")
+    elif float(ratchet_min_s) != 0.0:
+        errs.append("--human-board-ratchet-min-s 只在给了 --human-board-ratchet-table 时生效")
     if table_on:
         if not (str(human_boards or "").strip() and float(human_board_p) > 0.0):
             errs.append("--human-board-strength-table 需要人类盘面注入：--human-boards 与 --human-board-p > 0")
