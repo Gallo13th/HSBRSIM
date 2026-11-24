@@ -54,7 +54,7 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_f30_lr40.json`（学习率 4e-5 的新块，D-20261124-12）；棘轮 stage 的续训用的是
+现行试跑是 `data/baseline_ratchet_f30_lr30.json`（学习率 3e-5 的新块，D-20261124-12）；棘轮 stage 的续训用的是
 `data/baseline_ratchet10_floor30.json`。两者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
 固定参考的配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
 （`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
@@ -70,7 +70,7 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
   `--human-board-ratchet-min-s 0.30` 是 `s` 的下限：启动与续训时 `s` 至少是 0.30。
   `s` 与没判定的窗口随表落在 `<OUT>/strength_table.json` 的 `meta.ratchet_state`，续训时自动恢复。
 - **学习率**：`--lr` 只在 fresh optimizer（`TS` 留空）时生效——续训从 `trainer.pt` 恢复优化器与调度器，改 `--lr` 没有用。
-  lr 1.2e-5 时每步的步后 KL 只有 3e-5–9e-5（74M decisions 累计 0.028 nats），策略几乎不动；现行试跑用 4e-5，
+  lr 1.2e-5 时每步的步后 KL 只有 3e-5–9e-5（74M decisions 累计 0.028 nats），策略几乎不动；现行试跑用 3e-5（4e-5 的冒烟偏热），
   `--max-updates 180` 让学习率在 30M 的块里退火到一半。
 - **训练世界里的名次对对手强度不敏感**（对手参考表从基准表抬到人类中位数，平均名次只差 0.18）：它只是棘轮的判据，
   不是进度。进度看 7 席人类阶梯与 `scripts/human_gap.py`。

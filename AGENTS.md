@@ -13,8 +13,8 @@
 > **目标与尺子**（2026-11-24 晚，项目所有者，`DECISIONS.md` D-20261124-11）：只关心让强度逼近人类高手。
 > 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`）与
 > `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
-> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮（`s` 有下限 0.30），学习率 4e-5 的新块
-> （`data/baseline_ratchet_f30_lr40.json`，`runs/lr40_30m`）。此前的大批量线 74M decisions 只让策略动了 0.028 nats（D-20261124-12）。
+> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮（`s` 有下限 0.30），学习率 3e-5 的新块
+> （`data/baseline_ratchet_f30_lr30.json`，`runs/lr30_30m`）。此前的大批量线 74M decisions 只让策略动了 0.028 nats（D-20261124-12）。
 
 ## 1. 目录
 
