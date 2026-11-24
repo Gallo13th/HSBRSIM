@@ -54,7 +54,7 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行清单是 `data/baseline_ratchet10.json`；它 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
+现行清单是 `data/baseline_ratchet10_floor30.json`；它 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
 固定参考的配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
 （`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
 `derived_from.diff_from_sota` 的 22 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-10）。
@@ -63,20 +63,23 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
   5 个席位分别是它的 0.7 / 0.9 / 1.1 / 1.3 / 1.5 倍，每局打乱。参考表不依赖 learner。
 - **批量**：一个 iteration 768 局，只走一步（约 16 万个决策）；lr 1.2e-5；无流水线；
   每个 iteration 更新前重热 critic 头。
-- **棘轮**（`ratchet10` 多出来的 5 个参数）：交给采集的参考表在基准表与人类强度表
+- **棘轮**（`ratchet10_floor30` 多出来的 6 个参数）：交给采集的参考表在基准表与人类强度表
   （`data/human_reference_p50.json`）之间逐回合按对数插值，`表[t] = 基准[t]^(1−s) × 人类[t]^s`。
   learner 连续 10 个 iteration 的平均终局名次 ≤ 4.0 时 `s` 加 0.05，上限 1.0，**永不下调**；`s = 0` 与固定参考逐位相同。
+  `--human-board-ratchet-min-s 0.30` 是 `s` 的下限：启动与续训时 `s` 至少是 0.30。
   `s` 与没判定的窗口随表落在 `<OUT>/strength_table.json` 的 `meta.ratchet_state`，续训时自动恢复。
+- **训练世界里的名次对对手强度不敏感**（对手参考表从基准表抬到人类中位数，平均名次只差 0.18）：它只是棘轮的判据，
+  不是进度。进度看 7 席人类阶梯与 `scripts/human_gap.py`。
 - **基线没有变**：SOTA 配方仍是 `data/baseline_sota.json`；所有配对比较都以 SOTA 的面板为参照。
 
 ```bash
-MANIFEST=data/baseline_ratchet10.json bash scripts/train_baseline.sh --check
-MANIFEST=data/baseline_ratchet10.json OUT=runs/x SEED=220002 bash scripts/train_baseline.sh --dry-run
+MANIFEST=data/baseline_ratchet10_floor30.json bash scripts/train_baseline.sh --check
+MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/x SEED=220002 bash scripts/train_baseline.sh --dry-run
 
 # 精确续训（从某个快照接着跑；同目录续训要 FORCE=1，launcher 只拒绝「非空 OUT」这一种情况）
-MANIFEST=data/baseline_ratchet10.json OUT=runs/fr_stage_100m SEED=220002 \
-  CK=runs/fr_stage_100m/snapshots/step_000381/model.pt TS=runs/fr_stage_100m/snapshots/step_000381/trainer.pt \
-  STOP_DECISIONS=37253842 MINUTES=480 GPUS=4,5 DEVICE=cuda:6 EVAL_DEVICE=cuda:7 FORCE=1 \
+MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002 \
+  CK=runs/fr_stage_100m/snapshots/step_000441/model.pt TS=runs/fr_stage_100m/snapshots/step_000441/trainer.pt \
+  STOP_DECISIONS=27803900 MINUTES=480 GPUS=4,5 DEVICE=cuda:6 EVAL_DEVICE=cuda:7 FORCE=1 \
   bash scripts/train_baseline.sh
 ```
 
@@ -88,16 +91,18 @@ MANIFEST=data/baseline_ratchet10.json OUT=runs/fr_stage_100m SEED=220002 \
 - `[relative-world] iter i 表 sha=… 棘轮 s=… 名次 …（窗口 k 轮）`：`名次` 是本轮 learner 的训练世界平均名次
   （history 里是 `relative_world.learner_rank_mean`），窗口满 10 轮时 ≤ 4.0 就会看到 `s` 上调、sha 变化。
   同一行后面是逐回合的「表值（learner 中位，n）」；晚回合的 n 小是幸存者，不要当成强度。
+  下限把 `s` 抬上去时，`strength_table.json` 的判定记录里会多一条 `kind: "floor"`。
 - 快照在 `<OUT>/snapshots/step_<iteration>/model.pt`，每 20 个 iteration 一个。
 
 中途要停就对准快照：先确认 `snapshots/step_XXXXXX/{model.pt,trainer.pt}` 都已落盘，再给 trainer 发 `SIGTERM`
 （`SIGINT` 停不住，它在等采集）。launcher 会在 trainer 退出后收掉采集子进程；重启时从最新的快照续训，
-两次快照之间的 iteration 丢弃。
+两次快照之间的 iteration 丢弃。`history.jsonl` 是追加式的：同一个目录里续训时，把超过快照的行移到备份文件，
+否则同一个 iteration 会有两行。
 
 已经停用的清单：`data/baseline_relative_world.json`（相对对手世界 / 跑步机，W1 训练到 18.8M 时显著变差，
 D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
-（判定窗口 20 轮，只跑了 iteration 361–380），由 `ratchet10` 接替；`data/baseline_fixed_reference.json`
-是 20M pilot 与前 59M 用的配方。
+（判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），
+都由 `ratchet10_floor30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
 
 ## 2. 判定是否刷新 SOTA
 

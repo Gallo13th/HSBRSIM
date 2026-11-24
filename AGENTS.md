@@ -13,7 +13,7 @@
 > **目标与尺子**（2026-11-24 晚，项目所有者，`DECISIONS.md` D-20261124-11）：只关心让强度逼近人类高手。
 > 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`）与
 > `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
-> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮（`data/baseline_ratchet10.json`，`runs/fr_stage_100m`）。
+> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮，`s` 有下限 0.30（`data/baseline_ratchet10_floor30.json`，`runs/fr_stage_100m`）。
 
 ## 1. 目录
 
