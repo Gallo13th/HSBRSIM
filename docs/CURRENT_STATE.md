@@ -218,17 +218,19 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 - **实时代打**（`hsbg/live/`）：Windows 上的脚本式机器人，不加载模型，与训练栈没有代码连接。
   `live_pilot.py`、`live_bridge_pilot.py`、`hsbg/live/turn_search_live.py` 目前 import 会失败（依赖仓库里不存在的模块）。
 
-## 7. 门禁现状（2026-11-24 实测，提交 `bdb752b`）
+## 7. 门禁现状（2026-11-24 实测；pytest 为提交 `df2f554` 之后的全量运行）
 
 | 项 | 清理前（`768c732`） | 清理后（11-23） | 现在（11-24） |
 |---|---|---|---|
-| `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败 | 相同 | **0 项失败** |
-| `pytest tests -q` | 1 个收集错误 + 27 项失败 | 19 项失败 | **18 项失败**，1290 通过，13 跳过 |
+| `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败 | 相同 | **0 项失败**（`f141946` 实测；此后引擎没有改动） |
+| `pytest tests -q` | 1 个收集错误 + 27 项失败 | 19 项失败 | **18 项失败**（都是下面登记过的），1395 通过，20 跳过 |
 | `run_tavernbench.py --check` | 26/26 | 26/26 | 26/26 |
 | `train_baseline.sh --check` | — | 通过 | 通过（`baseline.py check` 同） |
 
 清理没有引入新的失败；减少的 9 项是 1 个收集错误、1 项随线路删除的测试、7 项因修复 `--help` 崩溃而通过的测试。
-11-24 又减少 2 项（下面两条），新增的测试（评测底座、引擎接口、冻结席位）全部通过。
+11-24 又减少 2 项（下面两条）。此后新增的测试（相对对手世界的接线、跑步机、评测预设与口径守卫、
+度量审计、特权 critic、步后 KL 诊断）全部通过。
+
 
 ### 7.1 Rust：0 项（已解决）
 

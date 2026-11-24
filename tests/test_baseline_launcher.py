@@ -233,5 +233,7 @@ kill $F1 $F2 $F3 2>/dev/null; wait 2>/dev/null
         r = subprocess.run([bash, "-c", script], capture_output=True, text=True, cwd=ROOT, timeout=30)
     except subprocess.TimeoutExpired:
         pytest.skip("这台机器上 exec -a / sleep 的行为不符合预期")
+    # 机器上可能同时有真的 trainer 在跑（检测函数会把它也列出来），所以只断言「该认的认出来、不该认的没认」
     lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
-    assert lines == ["python scripts/train_entity_sync.py --out /tmp/x 30"], r.stdout + r.stderr
+    assert "python scripts/train_entity_sync.py --out /tmp/x 30" in lines, r.stdout + r.stderr
+    assert not any(ln.startswith("grep ") or "--help" in ln for ln in lines), r.stdout + r.stderr
