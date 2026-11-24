@@ -1892,6 +1892,10 @@ def main() -> int:
                     help="梯度裁剪范数（论文 1.0）")
     ap.add_argument("--grad-accum", type=int, default=1,
                     help="梯度累积步数：有效 minibatch = minibatch * grad_accum（论文 8192）")
+    ap.add_argument("--post-step-kl-samples", type=int, default=0,
+                    help="步后 KL 诊断：每次 optimizer.step() 之后在本步的前 N 个样本上算 "
+                         "mean(r − 1 − log r)（r = 新策略 / 采集策略），写进 history 的 ppo.epochs[].post_step_kl；"
+                         "0 = 不算。大批量 + 无流水线时逐步的 approx_kl 恒是地板，要靠它看一步走了多远")
     ap.add_argument("--leaf-compile", type=int, default=0,
                     help="1=叶前向 torch.compile + TF32（实测 B=64 5.4→0.7 ms）")
     ap.add_argument("--leaf-amp", default="off", choices=["off", "bf16"],
@@ -1992,7 +1996,7 @@ def main() -> int:
     ap.add_argument("--human-board-seat-mult-shuffle", type=int, default=0, choices=[0, 1],
                     help="1=每个对局随机置换一次乘数的顺序（注入名单固定时，不置换等于按座位号固定强弱）")
     ap.add_argument("--human-board-strength-halflife", type=float, default=10.0,
-                    help="表按回合指数滑动的半衰期（iteration）")
+                    help="表按回合指数滑动的半衰期（iteration）；0 = 表固定不更新（对手强度只由参考表与倍率决定）")
     ap.add_argument("--human-board-strength-max-step", type=float, default=0.10,
                     help="表单次更新的相对限幅")
     ap.add_argument("--human-board-strength-min-games", type=int, default=50,
@@ -3500,6 +3504,7 @@ def main() -> int:
         entropy_coef=float(args.entropy_coef), pi_coef=float(args.pi_coef),
         max_grad_norm=float(args.max_grad_norm),
         grad_accum=int(args.grad_accum), amp=str(args.amp),
+        post_step_kl_samples=int(args.post_step_kl_samples),
         device=str(args.device), seed=int(args.seed),
         log_every=int(args.log_every),
         compile_train=int(args.compile_train),
@@ -3785,10 +3790,11 @@ def main() -> int:
             norm_mean=norm_mean, norm_std=norm_std, seat=0)
         print(f"[relative-world] on：table={_rw_src}（{_rw_kind}，{len(_rw_treadmill.table)} 个回合，"
               f"sha={_rw_treadmill.sha()}）；乘数={list(_rw_mults)} 置换={int(args.human_board_seat_mult_shuffle)}；"
-              f"半衰期={args.human_board_strength_halflife:g} 单步限幅={args.human_board_strength_max_step:g} "
+              f"半衰期={args.human_board_strength_halflife:g}（{'固定表' if _rw_treadmill.fixed else '跟随 learner'}）"
+              f" 单步限幅={args.human_board_strength_max_step:g} "
               f"最少局数={int(args.human_board_strength_min_games)} 汇集={int(args.human_board_strength_pool_iters)} "
-              f"冷启动={_rw_treadmill.cold_start_updates}；下限表="
-              f"{args.human_board_strength_floor or '无（纯跑步机）'}；冻结席 use_checkpoint="
+              f"冷启动={_rw_treadmill.cold_start_updates}；锚（下限表）="
+              f"{args.human_board_strength_floor or '无'}；冻结席 use_checkpoint="
               f"{int(args.frozen_seats_use_checkpoint)}；盘面 split={args.human_board_split or '不筛选'}",
               flush=True)
         _rw_treadmill.save(_rw_table_path, meta={"iteration": int(start_i), "source": _rw_kind})

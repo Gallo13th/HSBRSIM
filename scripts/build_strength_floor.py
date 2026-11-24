@@ -43,6 +43,7 @@ DEFAULT_OUT = "data/relative_world_floor_cap115.json"
 DEFAULT_CAP = "data/b13_model_p90.json"
 DEFAULT_LIB = "data/real_library/library_real_quasi_full.jsonl"
 CAP_ENV = "HSBRSIM_HUMAN_BOARD_CAP_JSON"
+_CAP_ENVS = (CAP_ENV, "HSBRSIM_HUMAN_BOARD_CAP_FACTOR", "HSBRSIM_HUMAN_BOARD_CAP_FLOOR")
 
 #: ``--check`` 时参与比对的 meta 键（created_at 与库文件的大小 / 哈希以外的内容）
 STABLE_META_KEYS = ("kind", "generator", "definition", "cap", "library_path", "sample",
@@ -65,12 +66,31 @@ def build(*, cap_path: str = DEFAULT_CAP, lib_path: str = DEFAULT_LIB, sample: s
     for p in (cap_path, lib_path):
         if not os.path.isfile(p):
             raise SystemExit(f"[strength-floor] 文件不存在: {p}")
-    # 封顶的三个环境变量：与 eval_sota_panel.sh / baseline_sota.json 的白名单相同
+    # 封顶的三个环境变量：与 eval_sota_panel.sh / baseline_sota.json 的白名单相同。
+    # 只在本函数内生效（结束时还原），不污染调用方进程的环境。
+    _saved = {k: os.environ.get(k) for k in _CAP_ENVS}
     os.environ[CAP_ENV] = cap_path
     os.environ.setdefault("HSBRSIM_HUMAN_BOARD_CAP_FACTOR", "1.15")
     os.environ.setdefault("HSBRSIM_HUMAN_BOARD_CAP_FLOOR", "5.0")
     factor = float(os.environ["HSBRSIM_HUMAN_BOARD_CAP_FACTOR"])
     floor = float(os.environ["HSBRSIM_HUMAN_BOARD_CAP_FLOOR"])
+    return _build_turns(cap_path, lib_path, sample, per_turn, seed, factor, floor, _saved)
+
+
+def _build_turns(cap_path: str, lib_path: str, sample: str, per_turn: int, seed: int,
+                 factor: float, floor: float, _saved: Dict[str, Optional[str]]) -> Dict[str, Any]:
+    try:
+        return _build_turns_inner(cap_path, lib_path, sample, per_turn, seed, factor, floor)
+    finally:
+        for k, v in _saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _build_turns_inner(cap_path: str, lib_path: str, sample: str, per_turn: int, seed: int,
+                       factor: float, floor: float) -> Dict[str, Any]:
     with open(cap_path, "r", encoding="utf-8") as f:
         p90 = {int(k): float(v) for k, v in (json.load(f).get("p90") or {}).items() if v is not None}
     cap_turns = sorted(p90)

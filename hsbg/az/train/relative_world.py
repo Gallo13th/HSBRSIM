@@ -16,6 +16,11 @@ iteration 做三件事：
 里已经看到升本次数变少）。加锚之后，learner 低于下限的那些回合里对手不跟着变弱（变强仍然有回报），
 高于下限的回合里才跟着走（往上没有天花板）。指数滑动的状态本身不受下限影响。
 
+**固定表**（``halflife_iters=0``）：表不随 learner 更新，对手强度只由参考表与倍率决定。纯跑步机
+（目标取 learner 自己的中位数）在均衡点上对「整体水平」中性——W1 训练到 19M 时对固定对手的配对 Δrank
++0.19 [+0.09, +0.29]（`DECISIONS.md` D-20261124-05），所以现行配方用固定表：参考表取旧封顶世界里对手的
+实际强度，席位乘数把它从弱到强排开。``observe`` 仍然统计 learner 的回合末强度（供监控），但不动表。
+
 **冷启动**（前 ``cold_start_updates`` 次更新，默认到窗口填满为止）：样本足够的回合直接取训练 batch
 的中位数，不做指数滑动。初值表来自评测面板（贪心策略、2 席 bot、每回合 7 抽 5 的人类席），和训练
 世界（采样策略、2 席 learner 镜像、固定 5 席）不是一个分布——实测 SOTA 在训练世界里 t12–t16 的
@@ -39,7 +44,8 @@ from collections import deque
 from typing import Any, Deque, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .learner_strength import (DEFAULT_SEAT_MULTIPLIERS, eot_strength_by_game, legacy_cap_conflict,
-                               load_table, save_table, table_for_inject, update_table_eot)
+                               load_table, save_table, table_for_inject, turn_medians,
+                               update_table_eot)
 
 #: history 里逐回合记录的回合（其余回合只计入汇总）。
 HISTORY_TURNS: Tuple[int, ...] = (3, 6, 8, 10, 12, 14, 16, 18)
@@ -109,13 +115,17 @@ class StrengthTreadmill:
         if int(pool_iters) < 1:
             raise ValueError(f"pool_iters 需要 ≥ 1，得到 {pool_iters!r}")
         self.table: Dict[int, float] = table_for_inject(table)
+        if not (float(halflife_iters) >= 0.0 and float(halflife_iters) == float(halflife_iters)):
+            raise ValueError(f"halflife_iters 需要 ≥ 0（0 = 表固定不更新），得到 {halflife_iters!r}")
         self.halflife_iters = float(halflife_iters)
+        # 半衰期 0 = 固定表：observe 只统计 learner 的回合末强度（供监控），表本身不动
+        self.fixed = bool(self.halflife_iters == 0.0)
         self.max_rel_change = float(max_rel_change)
         self.min_games = int(min_games)
         self.pool_iters = int(pool_iters)
         # 冷启动的更新次数：< 0 表示「到窗口填满为止」（= pool_iters）；0 = 关闭
-        self.cold_start_updates = int(self.pool_iters if int(cold_start_updates) < 0
-                                      else cold_start_updates)
+        self.cold_start_updates = int(0 if self.fixed else (
+            self.pool_iters if int(cold_start_updates) < 0 else cold_start_updates))
         self.cold_max_rel_change = float(cold_max_rel_change)
         # 绝对下限（空 = 纯跑步机）。只影响交给采集的表，不影响 self.table（滑动的状态）
         self.floor: Optional[Dict[int, float]] = (table_for_inject(floor) if floor else None)
@@ -130,8 +140,26 @@ class StrengthTreadmill:
     # ── 更新 ──────────────────────────────────────────────────────────
 
     def in_cold_start(self) -> bool:
-        """本次更新是否属于冷启动（按**更新前**的次数判断）。"""
-        return self.updates < self.cold_start_updates
+        """本次更新是否属于冷启动（按**更新前**的次数判断）；固定表恒为 False。"""
+        return (not self.fixed) and self.updates < self.cold_start_updates
+
+    def observe_fixed(self, batch: Any) -> Dict[str, Any]:
+        """固定表：只统计 learner 的回合末强度（窗口里全部局的中位数），表不动。"""
+        eot = eot_strength_by_game(batch, norm_mean=self.norm_mean, norm_std=self.norm_std,
+                                   seat=self.seat)
+        self.pool.append(eot)
+        med = turn_medians(list(self.pool))
+        turns: Dict[str, Dict[str, Any]] = {}
+        for t, rec in med.items():
+            prev = self.table.get(int(t))
+            turns[str(t)] = {"n": int(rec["n"]), "median": float(rec["median"]), "prev": prev,
+                             "new": prev, "limited": False,
+                             "status": "fixed" if prev is not None else "no_table_entry"}
+        info: Dict[str, Any] = {"fixed": True, "cold_start": False, "pool_iters": int(len(self.pool)),
+                                "games": int(len(eot)), "turns": turns}
+        self.games_seen += int(len(eot))
+        self.last_info = info
+        return info
 
     def observe(self, batch: Any) -> Dict[str, Any]:
         """用本轮的 batch 更新表，返回 ``info``（逐回合的 n / median / prev / new / limited / status）。
@@ -139,6 +167,8 @@ class StrengthTreadmill:
         常规：指数滑动 + 单步限幅。冷启动期间，样本足够的回合在滑动之后**直接换成**中位数
         （仍受 ``cold_max_rel_change`` 的限幅），状态记 ``replaced_cold_start``。
         """
+        if self.fixed:
+            return self.observe_fixed(batch)
         cold = self.in_cold_start()
         eot = eot_strength_by_game(batch, norm_mean=self.norm_mean, norm_std=self.norm_std,
                                    seat=self.seat)
@@ -217,6 +247,7 @@ class StrengthTreadmill:
             "pool_iters": int(len(self.pool)),
             "pool_games": int(sum(len(e) for e in self.pool)),
             "games_seen": int(self.games_seen),
+            "fixed": bool(self.fixed),
             "cold_start": bool(self.updates <= self.cold_start_updates and self.cold_start_updates > 0),
             "limited_turns": int(n_lim),
             "status_counts": status,
@@ -333,8 +364,8 @@ def check_relative_world_args(*, strength_table: str = "", human_boards: str = "
         cap = legacy_cap_conflict(1)
         if cap is not None:
             errs.append(cap)
-        if not (float(halflife) > 0.0 and float(halflife) == float(halflife)):
-            errs.append(f"--human-board-strength-halflife 需要是正数，得到 {halflife!r}")
+        if not (float(halflife) >= 0.0 and float(halflife) == float(halflife)):
+            errs.append(f"--human-board-strength-halflife 需要 ≥ 0（0 = 表固定不更新），得到 {halflife!r}")
         if not (float(max_rel_change) >= 0.0 and float(max_rel_change) == float(max_rel_change)):
             errs.append(f"--human-board-strength-max-step 需要 ≥ 0，得到 {max_rel_change!r}")
         if int(min_games) < 1:

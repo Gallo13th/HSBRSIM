@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""由 ``data/baseline_sota.json`` 派生「相对对手世界」的训练清单 ``data/baseline_relative_world.json``。
+"""由 ``data/baseline_sota.json`` 机械派生训练清单。两个变体：
 
-派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按下面 :data:`DIFF` 列出的参数改、加、删，
-其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
-所以这份清单与 SOTA 配方的差别就是 :data:`DIFF` 里那几行，一目了然，不用逐 token 对。
+- ``treadmill``（``data/baseline_relative_world.json``）：相对对手世界 / 纯跑步机。目标强度跟随 learner
+  自己的回合末强度中位数。**W1 训练到 19M 时对固定对手的配对 Δrank +0.19 [+0.09, +0.29]，已停**
+  （``docs/DECISIONS.md`` D-20261124-05）；清单保留作记录，不要再拿它起训。
+- ``fixed``（``data/baseline_fixed_reference.json``）：固定参考 × 倍率，加上大批量。参考表是旧封顶世界里
+  对手的实际强度，5 个席位分别是它的 0.7–1.5 倍，不依赖 learner；一个 iteration 768 局、只走一步
+  （``--grad-accum 512``），lr 1.2e-5，关掉流水线（D-20261124-10）。
 
-依据 ``docs/DECISIONS.md`` D-20261123-07（方向）与 D-20261124-05（本清单与 W1 的预注册）。
-操作见 ``docs/TRAINING.md`` §1。
+派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
+逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
+所以清单与 SOTA 配方的差别就是 ``diff_from_sota`` 里那几行，不用逐 token 对。
 
 用法::
 
-  python scripts/build_relative_manifest.py            # 写出清单（覆盖）
-  python scripts/build_relative_manifest.py --check    # 用同一套规则重算，要求与已有文件逐项相等
+  python scripts/build_relative_manifest.py                          # 写出 treadmill 清单
+  python scripts/build_relative_manifest.py --variant fixed          # 写出 fixed 清单
+  python scripts/build_relative_manifest.py --variant fixed --check  # 用同一套规则重算，要求与已有文件逐项相等
 """
 
 from __future__ import annotations
@@ -30,12 +35,11 @@ if ROOT not in sys.path:
 from scripts.baseline import parse_command, sha256_of  # noqa: E402
 
 SOTA_MANIFEST = "data/baseline_sota.json"
-OUT_MANIFEST = "data/baseline_relative_world.json"
 CREATED = "2026-11-24"
 
 #: 对 SOTA 命令的改动：``flag -> {"new": [值…], "why": 理由}``；``new=None`` 表示删掉这个参数。
 #: 顺序即写进 ``diff_from_sota`` 的顺序；新增参数追加在命令末尾。
-DIFF: Dict[str, Dict[str, Any]] = {
+DIFF_TREADMILL: Dict[str, Dict[str, Any]] = {
     # ── 预算：一个 stage = 100M decisions ─────────────────────────────────────────
     "--stop-at-decisions": {"new": ["100000000"], "why": "stage 预算 100M decisions（块级可覆盖）"},
     "--minutes": {"new": ["1440"], "why": "兜底时长 24 h：按 SOTA 的 2,732 decisions/s 约 10.2 h，留 2.3 倍余量"},
@@ -74,6 +78,104 @@ DIFF: Dict[str, Dict[str, Any]] = {
                                              "W1 不改这一项"},
 }
 
+#: 固定参考 × 倍率 + 大批量（D-20261124-10）。
+DIFF_FIXED: Dict[str, Dict[str, Any]] = {
+    # ── 批量：一个 iteration 768 局，只走一步 ───────────────────────────────────
+    "--games": {"new": ["768"],
+                "why": "一个 iteration 768 局（约 18 万个决策）。配下面的 grad-accum 后每个 iteration 只走一步，"
+                       "一步的批量约 768 局，落在度量审计估的临界批量附近（≥ 约 600 局；D-20261124-07），"
+                       "原来是 2,048 个决策、约 9.6 局"},
+    "--grad-accum": {"new": ["512"],
+                     "why": "不小于一个 iteration 的微批数（约 360 个 512）：每个 iteration 恰好一组、一步，"
+                            "梯度是整批的精确均值。不改代码"},
+    "--lr": {"new": ["1.2e-5"],
+             "why": "原来的 4 倍。Adam 的步长由学习率决定、不随批量放大，所以一个 stage 从约 4.9 万步变成约 540 步后，"
+                    "学习率不放大策略就几乎不动：冒烟实测 lr 3e-6 时每步的步后 KL 约 1.2e-4，整段只有约 0.07 nats；"
+                    "1.2e-5 时每步约 1.4e-3–3.9e-3，是 target KL 0.02 的 7%–20%，整段约 1–2 nats，"
+                    "与旧配方同样数据量下的移动量（约 7.8 nats，大部分是噪声）同量级"},
+    "--pipeline": {"new": ["0"],
+                   "why": "关掉流水线：一步变大之后，滞后一批数据带来的恢复力（D-20261124-07）也会跟着变大；"
+                          "代价是吞吐降约 20%"},
+    "--value-warmup-every": {"new": ["1"],
+                             "why": "每个 iteration 更新前把 critic 头（rank_head）在本批上重热（基线是每 100 个 iteration）："
+                                    "大批量下 trunk 每轮只走一步但方向一致，冒烟里 critic 的 CE 从 1.07 跳到 2.0、"
+                                    "7 轮后仍只回到 1.4–1.7（W1 同期是 1.0–1.2）"},
+    "--post-step-kl-samples": {"new": ["2048"],
+                               "why": "诊断：每次 optimizer.step() 之后算步后 KL（默认 0 不算）。大批量 + 无流水线时"
+                                      "逐步的 approx_kl 恒是地板，要靠它看一步走了多远"},
+    # ── 预算与学习率调度：一个 stage = 100M decisions ────────────────────────────
+    "--stop-at-decisions": {"new": ["100000000"], "why": "stage 预算 100M decisions（块级可覆盖；pilot 用 20M）"},
+    "--minutes": {"new": ["1080"], "why": "兜底时长 18 h：按约 2,560 decisions/s 约 11 h，留 1.6 倍余量"},
+    "--iterations": {"new": ["20000"], "why": "iteration 上限抬高到不构成约束（100M 约 540 个 iteration）"},
+    "--max-updates": {"new": ["560"],
+                      "why": "学习率按 iteration 线性退火到 lr_min_ratio（0.5）：设成计划的 iteration 数"
+                             "（768 局 × 约 240 个决策 = 18 万/iteration，100M 约 543 个）"},
+    "--snapshot-every": {"new": ["20"], "why": "每 20 个 iteration 一个快照（约 3.7M decisions），20M / 50M 的点要评"},
+    "--keep-snapshots": {"new": ["40"], "why": "保留全部快照（100M 约 27 个）；只影响落盘，不影响学习"},
+    # ── 固定参考 × 倍率 ────────────────────────────────────────────────────────
+    "--human-board-split": {"new": ["train,calibration"],
+                            "why": "训练只用 train / calibration 的盘面；evaluation 留给判定面板"},
+    "--human-board-strength-table": {"new": ["data/relative_world_floor_cap115.json"],
+                                     "why": "固定参考表：旧封顶世界里人类席注入后强度的中位数"
+                                            "（scripts/build_strength_floor.py）。与 legacy 封顶互斥"},
+    "--human-board-strength-halflife": {"new": ["0"],
+                                        "why": "表固定，不随 learner 更新：纯跑步机的目标取 learner 自己的中位数，"
+                                               "在均衡点上对整体水平中性（W1 的结果，D-20261124-05）"},
+    "--human-board-strength-max-step": {"new": ["0.1"], "why": "固定表时不生效（保留给跟随模式）"},
+    "--human-board-strength-min-games": {"new": ["50"], "why": "固定表时只影响监控统计的样本门槛"},
+    "--human-board-strength-pool-iters": {"new": ["4"], "why": "固定表时只影响监控统计的汇集窗口"},
+    "--human-board-strength-cold-start": {"new": ["0"], "why": "固定表不需要冷启动"},
+    "--human-board-seat-multipliers": {"new": ["0.7,0.9,1.1,1.3,1.5"],
+                                       "why": "5 个人类席的目标强度是参考表的 0.7–1.5 倍（2 弱 3 强，均值 1.1）："
+                                              "变强一定有回报，到 1.5 倍之前没有天花板"},
+    "--human-board-seat-mult-shuffle": {"new": ["1"],
+                                        "why": "每个对局随机置换一次倍率的顺序：注入名单固定是座位 3–7，"
+                                               "不置换就等于「座位 3 永远最弱、座位 7 永远最强」"},
+    "--frozen-seats-use-checkpoint": {"new": ["0"],
+                                      "why": "显式写出 as-trained 行为：2 席网络席位由 learner 当前权重驱动，"
+                                             "且从第 2 个 iteration 起每回合只按 EndTurn（D-20261124-01）；"
+                                             "本配方不改这一项"},
+}
+
+#: 变体：输出文件、改动表、新增输入、说明。``treadmill`` 不改 ``--games``（派生时会核对）。
+VARIANTS: Dict[str, Dict[str, Any]] = {
+    "treadmill": {
+        "out": "data/baseline_relative_world.json", "diff": DIFF_TREADMILL,
+        "name": "relative_world",
+        "new_inputs": {"strength_init_table": (
+            "data/relative_world_init_table.json",
+            "跑步机的初始目标强度表（scripts/build_strength_init.py 生成）")},
+        "summary": ("SOTA 配方 + 相对对手世界：训练时 5 个人类席的目标强度 = 倍率 × learner 近期的回合末强度中位数"
+                    "（跑步机），训练盘面只用 train,calibration；PPO 的优化器设置与 iteration 大小（192 局）不变；"
+                    "学习率在一个 stage 内线性退火到一半。一个 stage = 100M decisions，从 SOTA 权重以 fresh optimizer 起训"),
+        "decision": "docs/DECISIONS.md D-20261123-07（方向）、D-20261124-05（本清单与 W1 的预注册）",
+        "status": "已停用：W1 训练到 19M 时对固定对手显著变差（D-20261124-05），保留作记录",
+    },
+    "fixed": {
+        "out": "data/baseline_fixed_reference.json", "diff": DIFF_FIXED,
+        "name": "fixed_reference",
+        "new_inputs": {"reference_table": (
+            "data/relative_world_floor_cap115.json",
+            "固定参考表：旧封顶世界里人类席注入后强度的中位数（scripts/build_strength_floor.py 生成）")},
+        "summary": ("SOTA 配方 + 固定参考 × 倍率 + 大批量：5 个人类席的目标强度 = 0.7/0.9/1.1/1.3/1.5 × 参考表"
+                    "（旧封顶世界里对手的实际强度），不依赖 learner；训练盘面只用 train,calibration；"
+                    "一个 iteration 768 局、只走一步（约 18 万个决策），lr 1.2e-5，无流水线，每个 iteration 重热 critic 头；"
+                    "学习率在一个 stage 内线性退火到一半。一个 stage = 100M decisions，从 SOTA 权重以 fresh optimizer 起训"),
+        "decision": "docs/DECISIONS.md D-20261124-10（本清单与 pilot 的预注册）",
+        "status": "现行：先跑 20M 的 pilot，再决定是否跑满 100M",
+        "notes": [
+            "步后 KL 要用 --post-step-kl-samples 直接量：大批量 + 无流水线时逐步的 approx_kl 恒是地板（约 1e-4），"
+            "KL 早停看不到一步走了多远",
+            "冒烟实测（seed 220001，每步约 16 万个决策，各 7 步；用修好的诊断在 SOTA 采集的 batch 上量最终模型相对 SOTA 的 KL）："
+            "lr 1.2e-5 不重热 critic 是 9.6e-3；lr 1.2e-5 每轮重热是 2.75e-2；lr 3e-6 每轮重热是 8.4e-4。"
+            "诊断的第一版没有排除强制 EndTurn 的样本（record 的 logprob 记作 0），读出 0.05–0.14，那是量错了",
+            "大批量下 critic 头会跟不上 trunk 的移动：lr 1.2e-5 的冒烟里 critic 的 CE 从 1.07 跳到 2.0，"
+            "7 轮后仍只回到 1.4–1.7。每个 iteration 重热一次（--value-warmup-every 1）之后稳定在 1.07–1.12，"
+            "代价是每个 iteration 多约 22 秒",
+        ],
+    },
+}
+
 #: 从环境变量里去掉的（与目标强度模式互斥）。
 ENV_REMOVE = ("HSBRSIM_HUMAN_BOARD_CAP_JSON", "HSBRSIM_HUMAN_BOARD_CAP_FACTOR",
               "HSBRSIM_HUMAN_BOARD_CAP_FLOOR")
@@ -86,10 +188,6 @@ KEEP_INPUTS = ("human_boards", "human_boards_eval_default", "cap_table", "sota_p
                "eval_v2_panel_525120", "eval_v2_ladder")
 INPUT_ROLE_OVERRIDE = {
     "cap_table": "固定阶梯的参考表（目标 = level × 1.15 × p90[turn]）；只用于评测，训练不用",
-}
-NEW_INPUTS = {
-    "strength_init_table": ("data/relative_world_init_table.json",
-                            "跑步机的初始目标强度表（scripts/build_strength_init.py 生成）"),
 }
 
 _INT_RE = re.compile(r"^[+-]?\d+$")
@@ -120,7 +218,11 @@ def file_entry(path: str, role: str) -> Dict[str, Any]:
             "bytes": os.path.getsize(os.path.join(ROOT, path)), "role": role}
 
 
-def build(sota_path: str = SOTA_MANIFEST) -> Dict[str, Any]:
+def build(sota_path: str = SOTA_MANIFEST, variant: str = "treadmill") -> Dict[str, Any]:
+    if variant not in VARIANTS:
+        raise SystemExit(f"未知的变体: {variant!r}（可选 {sorted(VARIANTS)}）")
+    var = VARIANTS[variant]
+    DIFF = var["diff"]
     sota = json.load(open(os.path.join(ROOT, sota_path), encoding="utf-8"))
     recipe = sota["recipe"]
     groups = parse_command(list(recipe["command"])[1:])
@@ -155,8 +257,8 @@ def build(sota_path: str = SOTA_MANIFEST) -> Dict[str, Any]:
     env_unset = list(recipe.get("env_unset") or [])
     env_unset += [k for k in ENV_REMOVE if k not in env_unset]
     cmd_args = args_of(command)
-    if args_of(recipe["command"]).get("games") != cmd_args.get("games"):
-        raise SystemExit("派生规则改动了 --games：相对对手世界不应改变 PPO 的 iteration 大小")
+    if variant == "treadmill" and args_of(recipe["command"]).get("games") != cmd_args.get("games"):
+        raise SystemExit("派生规则改动了 --games：跑步机变体不应改变 PPO 的 iteration 大小")
 
     files = {}
     for old_key, (new_key, role) in KEEP_FILES.items():
@@ -169,7 +271,7 @@ def build(sota_path: str = SOTA_MANIFEST) -> Dict[str, Any]:
         if key in INPUT_ROLE_OVERRIDE:
             e["role"] = INPUT_ROLE_OVERRIDE[key]
         inputs[key] = e
-    for key, (path, role) in NEW_INPUTS.items():
+    for key, (path, role) in var["new_inputs"].items():
         inputs[key] = file_entry(path, role)
 
     v2 = sota.get("eval_v2") or {}
@@ -177,16 +279,18 @@ def build(sota_path: str = SOTA_MANIFEST) -> Dict[str, Any]:
     return {
         "schema": "hsbg.baseline.v1",
         "created": CREATED,
-        "name": "relative_world",
-        "summary": (
-            "SOTA 配方 + 相对对手世界：训练时 5 个人类席的目标强度 = 倍率 × learner 近期的回合末强度中位数"
-            "（跑步机），训练盘面只用 train,calibration；PPO 的优化器设置与 iteration 大小（192 局）不变；"
-            "学习率在一个 stage 内线性退火到一半。一个 stage = 100M decisions，从 SOTA 权重以 fresh optimizer 起训"),
-        "decision": "docs/DECISIONS.md D-20261123-07（方向）、D-20261124-05（本清单与 W1 的预注册）",
+        "name": var["name"],
+        "summary": var["summary"],
+        "decision": var["decision"],
+        **({"notes": list(var["notes"])} if var.get("notes") else {}),
+        # treadmill 清单保持 W1 启动时的字节（BLOCK_INFO.txt 记了它的 sha256）：状态写在 DECISIONS 里。
+        # 其它变体多带两个字段。
+        **({} if variant == "treadmill" else {"variant": variant, "status": var["status"]}),
         "derived_from": {
             "path": sota_path,
             "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留"
                     "（scripts/build_relative_manifest.py）",
+            **({} if variant == "treadmill" else {"variant": variant}),
             "diff_from_sota": {
                 "removed": removed, "changed": changed,
                 "env_removed": [{"name": k, "old": recipe["env"][k]["value"]}
@@ -249,22 +353,25 @@ def _report_diff(old: Any, new: Any, path: str, out: List[str]) -> None:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--variant", default="treadmill", choices=sorted(VARIANTS),
+                    help="treadmill = 相对对手世界（已停用，保留作记录）；fixed = 固定参考 × 倍率 + 大批量（现行）")
     ap.add_argument("--check", action="store_true", help="重算并与已有清单逐项比较，不写文件")
-    ap.add_argument("--out", default=OUT_MANIFEST)
+    ap.add_argument("--out", default="", help="输出路径（默认按变体）")
     a = ap.parse_args(argv)
-    doc = build()
-    out_path = os.path.join(ROOT, a.out)
+    doc = build(variant=str(a.variant))
+    out_path = os.path.join(ROOT, a.out or VARIANTS[str(a.variant)]["out"])
     if a.check:
         if not os.path.isfile(out_path):
-            print(f"[relative-manifest] 不存在: {a.out}", file=sys.stderr)
+            print(f"[relative-manifest] 不存在: {os.path.relpath(out_path, ROOT)}", file=sys.stderr)
             return 1
         old = json.load(open(out_path, encoding="utf-8"))
         if old == doc:
-            print(f"[relative-manifest] OK：{a.out} 与派生规则一致（{len(doc['recipe']['command'])} 个 token）")
+            print(f"[relative-manifest] OK：{os.path.relpath(out_path, ROOT)} 与派生规则一致"
+                  f"（{len(doc['recipe']['command'])} 个 token）")
             return 0
         bad: List[str] = []
         _report_diff(old, doc, "", bad)
-        print(f"[relative-manifest] 与派生规则不一致：{a.out}", file=sys.stderr)
+        print(f"[relative-manifest] 与派生规则不一致：{os.path.relpath(out_path, ROOT)}", file=sys.stderr)
         for b in bad[:40]:
             print(f"  {b}", file=sys.stderr)
         return 1
@@ -272,7 +379,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write("\n")
-    print(f"[relative-manifest] 已写出 {a.out}（{len(doc['recipe']['command'])} 个 token；"
+    print(f"[relative-manifest] 已写出 {os.path.relpath(out_path, ROOT)}（{len(doc['recipe']['command'])} 个 token；"
           f"改动 {len(doc['derived_from']['diff_from_sota']['changed'])} 项，"
           f"环境变量去掉 {len(ENV_REMOVE)} 项）")
     return 0

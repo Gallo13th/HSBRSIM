@@ -1361,6 +1361,11 @@ class PPOConfig:
     #: 梯度累积：minibatch 是微批大小，grad_accum 个微批 = 一个有效 minibatch。
     #: 论文有效 minibatch = 8192；显存不够时用 e.g. minibatch=2048, grad_accum=4。
     grad_accum: int = 1
+    #: 步后 KL 诊断：每个 optimizer.step() 之后，在本步用过的前 N 个样本上用**全精度 eager** 前向算
+    #: k3 = mean(r − 1 − log r)（r = π_new/π_采集），写进 step_metrics["post_step_kl"]。
+    #: 默认 0 = 不算（路径逐位不变）。大批量 + 无流水线时逐步的 approx_kl 恒是地板（ratio 起点 = 1），
+    #: 日志里看不到一步走了多远，这个量补上。
+    post_step_kl_samples: int = 0
     #: worker 侧采样：sims=0 + behavior=net 时跳过 245 维 prior 回传（L2）。
     fast_act: bool = True
     #: 前向/反向精度：off=fp32；bf16=CUDA autocast(bfloat16)（实测 2.03×）。
@@ -3328,6 +3333,40 @@ def ppo_losses(model: Any, batch: PPOBatch, config: PPOConfig,
     return result
 
 
+def _post_step_kl(model: Any, batch: PPOBatch, indices: Any, *, use_amp: bool,
+                  max_n: int) -> float:
+    """一步更新之后：``k3 = mean(r − 1 − log r)``，``r = π_new(a) / π_采集(a)``（恒 ≥ 0，小 KL 时无偏）。
+
+    用 eager 的全精度前向（不走编译图、关 autocast）：度量审计里编译前向的数值地板是 4e-5、
+    全精度 eager 是 7e-9。第一版没有排除 forced 样本，在 SOTA 自己采集的 batch 上就量出 0.065——
+    那是守卫强制 EndTurn 的样本（record 的 logprob 记作 0），不是策略移动（2026-11-24）。
+    """
+    torch = _torch()
+    idx = np.asarray(indices, dtype=np.int64)
+    # 与 ppo_losses 同一口径：forced 样本（环境守卫强制 EndTurn，record 的 logprob 记作 0）不参与；
+    # 有 pi_logprobs（行为混合）时用无偏的 π(a)
+    forced = np.asarray(getattr(batch, "forced", None))
+    if forced is not None and forced.size == len(batch):
+        idx = idx[~forced[idx].astype(bool)]
+    idx = idx[: int(max_n)]
+    if idx.size == 0:
+        return float("nan")
+    dev = next(model.parameters()).device
+    _ = use_amp                                      # 形参保留：调用方不必分支；这里一律全精度
+    x = torch.from_numpy(np.ascontiguousarray(batch.features[idx])).to(dev)
+    c = torch.from_numpy(np.ascontiguousarray(batch.cards[idx].astype(np.int64))).to(dev)
+    m = torch.from_numpy(np.ascontiguousarray(batch.masks[idx].astype(bool))).to(dev)
+    a = torch.from_numpy(np.ascontiguousarray(batch.actions[idx].astype(np.int64))).to(dev)
+    ref = getattr(batch, "pi_logprobs", None)
+    ref_np = np.asarray(ref if ref is not None else batch.old_logprobs, dtype=np.float32)
+    old = torch.from_numpy(np.ascontiguousarray(ref_np[idx])).to(dev)
+    with torch.no_grad(), torch.autocast(device_type=dev.type, enabled=False):
+        logits, _r, _s = split_model_outputs(forward_model(model, x, c, m))
+        logp = masked_log_softmax_torch(logits.float(), m).gather(1, a.unsqueeze(1)).squeeze(1)
+        d = logp.float() - old
+        return float(((d.exp() - 1.0) - d).mean())
+
+
 def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
               *, on_step: Optional[Callable[[Dict[str, Any]], None]] = None,
               optimizer: Any = None, rng: Optional[np.random.Generator] = None,
@@ -3440,6 +3479,7 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
     # 梯度累积：minibatch 是**微批**大小，grad_accum 个微批 = 一个有效 minibatch（论文 8192）
     accum = max(1, int(getattr(cfg, "grad_accum", 1)))
     eff = mb * accum
+    post_kl_n = int(getattr(cfg, "post_step_kl_samples", 0) or 0)
     amp_mode = str(getattr(cfg, "amp", "off")).strip().lower()
     use_amp = amp_mode in ("bf16", "bfloat16") and device.type == "cuda"
     # 本次 update 的微批总数（与循环里 slices 的个数一致）：epochs × ceil(n/minibatch)。
@@ -3465,8 +3505,11 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
             step_metrics: Dict[str, float] = {}
             step_counts: Dict[str, int] = {}
             served = 0
+            step_sel: List[np.ndarray] = []
             for j, (a, b) in enumerate(slices):
                 sel = base_idx[order[a:b]]
+                if post_kl_n > 0:
+                    step_sel.append(sel)
                 bc_batch = None
                 do_bc = False
                 if bc_active:
@@ -3542,7 +3585,9 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
                 print(f"[ppo] step {updates} total={step_metrics['total']:.4f} "
                       f"policy={step_metrics['policy_loss']:.4f} "
                       f"value={step_metrics['value_loss']:.4f} "
-                      f"kl={step_metrics['approx_kl']:.5f}{bc_note}", flush=True)
+                      f"kl={step_metrics['approx_kl']:.5f}"
+                      + (f" post_kl={step_metrics['post_step_kl']:.2e}"
+                         if "post_step_kl" in step_metrics else "") + bc_note, flush=True)
             # 标准 PPO：逐有效 minibatch 监控近似 KL；超阈的这一步不执行更新
             if cfg.kl_early_stop and float(cfg.target_kl) > 0.0 and \
                     step_metrics["approx_kl"] > 1.5 * float(cfg.target_kl):
@@ -3553,6 +3598,11 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
             updates += 1
             processed += int(served)
             nb += 1
+            if post_kl_n > 0:
+                step_metrics["post_step_kl"] = _post_step_kl(
+                    model, batch, np.concatenate(step_sel) if step_sel else [],
+                    use_amp=use_amp, max_n=post_kl_n)
+                acc.setdefault("post_step_kl", []).append(step_metrics["post_step_kl"])   # 进 epoch 记录 / history
         rec: Dict[str, Any] = {"epoch": epoch + 1, "steps": nb}
         rec.update({k: float(np.mean(v)) for k, v in acc.items()})
         # 当前 epoch 已用的有效系数与比率；调整只作用下一 epoch/update。
@@ -3620,7 +3670,9 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
         print(f"[ppo] epoch {epoch + 1}/{epochs} total={rec['total']:.4f} "
               f"(policy={rec['policy_loss']:.4f} value={rec['value_loss']:.4f} "
               f"aux_pi={rec['aux_pi_loss']:.4f} ent={rec['entropy']:.4f} "
-              f"kl={rec['approx_kl']:.5f} clip={rec['clip_frac']:.3f}){seq_note}"
+              f"kl={rec['approx_kl']:.5f} clip={rec['clip_frac']:.3f}"
+              + (f" post_kl={rec['post_step_kl']:.2e}" if "post_step_kl" in rec else "")
+              + f"){seq_note}"
               f"{bc_note}{dpo_note}{prob_note}",
               flush=True)
         if epoch_stopped:

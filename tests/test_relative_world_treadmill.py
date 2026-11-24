@@ -172,9 +172,10 @@ def test_history_entry_and_collect_summary():
     assert {k: v for k, v in t10.items() if k != "table"} == {
         "n": 60, "median": 400.0, "prev": 100.0, "limited": True, "status": "updated"}
     assert set(h) == {"table_sha", "ema_sha", "anchored_turns", "table_updates", "pool_iters",
-                      "pool_games", "games_seen", "cold_start", "limited_turns", "status_counts",
-                      "turns"}
-    assert h["cold_start"] is False and h["anchored_turns"] == [] and h["ema_sha"] == h["table_sha"]
+                      "pool_games", "games_seen", "fixed", "cold_start", "limited_turns",
+                      "status_counts", "turns"}
+    assert (h["cold_start"] is False and h["anchored_turns"] == [] and h["ema_sha"] == h["table_sha"]
+            and h["fixed"] is False)
     assert tm.params() == {"halflife_iters": 10.0, "max_rel_change": 0.10, "min_games": 50,
                            "pool_iters": 1, "seat": 0, "cold_start_updates": 0,
                            "cold_max_rel_change": 1.0, "floor_turns": 0}
@@ -304,7 +305,7 @@ def test_check_relative_world_args_accepts_the_manifest_and_rejects_misuse(tmp_p
     monkeypatch.setenv("HSBRSIM_HUMAN_BOARD_CAP_JSON", "data/b13_model_p90.json")
     assert any("互斥" in e for e in bad())
     monkeypatch.delenv("HSBRSIM_HUMAN_BOARD_CAP_JSON")
-    for key, val, flag in (("halflife", 0.0, "--human-board-strength-halflife"),
+    for key, val, flag in (("halflife", -1.0, "--human-board-strength-halflife"),
                            ("halflife", float("nan"), "--human-board-strength-halflife"),
                            ("max_rel_change", -0.1, "--human-board-strength-max-step"),
                            ("min_games", 0, "--human-board-strength-min-games"),
@@ -321,6 +322,7 @@ def test_check_relative_world_args_accepts_the_manifest_and_rejects_misuse(tmp_p
     assert any("frozen-seats-use-checkpoint" in e for e in bad(use_checkpoint=2))
     assert any("需要 --frozen-opponent" in e for e in bad(use_checkpoint=1))
     assert bad(use_checkpoint=1, frozen_opponent="x.pt", frozen_seats=2) == []
+    assert bad(halflife=0.0, cold_start=4) == []            # 固定表是合法配置
     # 锚（绝对下限表）：只在目标强度模式下生效；文件要存在且是强度表
     fl = tmp_path / "floor.json"
     RW.save_table(str(fl), {10: 500.0})
@@ -421,3 +423,37 @@ def test_build_strength_floor_matches_capped_world():
     stats = a["meta"]["per_turn_stats"]
     assert stats["6"]["scaled_share"] == 0.0 and abs(a["turns"]["6"] - stats["6"]["raw_p50"]) < 0.6
     assert stats["12"]["scaled_share"] == 1.0 and abs(a["turns"]["12"] - stats["12"]["cap"]) < 7.5
+
+
+# ────────────────────────── 9. 固定表（半衰期 0） ──────────────────────────
+
+
+def test_fixed_table_never_moves_but_still_reports_the_learner(tmp_path):
+    """半衰期 0：表不随 learner 更新；observe 仍然报出 learner 的回合末强度中位数（供监控）。"""
+    table = {10: 850.0, 12: 1200.0, 14: 1550.0}
+    tm = RW.StrengthTreadmill(table, halflife_iters=0.0, pool_iters=2, cold_start_updates=-1)
+    assert tm.fixed is True and tm.cold_start_updates == 0 and tm.in_cold_start() is False
+    sha0 = tm.sha()
+    # learner 远低于参考（t10 550）和远高于参考（t14 3000）：表都不动
+    info = tm.observe(batch_of({g: {10: 550, 12: 1000, 14: 3000} for g in range(60)}))
+    assert info["fixed"] is True and info["cold_start"] is False and info["pool_iters"] == 1
+    assert tm.table == table and tm.sha() == sha0 and tm.updates == 0 and tm.games_seen == 60
+    assert info["turns"]["10"] == {"n": 60, "median": 550.0, "prev": 850.0, "new": 850.0,
+                                   "limited": False, "status": "fixed"}
+    tm.observe(batch_of({g: {10: 650, 12: 1100, 14: 3300} for g in range(60, 120)}))
+    assert tm.last_info["turns"]["10"]["median"] == 600.0 and tm.last_info["turns"]["10"]["n"] == 120
+    assert tm.last_info["turns"]["10"]["new"] == 850.0 and tm.table == table
+    # 窗口照常滚动（2 轮）：第 3 轮进来后第 1 轮滚出
+    info = tm.observe(batch_of({g: {10: 900, 12: 1100, 14: 3300} for g in range(120, 180)}))
+    assert info["turns"]["10"]["median"] == 775.0 and info["turns"]["10"]["n"] == 120
+    h = tm.history_entry(info)
+    assert h["fixed"] is True and h["table_updates"] == 0 and h["table_sha"] == sha0
+    assert h["status_counts"] == {"fixed": 3} and h["cold_start"] is False
+    assert h["turns"]["10"] == {"table": 850.0, "n": 120, "median": 775.0, "prev": 850.0,
+                                "limited": False, "status": "fixed"}
+    assert h["turns"]["14"]["table"] == 1550.0 and h["turns"]["14"]["median"] == 3300.0
+    # 续训恢复后仍是固定表
+    back = RW.StrengthTreadmill.load(tm.save(str(tmp_path / "t.json")), halflife_iters=0.0, pool_iters=2)
+    assert back.fixed is True and back.table == table and back.updates == 0 and back.games_seen == 180
+    with pytest.raises(ValueError):
+        RW.StrengthTreadmill(table, halflife_iters=-1.0)
