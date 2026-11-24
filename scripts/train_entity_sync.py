@@ -1995,6 +1995,10 @@ def main() -> int:
                     help="座位乘数，逗号分隔（跑步机：0.7,0.9,1.1,1.3,1.5）；只在目标强度模式下生效")
     ap.add_argument("--human-board-seat-mult-shuffle", type=int, default=0, choices=[0, 1],
                     help="1=每个对局随机置换一次乘数的顺序（注入名单固定时，不置换等于按座位号固定强弱）")
+    ap.add_argument("--human-board-resolve-pending", type=int, default=0, choices=[0, 1, 2, 3],
+                    help="注入因为席位回合一开始有待定的选择（t6、t9 的饰品 4 选 1）被拒时，先让引擎 bot 替它"
+                         "走掉一个动作再注入，最多这么多次。默认 0 = 不做（这两天 100%% 注入不进去，对手带着"
+                         "上一回合的战团打）。会改变训练世界，开了要另存清单")
     ap.add_argument("--human-board-strength-halflife", type=float, default=10.0,
                     help="表按回合指数滑动的半衰期（iteration）；0 = 表固定不更新（对手强度只由参考表与倍率决定）")
     ap.add_argument("--human-board-strength-max-step", type=float, default=0.10,
@@ -4286,6 +4290,7 @@ def main() -> int:
                                         if _rw_treadmill is not None else None),
             human_board_seat_multipliers=_rw_mults,
             human_board_seat_mult_shuffle=int(args.human_board_seat_mult_shuffle),
+            human_board_resolve_pending=int(args.human_board_resolve_pending),
             frozen_opponent=str(args.frozen_opponent),
             frozen_seats=int(args.frozen_seats),
             frozen_seats_use_checkpoint=int(args.frozen_seats_use_checkpoint),

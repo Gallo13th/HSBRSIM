@@ -861,6 +861,9 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         getattr(cfg, "human_board_seat_multipliers", ()) or ()),
                     human_board_seat_mult_shuffle=int(
                         getattr(cfg, "human_board_seat_mult_shuffle", 0) or 0),
+                    # 注入前先清掉席位待定的选择（默认 0 = 不做）
+                    human_board_resolve_pending=int(
+                        getattr(cfg, "human_board_resolve_pending", 0) or 0),
                     gamma=float(task.get("gamma", 1.0)),
                     opponent_policy=opp_pol,
                     opponent_policies=opp_pols,

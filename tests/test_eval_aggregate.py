@@ -71,7 +71,7 @@ OLD_KEYS = [
 #: aggregate 追加的新键（main 另外在最外层再写一个 aggregate_context）
 NEW_KEYS = ["seeds", "policy_rng", "human_board_split", "human_board_fast_inject", "strength",
             "cap", "human_board_rng", "human_board_pool", "human_board_scaling",
-            "human_board_rejects", "engine", "argv", "python"]
+            "human_board_rejects", "engine", "argv", "python", "human_board_resolve_pending"]
 assert len(OLD_KEYS) == 91
 
 
@@ -244,7 +244,7 @@ def test_aggregate_is_pure_deterministic_and_json_round_trips():
     b = Q.aggregate(json.loads(json.dumps(rows)), json.loads(json.dumps(ctx)))
     assert json.dumps(a, ensure_ascii=False) == json.dumps(b, ensure_ascii=False)
     # 旧键在前、顺序不变；新键追加在后。载体清单为空时 _carrier_panel 只给 carrier_audit 一个键，
-    # 所以这里是「77 个旧键 + carrier_audit + 13 个新键」
+    # 所以这里是「77 个旧键 + carrier_audit + 14 个新键」
     keys = list(a)
     assert len(OLD_KEYS) == 91 and OLD_KEYS[77] == "carrier_audit"
     assert keys[:77] == OLD_KEYS[:77]

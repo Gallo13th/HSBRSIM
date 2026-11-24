@@ -179,14 +179,15 @@ def test_paired_compare_refuses_mismatched_calibers():
     assert "metrics" not in c and "n_paired" not in c      # 口径不同：不做配对，直接返回
     txt = S.format_compare(c)
     assert "不可比" in txt and "对手全是引擎 bot" in txt and "Δrank" not in txt
-    # 封顶开 / 关、留出集 / 全库、强度 level、搜索：任一项不同都不可比
+    # 封顶开 / 关、留出集 / 全库、强度 level、搜索、注入前清待定选择：任一项不同都不可比
     for over, key in (({"cap": {"on": False}}, "cap_on"),
                       ({"human_board_split": []}, "human_board_split"),
                       ({"strength": {"mode": "level", "level": 2.0}}, "strength_mode"),
                       ({"infer_search": {"search_enabled": 1}}, "search_enabled"),
                       ({"ban_ids": []}, "ban_ids"),
                       ({"human_board": {"on": True, "seats": 3, "p": 0.9, "sample": "p75",
-                                        "fidelity": "full"}}, "human_board_seats")):
+                                        "fidelity": "full"}}, "human_board_seats"),
+                      ({"human_board_resolve_pending": 3}, "human_board_resolve_pending")):
         c = S.paired_compare(_panel(seeds, [3] * 2560, caliber=over), ref, bootstrap=10000, seed=1)
         assert c["verdict"] == "不可比" and key in c["signature_mismatch"], (over, c["reason"])
     # 参考表只比文件名（绝对 / 相对路径不算不同）

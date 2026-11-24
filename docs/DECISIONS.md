@@ -1333,6 +1333,44 @@
 
 ---
 
+## D-20261124-13 · 注入前先清掉席位待定的选择：t6 与 t9 的注入从 0% 到接近 100%（评测侧，默认关）
+
+- **日期**：2026-11-24
+- **状态**：已实现，评测侧与训练入口都接了，**默认 0（关）**；还没有在任何清单里启用；开了之后的参照阶梯见本条末尾
+- **动机**：D-20261124-11 的已知限制。t6 与 t9 回合一开始几乎所有席位都有待定的饰品选择（4 选 1），
+  引擎以 `pending_choice` 拒绝注入，这两天 100% 注入不进去，对手带着上一回合的战团打这两场的战斗。
+  人类中位强度在 t9 翻倍（266 → 546），所以阶梯在 t9–t10 系统性偏松，训练世界也是。
+- **改动**（`c7e…` 之前的提交见 git log；默认路径逐位不变）：
+  - `hsbg/az/train/human_board_pool.py`：`inject_turn(..., resolve_pending=0)`。注入因为 `pending_choice` 被拒时，
+    `game.step(seat, game.bot_action(seat))` 让引擎 bot 替该席位走**一个**动作，再注入，最多这么多次；
+    每次记 `HumanBoardStats.pending_resolved`（为 0 时这个键不进 meta）。
+  - 评测：`scripts/quality_monitor.py --human-board-resolve-pending {0,1,2,3}`；面板 JSON 多一个键 `human_board_resolve_pending`
+    （排在所有新键之后）；`scripts/eval_panel_sharded.py` 的 `panel_signature` 把它算进口径——开了与没开的面板不可比。
+  - 训练：`CollectConfig.human_board_resolve_pending`，`train_entity_sync.py --human-board-resolve-pending {0,1,2,3}`，
+    经 `process_pool` → `collect_ppo_lockstep` → `inject_turn`；采集 meta 在开了的时候多一个键 `human_board_resolve_pending`。
+    默认 0：路径与 meta 逐位不变。训练侧还没有做冒烟。
+  - **试错**：第一版用 `game.bot_play(seat)`。探针发现它会把整个回合打完（`ended_turn`、金币花光），
+    之后的注入被 `already_ended` 拒绝，而且后面几个回合所有席位都卡在 ended、只剩 learner 一方行动。改成一个动作之后正常。
+- **探针**（全 bot 对局 20 局，座位 1–7，p=1，full 档）：
+
+  | 回合 | 默认：成功 / 尝试 | `resolve_pending=3`：成功 / 尝试（走掉的动作数） |
+  |---|---:|---:|
+  | t5 | 130 / 140 | 140 / 140（11） |
+  | t6 | **0 / 140** | **140 / 140**（166） |
+  | t8 | 118 / 140 | 139 / 140（21；被拒的 1 个是已出局） |
+  | t9 | **1 / 140** | **138 / 140**（184；被拒的 2 个是已出局） |
+
+  测试：`tests/test_human_board_resolve_pending.py`（真引擎 + 本机的盘面库：默认被拒、开了成功、席位没有被 bot 打完
+  整回合、下一回合所有席位照常行动）。
+- **对尺子的影响**（7 席人类阶梯，seed 520000，每档 2,560 局，`--human-board-resolve-pending 3`）：
+  __RP3_EFFECT__
+- **读法与后续**：开了之后训练世界在 t6、t9 也会有压力，参照阶梯要按新口径重跑；所以不在一个块的中途改，
+  现行块（D-20261124-12）仍然是不清待定选择的世界。下一个块要不要开，看下面「对尺子的影响」。
+- **是否回退**：默认 0，路径逐位不变。
+- **链接**：[EVAL_PANELS.md](EVAL_PANELS.md) §4、[CURRENT_STATE.md](CURRENT_STATE.md) §8 第 17 条。
+
+---
+
 ## 模板（复制这一段新增）
 
 ```markdown

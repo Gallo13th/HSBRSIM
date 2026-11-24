@@ -603,6 +603,9 @@ class HumanBoardStats:
     #: 目标强度模式的事件带第 4 项 ``floored``（0/1）；legacy 封顶的事件只有 3 项。
     #: 体积大，**不**进 :meth:`to_meta`（训练 history 不落盘），只进 :meth:`to_scale_meta`。
     scale_by_turn: Dict[int, List[List[Any]]] = field(default_factory=dict)
+    #: 注入因为席位有待定的选择被拒时，让引擎 bot 替它把选择走掉再注入的次数（``inject_turn(resolve_pending>0)``）。
+    #: 默认路径恒为 0；为 0 时不进 :meth:`to_meta`（旧 meta 的键不变）。
+    pending_resolved: int = 0
 
     def add(self, other: "HumanBoardStats") -> None:
         self.attempt += other.attempt
@@ -637,6 +640,7 @@ class HumanBoardStats:
         self.scale_floored += int(other.scale_floored)
         self.scale_nearest_table += int(other.scale_nearest_table)
         self.cap_evaluated += int(other.cap_evaluated)
+        self.pending_resolved += int(getattr(other, "pending_resolved", 0) or 0)
         for t, ev in (other.scale_by_turn or {}).items():
             self.scale_by_turn.setdefault(int(t), []).extend(
                 [list(e) for e in ev])
@@ -720,6 +724,9 @@ class HumanBoardStats:
             # 前缀：quality_monitor 的 aggregate 把该前缀的整数求和进 human_board 段，旧键不能变。
             # 逐回合事件体积大，不进 meta（见 to_scale_meta）。
             **self.scale_scalars(),
+            # 先清掉待定选择再注入的次数：默认路径恒为 0，为 0 时不加这个键（旧 meta 逐键不变）
+            **({"human_board_pending_resolved": int(self.pending_resolved)}
+               if int(getattr(self, "pending_resolved", 0) or 0) > 0 else {}),
         }
 
 
@@ -931,9 +938,15 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
                 fast_inject: bool = False,
                 strength_table: Optional[Any] = None,
                 strength_factor: float = 1.0,
-                seat_multipliers: Optional[Sequence[float]] = None) -> HumanBoardStats:
+                seat_multipliers: Optional[Sequence[float]] = None,
+                resolve_pending: int = 0) -> HumanBoardStats:
     """新回合开始（任何座位行动前）给随机 N 个非 learner 座位注入人类战团。
 
+    - ``resolve_pending``（默认 0 = 不做）：注入因为席位有待定的选择被引擎拒绝（``pending_choice``）时，
+      先让引擎 bot 替这个席位把待定的选择走掉（``bot_action`` + ``step``，一次一个动作），再注入，
+      最多这么多次；每次记 ``pending_resolved``。
+      t6 与 t9 回合一开始几乎所有席位都有待定的饰品选择（4 选 1），不做这一步这两天 100% 注入不进去，
+      对手带着上一回合的战团打这两场的战斗（D-20261124-11）。默认路径逐位不变。
     - 座位：``seats`` 给定时用它（固定座位，便于复现）；否则用 :func:`random_seats`
       从全部非 learner 座位随机抽 ``seats_count`` 个；
     - 每个座位独立掷 ``p``；命中后 ``attempt += 1``；缺数据 -> ``missing``；
@@ -1046,64 +1059,66 @@ def inject_turn(game: Any, pool: HumanBoardPool, turn: int, *,
         tier = int(tier_of(int(turn))) if set_tier else None
         if tier is not None and not (1 <= tier <= 7):
             tier = None
-        # ---- hand / full：准完整注入（Python 侧封装，失败退化不改状态） ----
-        if fid != "board" and bool(payload.get("has_detail", False)):
-            if not set_tier:
-                payload = dict(payload)
-                payload["tier"] = None
+        # ---- 注入：hand / full 走准完整注入（Python 侧封装，失败退化不改状态），否则 board-only ----
+        # 默认（resolve_pending=0）循环只走一次，调用顺序与计数与旧版本逐位相同。
+        full_ok = fid != "board" and bool(payload.get("has_detail", False))
+        tries = max(0, int(resolve_pending))
+        while True:
             try:
-                rep = inject_quasi_state(
-                    game, seat, payload, fid, reset_ended=True,
-                    tier_fn=(tier_of if set_tier else None),
-                    fast=bool(fast_inject))
+                if full_ok:
+                    _payload = payload
+                    if not set_tier:
+                        _payload = dict(payload)
+                        _payload["tier"] = None
+                    rep = inject_quasi_state(
+                        game, seat, _payload, fid, reset_ended=True,
+                        tier_fn=(tier_of if set_tier else None),
+                        fast=bool(fast_inject))
+                else:
+                    rep = game.inject_board(seat, [list(x) for x in board], tier)
             except BaseException as exc:  # noqa: BLE001 - 引擎异常 -> 该座位保持 bot
                 st.errors += 1
                 st.last_rejected.append([seat, repr(exc)[:200]])
-                continue
+                break
             if bool(rep.get("applied")):
                 st.applied += 1
-                st.full_applied += 1
-                if bool(rep.get("hand_applied")):
-                    st.hand_applied += 1
-                elif payload.get("hand_available") is False:
-                    st.hand_unavailable += 1
-                if bool(rep.get("counters_applied")):
-                    st.counters_applied += 1
-                else:
-                    st.counters_unavailable += 1
-                for f in (rep.get("unavailable_fields") or ()):
-                    st.unavailable_fields[str(f)] = int(
-                        st.unavailable_fields.get(str(f), 0)) + 1
+                if full_ok:
+                    st.full_applied += 1
+                    if bool(rep.get("hand_applied")):
+                        st.hand_applied += 1
+                    elif payload.get("hand_available") is False:
+                        st.hand_unavailable += 1
+                    if bool(rep.get("counters_applied")):
+                        st.counters_applied += 1
+                    else:
+                        st.counters_unavailable += 1
+                    for f in (rep.get("unavailable_fields") or ()):
+                        st.unavailable_fields[str(f)] = int(
+                            st.unavailable_fields.get(str(f), 0)) + 1
                 if tier is not None:
                     st.tier_set += 1
                 if not bool(rep.get("pool_balance_ok", True)):
                     st.pool_unbalanced += 1
-            else:
-                st.rejected += 1
-                cls = _reject_class(rep.get("reason"))
-                st.rejected_by_reason[cls] = st.rejected_by_reason.get(cls, 0) + 1
-                if len(st.last_rejected) < 16:
-                    st.last_rejected.append([seat, str(rep.get("reason"))[:200]])
-            continue
-        # ---- board-only（默认档；也是旧库/无 payload 的退化路径） ----
-        try:
-            rep = game.inject_board(seat, [list(x) for x in board], tier)
-        except BaseException as exc:  # noqa: BLE001 - 引擎异常 -> 该座位保持 bot
-            st.errors += 1
-            st.last_rejected.append([seat, repr(exc)[:200]])
-            continue
-        if bool(rep.get("applied")):
-            st.applied += 1
-            if tier is not None:
-                st.tier_set += 1
-            if not bool(rep.get("pool_balance_ok", True)):
-                st.pool_unbalanced += 1
-        else:
+                break
+            if tries > 0 and _reject_class(rep.get("reason")) == "pending_choice":
+                # 席位回合一开始有待定的选择（t6、t9 的饰品 4 选 1）：让引擎 bot 替它走**一个**动作
+                # （bot_action + step）。不能用 bot_play：它会把整个回合打完（ended_turn），之后再注入
+                # 会被 already_ended 拒绝，后面的回合也会卡住（2026-11-24 实测）。
+                try:
+                    game.step(seat, game.bot_action(seat))
+                except BaseException as exc:  # noqa: BLE001
+                    st.errors += 1
+                    st.last_rejected.append([seat, repr(exc)[:200]])
+                    break
+                tries -= 1
+                st.pending_resolved += 1
+                continue
             st.rejected += 1
             cls = _reject_class(rep.get("reason"))
             st.rejected_by_reason[cls] = st.rejected_by_reason.get(cls, 0) + 1
             if len(st.last_rejected) < 16:
                 st.last_rejected.append([seat, str(rep.get("reason"))[:200]])
+            break
     return st
 
 

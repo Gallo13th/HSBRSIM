@@ -46,7 +46,7 @@ CAP_ENV = "HSBRSIM_HUMAN_BOARD_CAP_JSON"
 CARD_A, CARD_B = 824, 992
 MULTS = LS.DEFAULT_SEAT_MULTIPLIERS
 #: inject_turn 在目标强度模式下的三个新参数。
-NEW_KWARGS = ("strength_table", "strength_factor", "seat_multipliers")
+NEW_KWARGS = ("strength_table", "strength_factor", "seat_multipliers", "resolve_pending")
 HUMAN_SEATS = [3, 4, 5, 6, 7]                 # 传了对手策略、frozen_seats=2 时的名单（升序）
 SCALE_KEYS = ("human_scale_mode", "human_scale_count", "human_scale_changed",
               "human_scale_floored", "human_scale_nearest_table", "human_cap_evaluated")
@@ -205,7 +205,8 @@ def run_collect(lib: str, *, games: int = 6, seed: int = 4242, p: float = 0.9,
                 fidelity: str = "full", fast: bool = True, frozen: bool = True,
                 legacy_forward: bool = False, strength_table: Any = None,
                 factor: float = 1.0, mults: Optional[Sequence[float]] = None,
-                shuffle: int = 0, cap_path: Optional[str] = None) -> Dict[str, Any]:
+                shuffle: int = 0, cap_path: Optional[str] = None,
+                resolve_pending: int = 0) -> Dict[str, Any]:
     """跑一次 ``collect_ppo_lockstep``。``legacy_forward=True`` 时把新参数剥掉再调 ``inject_turn``。
 
     测试用的替换（环境变量 / 引擎垫片 / 观测包装）在返回前全部还原，同进程里可以连着跑多次而不串扰。
@@ -261,6 +262,8 @@ def run_collect(lib: str, *, games: int = 6, seed: int = 4242, p: float = 0.9,
                     kw["human_board_seat_multipliers"] = mults
             if shuffle:
                 kw["human_board_seat_mult_shuffle"] = int(shuffle)
+            if resolve_pending:
+                kw["human_board_resolve_pending"] = int(resolve_pending)
             records, meta = PC.collect_ppo_lockstep(
                 model, cfg, eval_fn=ev, device="cpu", seed=seed, games=games,
                 opponent_policies=[opp] if frozen else None,
@@ -640,6 +643,31 @@ def test_seat_multiplier_shuffle_fails_closed(tmp_path):
                         human_board_strength_table={4: 50.0},
                         human_board_seat_mult_shuffle=1, human_board_seat_multipliers=MULTS)
     assert _human_board_mode_error(cfg) is None
+
+
+def test_resolve_pending_is_off_by_default_and_reaches_the_inject_call(tmp_path):
+    """注入前清待定选择（D-20261124-13）：默认关——meta 不新增键、传到 inject_turn 的是 0；
+    开了之后参数传到 inject_turn、meta 记下上限；worker 侧从 CollectConfig 透传。"""
+    lib, _ = write_library(tmp_path)
+    off = run_collect(lib, games=3, p=1.0)
+    assert "human_board_resolve_pending" not in off["meta"]
+    assert all(kw.get("resolve_pending", 0) == 0 for kw in off["calls"])
+    on = run_collect(lib, games=3, p=1.0, resolve_pending=3)
+    assert on["meta"]["human_board_resolve_pending"] == 3
+    assert on["calls"] and all(kw.get("resolve_pending") == 3 for kw in on["calls"])
+    # 清掉的动作数（> 0 时才出现在 meta 里）不超过「尝试的座位数 × 上限」
+    resolved = int(on["meta"].get("human_board_pending_resolved", 0) or 0)
+    assert 0 <= resolved <= 3 * int(on["meta"].get("human_board_attempt", 0) or 0)
+    # worker 侧：CollectConfig 的值经 process_pool 传到采集函数（默认 0）
+    import inspect
+    from hsbg.az.train import process_pool as PP
+    from hsbg.az.train.ppo import CollectConfig
+    assert CollectConfig().human_board_resolve_pending == 0
+    assert CollectConfig(human_board_resolve_pending=3).human_board_resolve_pending == 3
+    src = inspect.getsource(PP)
+    assert 'getattr(cfg, "human_board_resolve_pending", 0)' in src
+    sig = inspect.signature(PC.collect_ppo_lockstep)
+    assert sig.parameters["human_board_resolve_pending"].default == 0
 
 
 # ══════════════════════════════ (c) split ══════════════════════════════

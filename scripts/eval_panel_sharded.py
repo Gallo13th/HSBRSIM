@@ -510,7 +510,7 @@ _SIG_KEYS = ("policy_rng", "human_board_on", "human_board_seats", "human_board_p
              "human_board_sample", "human_board_fidelity", "human_board_split", "cap_on",
              "cap_json", "cap_factor", "strength_mode", "strength_level", "strength_factor",
              "strength_seat_multipliers", "strength_reference_table", "ban_ids", "move_guard",
-             "search_enabled")
+             "search_enabled", "human_board_resolve_pending")
 
 
 def panel_signature(d: dict) -> Dict[str, Any]:
@@ -539,6 +539,7 @@ def panel_signature(d: dict) -> Dict[str, Any]:
         "ban_ids": list(d.get("ban_ids") or []),
         "move_guard": bool(d.get("move_guard")),
         "search_enabled": bool((d.get("infer_search") or {}).get("search_enabled")),
+        "human_board_resolve_pending": int(d.get("human_board_resolve_pending") or 0),
     }
 
 

@@ -431,7 +431,8 @@ def _play(seed: int, policy, q: dict) -> dict | None:
             set_tier=bool((q or {}).get("human_board_set_tier", True)),
             fidelity=str((q or {}).get("human_board_fidelity", "board") or "board"),
             fast_inject=bool((q or {}).get("human_board_fast_inject", False)),
-            strength_table=_strength_table, seat_multipliers=_seat_mults)
+            strength_table=_strength_table, seat_multipliers=_seat_mults,
+            resolve_pending=int((q or {}).get("human_board_resolve_pending", 0) or 0))
 
     # ── 载体审计（docs/_history/CARRIER_SCALING.md）：局级载体率 + 对载体施法 ──
     carrier_ids = set((q or {}).get("carrier_ids") or [])
@@ -1105,6 +1106,7 @@ def build_context(args, *, policy, hb_on: bool, carrier_ids, hb_pool=None,
         "human_board_fidelity": str(args.human_board_fidelity),
         "human_board_split": list(hb_splits or []),
         "human_board_fast_inject": bool(int(getattr(args, "human_board_fast_inject", 0) or 0)),
+        "human_board_resolve_pending": int(getattr(args, "human_board_resolve_pending", 0) or 0),
         "carrier_ids": sorted(carrier_ids or []),
         "calibration": calib,
         # ── 环境变量派生（aggregate 是纯函数：这里读一次，之后不再碰环境）──
@@ -1456,6 +1458,8 @@ def aggregate(rows: list, ctx: dict) -> dict:
     out["engine"] = dict(ctx.get("engine") or {})
     out["argv"] = [str(x) for x in (ctx.get("argv") or [])]
     out["python"] = str(ctx.get("python") or "")
+    # 注入前先清掉席位待定选择的次数上限（0 = 不做；D-20261124-13）。口径的一部分：与没开的面板不可比
+    out["human_board_resolve_pending"] = int(ctx.get("human_board_resolve_pending") or 0)
     return out
 
 
@@ -1533,6 +1537,10 @@ def main() -> int:
                          "（需要准完整库）")
     ap.add_argument("--human-board-fast-inject", type=int, default=0, choices=[0, 1],
                     help="1=快速注入路径（与默认路径逐位等价，默认 0）")
+    ap.add_argument("--human-board-resolve-pending", type=int, default=0, choices=[0, 1, 2, 3],
+                    help="注入因为席位回合一开始有待定的选择（t6、t9 的饰品 4 选 1）被拒时，先让引擎 bot 替它"
+                         "走掉一个动作再注入，最多这么多次。默认 0 = 不做（这两天 100%% 注入不进去，对手带着"
+                         "上一回合的战团打）。开了之后面板与没开的面板不可比（口径里带这一项）")
     # ── 模型+定向层（评测侧；默认 0 = 无偏置）──────────────────────────────
     ap.add_argument("--buy-core-bias", type=float, default=0.0,
                     help="商店出现核心卡时对应 buy 位 +W（默认 0=关；只对合法位生效）")
@@ -1774,6 +1782,7 @@ def main() -> int:
             "human_board_set_tier": bool(int(args.human_board_set_tier)),
             "human_board_fidelity": str(args.human_board_fidelity),
             "human_board_fast_inject": bool(int(args.human_board_fast_inject)),
+            "human_board_resolve_pending": int(args.human_board_resolve_pending),
             # 目标强度模式（None = legacy 封顶路径）
             "human_board_strength_table": strength["targets"],
             "human_board_seat_multipliers": list(strength["seat_multipliers"]),

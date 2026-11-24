@@ -436,6 +436,10 @@ class CollectConfig:
     #: 名单固定时（座位 3–7）不置换等于「座位 3 永远最弱、座位 7 永远最强」。``0``（默认）= 不置换；
     #: 取 1 需要目标强度表与至少两个乘数。
     human_board_seat_mult_shuffle: int = 0
+    #: 注入因为席位回合一开始有待定的选择被拒时（t6、t9 的饰品 4 选 1），先让引擎 bot 替它走一个动作
+    #: 再注入，最多这么多次（``human_board_pool.inject_turn(resolve_pending=…)``，D-20261124-13）。
+    #: ``0``（默认）= 不做，路径逐位不变。
+    human_board_resolve_pending: int = 0
     #: 冻结对手模型（分裂模型/自对弈的对手）：空=引擎 bot；给 checkpoint 则 bot 座位由它驱动
     frozen_opponent: str = ""
     #: 由冻结对手模型驱动的 bot 座位数（0=全 bot，7=全部 7 席；1–2 性价比最高）

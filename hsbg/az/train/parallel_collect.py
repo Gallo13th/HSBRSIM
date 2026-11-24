@@ -429,6 +429,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                          human_board_strength_factor: float = 1.0,
                          human_board_seat_multipliers: Optional[Sequence[float]] = None,
                          human_board_seat_mult_shuffle: int = 0,
+                         human_board_resolve_pending: int = 0,
                          gamma: float = 1.0,
                          behavior_mix: Any = None,
                          ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -664,6 +665,10 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             raise RuntimeError(
                 "human_board_seat_mult_shuffle 需要至少两个座位乘数（human_board_seat_multipliers）")
         _human_mode_meta["human_board_seat_multipliers_shuffled"] = True
+    # 注入前先清掉席位待定的选择（t6、t9 的饰品 4 选 1）：默认 0 = 不做，不新增 meta 键
+    human_resolve_pending = max(0, int(human_board_resolve_pending or 0))
+    if human_resolve_pending:
+        _human_mode_meta["human_board_resolve_pending"] = int(human_resolve_pending)
     _hb_splits = sorted(getattr(human_board_pool, "splits", None) or [])
     if human_on and _hb_splits:
         _human_mode_meta["human_board_split"] = _hb_splits
@@ -736,6 +741,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             mirror_seats=st.get("mirror_applied_seats") or (),
             num_players=N_PLAYERS, set_tier=human_set_tier,
             fidelity=human_fidelity, fast_inject=human_fast_inject,
+            resolve_pending=human_resolve_pending,
             seats=seats_arg,
             # 目标强度模式（默认 None / 1.0 / None = inject_turn 自己的默认值，逐位不变）
             strength_table=human_strength_table,
