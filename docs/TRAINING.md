@@ -17,8 +17,8 @@
 这不是「8 座自对弈 + MCTS」。纯自博弈采集在当前入口跑不起来（OOM 或卡住），搜索因 RNG 泄漏不能当教师，
 两者都是未完成的方向，不是现状。
 
-**正在换的训练世界**（[ROADMAP.md](ROADMAP.md) 第 4 项，尚未启用）：训练时人类席的目标强度跟随 learner，
-评测用固定阶梯。它启用后本文的 §1、§2 会随之更新；在那之前下面的流程就是现行做法。
+**正在试跑的配方**（[ROADMAP.md](ROADMAP.md) 第 4、6 项）：对手的目标强度改为固定参考 × 倍率，加上大批量，
+见 §1.1。它过预注册的规则之前，基线和下面的流程都不变。
 
 ## 1. 训练一块
 
@@ -52,40 +52,40 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 训练结束后 launcher 自动跑 96 局库内面板（`runs/eval_panel/<TAG>_panel.json`），那只是趋势参考。
 
-### 1.1 相对对手世界的 stage（W1）
+### 1.1 固定参考 × 倍率 + 大批量（试跑中）
 
-配方在 `data/baseline_relative_world.json`，由 SOTA 清单机械派生
-（`python scripts/build_relative_manifest.py --check` 核对派生规则；差别只有清单里的
-`derived_from.diff_from_sota` 那 15 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-05）。
-PPO 的设置不变，换的是训练世界：5 个人类席的目标强度跟着 learner 自己的回合末战团强度走。
+配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
+（`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
+`derived_from.diff_from_sota` 的 22 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-10）。
+
+- **对手**：参考表是旧封顶世界里人类席注入后强度的中位数（`data/relative_world_floor_cap115.json`），
+  5 个席位分别是它的 0.7 / 0.9 / 1.1 / 1.3 / 1.5 倍，每局打乱。参考表固定，不依赖 learner。
+- **批量**：一个 iteration 768 局，只走一步（约 16 万个决策）；lr 1.2e-5；无流水线；
+  每个 iteration 更新前重热 critic 头。
+- **基线没有变**：SOTA 配方仍是 `data/baseline_sota.json`。这份清单要过预注册的规则才算数。
 
 ```bash
-MANIFEST=data/baseline_relative_world.json bash scripts/train_baseline.sh --check
-MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1_100m SEED=210001 \
+MANIFEST=data/baseline_fixed_reference.json bash scripts/train_baseline.sh --check
+MANIFEST=data/baseline_fixed_reference.json OUT=runs/fw_w2_20m SEED=220002 \
   bash scripts/train_baseline.sh --dry-run
 
-# 先冒烟 1M（约 7 分钟），确认表在更新、没有非法动作，再跑满
-MANIFEST=data/baseline_relative_world.json OUT=runs/_smoke_rw SEED=210001 \
-  STOP_DECISIONS=1000000 MINUTES=30 bash scripts/train_baseline.sh
-# 一个 stage：100M decisions，约 10–15 小时（预算 100M / 24 h 取自清单）
-MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1_100m SEED=210001 bash scripts/train_baseline.sh
+# 20M 的 pilot（约 2.7 小时；清单里的默认预算是 100M / 18 h）
+MANIFEST=data/baseline_fixed_reference.json OUT=runs/fw_w2_20m SEED=220002 \
+  STOP_DECISIONS=20000000 MINUTES=300 GPUS=0,1 DEVICE=cuda:2 EVAL_DEVICE=cuda:3 \
+  bash scripts/train_baseline.sh
 ```
 
 跑的时候看这几处：
 
-- `<OUT>/strength_table.json`：当前的目标强度表（每个 iteration 原子更新，续训时从它恢复）；
-- `history.jsonl` 每行的 `relative_world` 段：表的指纹、窗口里的局数、被限幅的回合数，
-  以及回合 3 / 6 / 8 / 10 / 12 / 14 / 16 / 18 的中位数、旧值、新值；
-- `collect` 段的 `human_scale_*`：注入时双向缩放的次数、落到下限的次数；
-- **训练里的名次不能当进度**：跑步机下名次按构造停在 4.5 附近。进度只看固定阶梯和留出集面板（§2）。
+- `[ppo] epoch 1/1 … post_kl=…`（history 里是 `ppo.epochs[0].post_step_kl`）：这一步策略移动了多少。
+  大批量 + 无流水线时同一行里的 `kl=` 恒是地板，没有信息。冒烟里 `post_kl` 约 1e-3。
+- `[value-warmup] … loss A -> B`：每个 iteration 重热 critic 头，B 应在 1.1 附近。
+- `[relative-world] iter i 表 sha=…`：表固定，sha 不变；括号里的「中位」是 learner 自己的回合末强度，
+  和它前面的表值（参考）对比着看。
+- 快照在 `<OUT>/snapshots/step_<iteration>/model.pt`，每 20 个 iteration 一个。
 
-快照在 `<OUT>/snapshots/step_<iteration>/model.pt`（每 100 个 iteration 一个，全部保留）。
-训练结束后拿最接近 20M / 50M / 100M 的三个快照各跑一次阶梯：
-
-```bash
-python scripts/eval_ladder.py --checkpoint runs/rw_w1_100m/snapshots/step_000524/model.pt \
-  --out-dir runs/eval_v2/rw_w1_20m_ladder --compare runs/eval_v2/d0_ladder/ladder.json
-```
+已经停用的清单：`data/baseline_relative_world.json`（相对对手世界 / 跑步机，W1 训练到 18.8M 时显著变差，
+D-20261124-05 的结果），保留作记录，不要再拿它起训。
 
 ## 2. 判定是否刷新 SOTA
 
@@ -116,7 +116,7 @@ python scripts/eval_ladder.py --checkpoint runs/b15_block11/model.pt \
 两点限制：
 
 - 96 局库内面板不带 cap、标准误约 0.10–0.15，只看趋势，不用于判定；不要和留出集面板混算。
-- 相对对手世界的第一个 stage 跑完之前不单独刷新（`ROADMAP.md`）。
+- 现行试跑（固定参考 × 倍率 + 大批量）过预注册的规则之前不单独刷新（`ROADMAP.md`）。
 
 旧协议的 320 局面板仍然可以跑，只用于核对基线清单是否完好：
 
