@@ -98,6 +98,9 @@ MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002
   下限把 `s` 抬上去时，`strength_table.json` 的判定记录里会多一条 `kind: "floor"`。
 - 快照在 `<OUT>/snapshots/step_<iteration>/model.pt`，每 20 个 iteration 一个。
 
+训练在跑的时候可以跑全量 pytest。2026-11-24 22:44 之前不行：一项单测会在真的 /dev/shm 上按 1 小时阈值清共享内存，
+把跑了超过 1 小时的训练块的段删掉（D-20261124-12 的事故）；现在有 owner 文件的族不会被按时间删。
+
 中途要停就对准快照：先确认 `snapshots/step_XXXXXX/{model.pt,trainer.pt}` 都已落盘，再给 trainer 发 `SIGTERM`
 （`SIGINT` 停不住，它在等采集）。launcher 会在 trainer 退出后收掉采集子进程；重启时从最新的快照续训，
 两次快照之间的 iteration 丢弃。`history.jsonl` 是追加式的：同一个目录里续训时，把超过快照的行移到备份文件，
