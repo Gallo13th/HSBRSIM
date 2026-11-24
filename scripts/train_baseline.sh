@@ -182,6 +182,37 @@ if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null || true)" ] && [ "$FORCE" !
   die "OUT 非空: $OUT（换 OUT，或 FORCE=1 明确复用）"
 fi
 
+# trainer 被信号打断（rc=143 等）时不会自己收掉采集子进程：它们是 multiprocessing 的 spawn 子进程，
+# trainer 退出后成了孤儿，还占着显存（2026-11-24 实测：16 个 worker 各 688 MiB 留在两张卡上），
+# 下一次启动要么撞显存、要么与它们抢卡。只认「给定进程组里、命令行是 multiprocessing 的 spawn 子进程
+# 或 resource_tracker」的进程，不算 self；正常退出时它们已经没了，这里是空操作。
+list_orphan_workers() {
+  local pgid="$1" self="$2" p cmd
+  for p in $(pgrep -g "$pgid" 2>/dev/null || true); do
+    [ "$p" != "$self" ] || continue
+    cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+    case "$cmd" in
+      *"from multiprocessing.spawn import spawn_main"*|*"from multiprocessing.resource_tracker import main"*)
+        printf '%s\n' "$p" ;;
+    esac
+  done
+}
+
+kill_orphan_workers() {
+  local pgid="$1" self="$2" pids p waited=0
+  pids="$(list_orphan_workers "$pgid" "$self")"
+  [ -n "$pids" ] || return 0
+  say "[cleanup] trainer 已退出但留下 $(printf '%s\n' "$pids" | wc -l) 个采集子进程（进程组 $pgid），已发 SIGTERM"
+  for p in $pids; do kill -TERM "$p" 2>/dev/null || true; done
+  while [ -n "$(list_orphan_workers "$pgid" "$self")" ] && [ "$waited" -lt 15 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  pids="$(list_orphan_workers "$pgid" "$self")"
+  for p in $pids; do kill -KILL "$p" 2>/dev/null || true; done
+  [ -z "$pids" ] || say "[cleanup] $(printf '%s\n' "$pids" | wc -l) 个 15 秒内没有退出，已改发 SIGKILL"
+}
+
 # ---------------------------------------------------------------- 落盘记录
 # 与旧 launcher 的区别：环境变量也写进来（SOTA 那次训练的 cap/ban 环境没有任何落盘记录）。
 LOG="$OUT/train.log"
@@ -222,6 +253,7 @@ say "start $(date '+%F %T %z') seed=$SEED stop=$STOP_DECISIONS out=$OUT"
 # ---------------------------------------------------------------- 训练
 rc=0
 "${CMD[@]}" >>"$LOG" 2>&1 || rc=$?
+kill_orphan_workers "$(ps -o pgid= -p "$$" | tr -d ' ')" "$$"
 say "trainer exited rc=$rc at $(date '+%F %T %z')"
 if [ "$rc" -ne 0 ]; then
   tail -n 40 "$LOG" >&2 || true

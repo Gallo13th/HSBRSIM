@@ -239,6 +239,47 @@ kill $F1 $F2 $F3 2>/dev/null; wait 2>/dev/null
     assert not any(ln.startswith("grep ") or "--help" in ln for ln in lines), r.stdout + r.stderr
 
 
+def test_launcher_cleans_up_orphan_collection_workers_only():
+    """trainer 被信号打断后留下的采集子进程要被 launcher 收掉。
+
+    只认「同一个进程组里、命令行是 multiprocessing 的 spawn 子进程或 resource_tracker」的进程：
+    同组的无关进程不动，self 不动；没有孤儿时是空操作（2026-11-24 实测：SIGTERM 停 trainer 之后
+    16 个 worker 各 688 MiB 留在显存里）。测试脚本自己起一个会话，组里只有它造的三个假进程。
+    """
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("没有 bash")
+    script = r'''
+source <(sed -n '/^list_orphan_workers() {/,/^}/p; /^kill_orphan_workers() {/,/^}/p' scripts/train_baseline.sh)
+say() { printf '[cleanup-say] %s\n' "$*"; }
+bash -c 'exec -a "python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=102, pipe_handle=106) --multiprocessing-fork" sleep 60' & W=$!
+bash -c 'exec -a "python -c from multiprocessing.resource_tracker import main;main(101)" sleep 60' & T=$!
+sleep 60 & D=$!
+sleep 0.6
+PG="$(ps -o pgid= -p "$$" | tr -d ' ')"
+[ "$PG" = "$$" ] || { echo "not a group leader: PG=$PG"; exit 3; }
+echo "members: $(pgrep -g "$PG" | wc -l)"                       # 这个组里只有 bash 自己和三个假进程
+kill_orphan_workers "$PG" "$D"                                  # self 传无关进程的 pid：它不能被当成目标
+sleep 0.5
+kill -0 $W 2>/dev/null && echo "worker alive" || echo "worker gone"
+kill -0 $T 2>/dev/null && echo "tracker alive" || echo "tracker gone"
+kill -0 $D 2>/dev/null && echo "decoy alive" || echo "decoy gone"
+kill_orphan_workers "$PG" "$$"                                  # 第二次：没有孤儿了，必须是空操作
+kill $D 2>/dev/null
+wait 2>/dev/null
+'''
+    try:
+        r = subprocess.run([bash, "-c", script], capture_output=True, text=True, cwd=ROOT,
+                           timeout=60, start_new_session=True)
+    except subprocess.TimeoutExpired:
+        pytest.skip("这台机器上 exec -a / setsid 的行为不符合预期")
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "members: 4" in out, out
+    assert "worker gone" in out and "tracker gone" in out and "decoy alive" in out, out
+    assert out.count("[cleanup]") == 1, out                      # 只在第一次调用时报告
+
+
 def test_ratchet_manifest_extends_the_fixed_one_by_the_ratchet_flags_only(manifest):
     """棘轮清单 = fixed 的全部改动 + 5 个棘轮参数；两份清单都由 SOTA 机械派生。"""
     from scripts import build_relative_manifest as BRM
@@ -264,3 +305,29 @@ def test_ratchet_manifest_extends_the_fixed_one_by_the_ratchet_flags_only(manife
     assert href["p90"]["12"] == pytest.approx(4458.0) and href["p90"]["14"] == pytest.approx(21136.0)
     if _relative_files_present(rat):
         assert baseline.check(rat, {}, hashes=True) == []
+
+
+def test_ratchet10_manifest_differs_from_ratchet_by_the_window_only(manifest):
+    """ratchet10（现行）= ratchet，只把判定窗口从 20 轮改成 10 轮；评测阶梯是人类参照的 7 席版。"""
+    from scripts import build_relative_manifest as BRM
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in ("ratchet", "ratchet10")}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+        assert d["recipe"]["allowed_overrides"] == manifest["recipe"]["allowed_overrides"]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet"], rc["ratchet10"])) == {"--human-board-ratchet-every"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc["ratchet"], "--human-board-ratchet-every") == ["20"]
+    assert get(rc["ratchet10"], "--human-board-ratchet-every") == ["10"]
+    assert get(rc["ratchet10"], "--games") == ["768"]
+    r10 = docs["ratchet10"]
+    assert r10["inputs"] == docs["ratchet"]["inputs"] and r10["files"] == docs["ratchet"]["files"]
+    assert r10["recipe"]["env"] == docs["ratchet"]["recipe"]["env"]
+    lad = r10["eval"]["ladder"]["args"]
+    assert "--reference-table data/human_reference_p50.json" in lad and "--human-board-seats 7" in lad
+    assert "--compare runs/eval_v2/d0_human7/ladder.json" in lad
+    if _relative_files_present(r10):
+        assert baseline.check(r10, {}, hashes=True) == []

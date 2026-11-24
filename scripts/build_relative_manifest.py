@@ -7,9 +7,12 @@
 - ``fixed``（``data/baseline_fixed_reference.json``）：固定参考 × 倍率，加上大批量。参考表是旧封顶世界里
   对手的实际强度，5 个席位分别是它的 0.7–1.5 倍，不依赖 learner；一个 iteration 768 局、只走一步
   （``--grad-accum 512``），lr 1.2e-5，关掉流水线（D-20261124-10）。20M 的 pilot 在留出集面板上比 SOTA 好 0.21 名。
-- ``ratchet``（``data/baseline_ratchet.json``，现行）：``fixed`` 加上只升不降的棘轮——参考表在基准表与
-  人类强度表（``data/human_reference_p50.json``）之间按对数插值，``s`` 从 0 起，learner 在训练世界里稳定打赢时
-  才上调，永不下调（D-20261124-11）。目标是让强度逼近人类高手。
+- ``ratchet``（``data/baseline_ratchet.json``）：``fixed`` 加上只升不降的棘轮——参考表在基准表与人类强度表
+  （``data/human_reference_p50.json``）之间按对数插值，``s`` 从 0 起，learner 在训练世界里稳定打赢时才上调，
+  永不下调（D-20261124-11）。判定窗口 20 个 iteration。只跑了 iteration 361–381（``s`` 一直是 0）就被
+  ``ratchet10`` 接替：从 58M 的快照起 learner 在基准世界里名次 3.85，离阈值 4.0 有余量，20 轮的窗口会让它在
+  已经能通过的强度上多等 20 轮。文件保持那一段启动时的字节（BLOCK_INFO.txt 记了它的 sha256）。
+- ``ratchet10``（``data/baseline_ratchet10.json``，现行）：与 ``ratchet`` 只差判定窗口（10 个 iteration）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -19,7 +22,7 @@
 
   python scripts/build_relative_manifest.py                          # 写出 treadmill 清单
   python scripts/build_relative_manifest.py --variant fixed          # 写出 fixed 清单
-  python scripts/build_relative_manifest.py --variant ratchet        # 写出 ratchet 清单（现行）
+  python scripts/build_relative_manifest.py --variant ratchet10      # 写出 ratchet10 清单（现行）
   python scripts/build_relative_manifest.py --variant fixed --check  # 用同一套规则重算，要求与已有文件逐项相等
 """
 
@@ -157,6 +160,31 @@ DIFF_RATCHET: Dict[str, Dict[str, Any]] = {
     "--human-board-ratchet-max-s": {"new": ["1.0"], "why": "s 的上限：人类强度"},
 }
 
+#: ratchet10 = ratchet 的全部改动，只把判定窗口从 20 轮缩到 10 轮。
+DIFF_RATCHET10: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET,
+    "--human-board-ratchet-every": {
+        "new": ["10"],
+        "why": "棘轮的判定窗口：10 个 iteration（7,680 局，平均名次的标准误约 0.026）。ratchet 用 20 轮；"
+               "从 58M 的快照起 learner 在基准世界（s=0）里的名次是 3.85 ± 0.02，离阈值 4.0 有余量，"
+               "窗口 20 轮会让它在已经能通过的强度上多等 20 轮；窗口缩短的代价只是判定更吵一点"
+               "（误判一次 = 多走一小步 0.05，t14 的参考强度乘 1.14）"},
+}
+
+#: 评测阶梯：默认沿用清单里的旧封顶阶梯；变体可以用 ``ladder`` 覆盖。
+DEFAULT_LADDER_ARGS = "--levels 0.5,1,2,4 --compare runs/eval_v2/d0_ladder/ladder.json"
+
+#: 两个棘轮变体共用的输入：基准表（下端）与人类强度表（上端）。
+_RATCHET_INPUTS = {
+    "reference_table": (
+        "data/relative_world_floor_cap115.json",
+        "固定参考表（基准表）：旧封顶世界里人类席注入后强度的中位数（scripts/build_strength_floor.py 生成）"),
+    "human_reference": (
+        "data/human_reference_p50.json",
+        "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
+        "棘轮的上端"),
+}
+
 #: 变体：输出文件、改动表、新增输入、说明。``treadmill`` 不改 ``--games``（派生时会核对）。
 VARIANTS: Dict[str, Dict[str, Any]] = {
     "treadmill": {
@@ -174,14 +202,7 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
     "ratchet": {
         "out": "data/baseline_ratchet.json", "diff": DIFF_RATCHET,
         "name": "ratchet",
-        "new_inputs": {
-            "reference_table": (
-                "data/relative_world_floor_cap115.json",
-                "固定参考表（基准表）：旧封顶世界里人类席注入后强度的中位数（scripts/build_strength_floor.py 生成）"),
-            "human_reference": (
-                "data/human_reference_p50.json",
-                "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
-                "棘轮的上端")},
+        "new_inputs": dict(_RATCHET_INPUTS),
         "summary": ("固定参考 × 倍率 + 大批量 + 棘轮：与 fixed 相同，另加只升不降的棘轮——人类席的参考表在基准表与"
                     "人类强度表之间按对数插值，s 从 0 起；learner 在训练世界里连续 20 个 iteration 的平均名次不高于 4.0 时 "
                     "s 加 0.05，上限 1.0，永不下调"),
@@ -192,6 +213,33 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "基准表在 t4–t7 已经是人类水平（库里的原始战团），在 t10 以后远低于人类中位数（t14 是 1/13.6）："
             "对数插值让早回合基本不动、晚回合逐步抬向人类",
         ],
+    },
+    "ratchet10": {
+        "out": "data/baseline_ratchet10.json", "diff": DIFF_RATCHET10,
+        "name": "ratchet10",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "summary": ("固定参考 × 倍率 + 大批量 + 棘轮（判定窗口 10 轮）：与 ratchet 相同，另加只升不降的棘轮——人类席的"
+                    "参考表在基准表与人类强度表之间按对数插值，s 从 0 起；learner 在训练世界里连续 10 个 iteration 的"
+                    "平均名次不高于 4.0 时 s 加 0.05，上限 1.0，永不下调"),
+        "decision": "docs/DECISIONS.md D-20261124-10（fixed 的配方与结果）、D-20261124-11（棘轮与窗口）",
+        "status": "现行：ratchet 清单跑了 iteration 361–381（s 一直是 0）之后，从 runs/fr_stage_100m/snapshots/step_000381 精确续训",
+        "notes": [
+            "s = 0 时与 fixed 清单的世界逐位相同（基准表原样拷贝），所以可以从 fixed 的任意快照接着跑",
+            "基准表在 t4–t7 已经是人类水平（库里的原始战团），在 t10 以后远低于人类中位数（t14 是 1/13.6）："
+            "对数插值让早回合基本不动、晚回合逐步抬向人类",
+            "训练世界里的名次同时是棘轮的判据和监控量：不高于 4.0 就上调，所以它不会像纯跑步机那样停在 4.5 附近",
+            "进度不只看名次：learner 的酒馆等级整局卡在 3 级，而人类中位强度从 t8 到 t14 每回合翻一倍。"
+            "阶段末要同时报 tier_ge4_ratio / upgrades_per_game_mean（留出集面板）与逐回合强度比值"
+            "（scripts/human_gap.py）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
+                     "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 "
+                     "--compare runs/eval_v2/d0_human7/ladder.json"),
+            "reference": ("人类强度表 data/human_reference_p50.json（10k+ MMR 玩家回合末战团强度的中位数）；"
+                          "7 席全部注入。5 席版（2 席弱 bot）在 SOTA 上就饱和（L50 0.97），不要用"),
+        },
     },
     "fixed": {
         "out": "data/baseline_fixed_reference.json", "diff": DIFF_FIXED,
@@ -363,9 +411,9 @@ def build(sota_path: str = SOTA_MANIFEST, variant: str = "treadmill") -> Dict[st
                          "--compare runs/eval_v2/d0_520000/panel.json"),
                 "strength": "旧封顶语义（cap1.15，只缩不放）——与训练世界无关的固定尺子",
             },
-            "ladder": {
+            "ladder": var.get("ladder") or {
                 "script": "scripts/eval_ladder.py",
-                "args": "--levels 0.5,1,2,4 --compare runs/eval_v2/d0_ladder/ladder.json",
+                "args": DEFAULT_LADDER_ARGS,
                 "reference": str(lad.get("reference") or ""),
             },
             "sota_reference": {"holdout": dict(v2.get("pooled") or {}),
@@ -396,7 +444,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--variant", default="treadmill", choices=sorted(VARIANTS),
-                    help="treadmill = 相对对手世界（已停用，保留作记录）；fixed = 固定参考 × 倍率 + 大批量（现行）")
+                    help="treadmill = 相对对手世界（已停用，保留作记录）；fixed = 固定参考 × 倍率 + 大批量；"
+                         "ratchet / ratchet10 = fixed + 只升不降的棘轮（ratchet10 现行）")
     ap.add_argument("--check", action="store_true", help="重算并与已有清单逐项比较，不写文件")
     ap.add_argument("--out", default="", help="输出路径（默认按变体）")
     a = ap.parse_args(argv)
