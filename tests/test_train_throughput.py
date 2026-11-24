@@ -227,31 +227,44 @@ def test_shm_slot_reuse_grow_and_cleanup() -> None:
     assert not os.path.exists(os.path.join("/dev/shm", name + "_s1"))
 
 
-@pytest.mark.skipif(not _SHM_OK, reason="需要 /dev/shm")
-def test_purge_stale_shm_only_old_and_prefixed() -> None:
-    from multiprocessing import shared_memory
+def test_purge_stale_shm_only_old_and_prefixed(tmp_path) -> None:
+    """只删「前缀匹配 + 够老 + 没有 owner」的段。
 
+    在临时目录里的普通文件上测，不碰真的 /dev/shm：2026-11-24 这一版测试在真的 /dev/shm 上用
+    ``max_age_s=3600`` 调清理函数，把一个跑了 78 分钟的训练块的段全删了。
+    """
+    base = str(tmp_path)
     old_name = f"{PP._SHM_PREFIX}unit_old_{uuid.uuid4().hex[:8]}"
     new_name = f"{PP._SHM_PREFIX}unit_new_{uuid.uuid4().hex[:8]}"
     foreign = f"other_app_{uuid.uuid4().hex[:8]}"
-    segs = []
-    try:
-        for nm in (old_name, new_name, foreign):
-            segs.append(shared_memory.SharedMemory(name=nm, create=True, size=1 << 20))
-        old_path = os.path.join("/dev/shm", old_name)
-        os.utime(old_path, (time.time() - 7200, time.time() - 7200))
-        removed = PP._purge_stale_shm(max_age_s=3600)
-        assert removed >= 1
-        assert not os.path.exists(old_path)
-        assert os.path.exists(os.path.join("/dev/shm", new_name))
-        assert os.path.exists(os.path.join("/dev/shm", foreign))
-    finally:
-        for seg in segs:
-            try:
-                seg.close()
-                seg.unlink()
-            except FileNotFoundError:
-                pass
+    for nm in (old_name, new_name, foreign):
+        (tmp_path / nm).write_bytes(b"x")
+    os.utime(str(tmp_path / old_name), (time.time() - 7200, time.time() - 7200))
+    removed = PP._purge_stale_shm(max_age_s=3600, base=base)
+    assert removed == 1
+    assert not os.path.exists(str(tmp_path / old_name))
+    assert os.path.exists(str(tmp_path / new_name))
+    assert os.path.exists(str(tmp_path / foreign))
+    # 不带 base 时找不到目录也不会出错：给一个不存在的路径
+    assert PP._purge_stale_shm(base=str(tmp_path / "nope")) == 0
+
+
+def test_purge_never_removes_segments_of_a_live_owner(tmp_path) -> None:
+    """有 owner 文件、主人还活着的族：段再老也不按 mtime 删（单测 / 别的进程的清理动不了在跑的训练）。"""
+    base = str(tmp_path)
+    tag = f"unitlive_{uuid.uuid4().hex[:8]}"
+    for slot in (0, 1):
+        seg = tmp_path / f"{PP._SHM_PREFIX}{tag}_w3_s{slot}"
+        seg.write_bytes(b"x")
+        os.utime(str(seg), (time.time() - 9 * 3600, time.time() - 9 * 3600))      # 比 6 小时的兜底还老
+    (tmp_path / f"{PP._SHM_PREFIX}{tag}.owner").write_text(str(os.getpid()), encoding="utf-8")
+    assert PP._purge_stale_shm(max_age_s=3600, base=base) == 0
+    assert PP._purge_stale_shm(base=base) == 0
+    assert all((tmp_path / n).exists() for n in os.listdir(base))
+    # 主人死了（不存在的 pid）：整族连同 owner 文件一起删
+    (tmp_path / f"{PP._SHM_PREFIX}{tag}.owner").write_text("999999999", encoding="utf-8")
+    assert PP._purge_stale_shm(base=base) == 2
+    assert os.listdir(base) == []
 
 
 @pytest.mark.skipif(not _SHM_OK, reason="需要 /dev/shm")

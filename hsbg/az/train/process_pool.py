@@ -369,27 +369,33 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
-def _purge_stale_shm(max_age_s: float = _SHM_STALE_S) -> int:
+def _purge_stale_shm(max_age_s: float = _SHM_STALE_S, base: str = "/dev/shm") -> int:
     """清掉**主人已死**的 pool 的 shm 段；无 owner 的孤儿段按 mtime 兜底。
 
     只碰 ``_SHM_PREFIX`` 前缀。trainer 被 SIGTERM/SIGKILL 杀掉时 worker 不会 unlink，
     这里按 owner 文件里的 pid 存活与否判断，避免 6h 前一直占着 /dev/shm。
+
+    **有 owner 文件的族，段永远不按 mtime 删**（主人活着就一定在用；主人死了由 owner 那一步整族删）。
+    2026-11-24 的事故：旧的兜底一步不看 owner，单测用 ``max_age_s=3600`` 在真的 /dev/shm 上调用它，
+    把一个跑了 78 分钟的训练块的段全删了（trainer 在下一次 attach 时 FileNotFoundError）。
+    ``base`` 只给单测用（临时目录里的普通文件）。
     """
-    base = "/dev/shm"
     if not os.path.isdir(base):
         return 0
     now = time.time()
-    removed = 0
     try:
         names = os.listdir(base)
     except OSError:
         return 0
+    removed = 0
+    owned: List[str] = []                       # 有 owner 文件的族（tag）
     # 1) owner 文件：主人已死 -> 整族删除（段名 = {prefix}{tag}_w{i}_s{slot}）
     for name in names:
         if not name.startswith(_SHM_PREFIX) or not name.endswith(".owner"):
             continue
-        owner = os.path.join(base, name)
         tag = name[len(_SHM_PREFIX):-len(".owner")]
+        owned.append(f"{_SHM_PREFIX}{tag}_")
+        owner = os.path.join(base, name)
         try:
             with open(owner, "r", encoding="utf-8") as f:
                 pid = int((f.read() or "0").strip() or 0)
@@ -408,9 +414,15 @@ def _purge_stale_shm(max_age_s: float = _SHM_STALE_S) -> int:
             os.unlink(owner)
         except OSError:
             pass
-    # 2) 没有 owner 的孤儿段：按 mtime 兜底（默认 6 小时）
-    for name in os.listdir(base):
+    # 2) 没有 owner 的孤儿段：按 mtime 兜底（默认 6 小时）。有 owner 的族一律跳过。
+    try:
+        names_now = os.listdir(base)
+    except OSError:
+        names_now = []
+    for name in names_now:
         if not name.startswith(_SHM_PREFIX) or name.endswith(".owner"):
+            continue
+        if any(name.startswith(pre) for pre in owned):
             continue
         p = os.path.join(base, name)
         try:
