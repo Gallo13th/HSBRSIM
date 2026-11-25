@@ -559,3 +559,24 @@ def test_build_human_reference_matches_calibration():
     out = ROOT / "data" / "human_reference_p50.json"
     if out.is_file():
         assert json.loads(out.read_text(encoding="utf-8")) == doc      # 入库的文件没有过时
+
+
+def test_rewrite_note_names_forced_upgrade_and_shows_in_compare_output():
+    """硬行为改写不进口径签名（带规则的策略对不带的参照比是合法的），但输出里要说清楚。
+
+    2026-11-25 的教训：这一臂的起点阶梯因为分片评测没带上曲线强制，评成了另一个策略。
+    """
+    from scripts.eval_panel_sharded import format_compare, rewrite_note
+    free = {"panel_free": True, "free_config": {"force_upgrade": "0", "force_upgrade_curve": ""}}
+    forced = {"panel_free": False,
+              "free_config": {"force_upgrade": "1", "force_upgrade_curve": "6:3,8:4,10:5,12:6"}}
+    assert rewrite_note(free, free) is None
+    want = "行为改写：候选 panel_free=False（强制升本 curve=6:3,8:4,10:5,12:6）"
+    assert rewrite_note(forced) == want and rewrite_note(forced, free) == want
+    assert "参照 panel_free=False（强制升本 curve=6:3,8:4,10:5,12:6）" in rewrite_note(free, forced)
+    text = format_compare({"n_paired": 1, "seed_overlap": None,
+                           "candidate": {"mean_rank": 1.0, "n": 1, "policy_rng": "x"},
+                           "reference": {"mean_rank": 1.0, "n": 1, "policy_rng": "x"},
+                           "signature": {"candidate": None}, "metrics": {},
+                           "rewrite": rewrite_note(forced, free)})
+    assert "  " + want in text

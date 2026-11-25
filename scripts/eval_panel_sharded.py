@@ -381,6 +381,9 @@ def paired_compare(cand: dict, ref: dict, *, bootstrap: int = 20000, seed: int =
         "min_games": int(min_games), "max_point": float(max_point),
         "signature": {"candidate": panel_signature(cand), "reference": panel_signature(ref)},
     }
+    _rw = rewrite_note(cand, ref)
+    if _rw:
+        out["rewrite"] = _rw
     mismatch = signature_mismatch(cand, ref)
     if mismatch:
         out["signature_mismatch"] = mismatch
@@ -543,6 +546,29 @@ def panel_signature(d: dict) -> Dict[str, Any]:
     }
 
 
+def rewrite_note(cand: Optional[dict], ref: Optional[dict] = None) -> Optional[str]:
+    """硬行为改写的口径（强制升本的曲线等）：候选或参照有一边 ``panel_free`` 为 false 时返回一句话，否则 None。
+
+    它**不进** :func:`panel_signature`——带规则的策略对不带的参照比是合法的（规则是策略的一部分），
+    但必须在输出里说清楚：2026-11-25 这一臂的起点阶梯就是因为分片评测没带上曲线、评成了另一个策略，
+    靠面板里的 ``free_config`` 才看出来。
+    """
+    def one(name: str, d: Optional[dict]) -> Optional[str]:
+        if not isinstance(d, dict) or bool(d.get("panel_free", True)):
+            return None
+        fc = d.get("free_config") or {}
+        bits = []
+        fu = str(fc.get("force_upgrade") or "").strip().lower()
+        if fu not in ("", "0", "false", "off"):
+            bits.append("强制升本 curve=" + str(fc.get("force_upgrade_curve") or "旧规则"))
+        if str(fc.get("comp_plan_w") or "").strip() not in ("", "0"):
+            bits.append("comp_plan_w=" + str(fc.get("comp_plan_w")))
+        return name + " panel_free=False（" + ("，".join(bits) if bits else "硬行为改写开") + "）"
+
+    parts = [x for x in (one("候选", cand), one("参照", ref)) if x]
+    return "行为改写：" + "；".join(parts) if parts else None
+
+
 def signature_mismatch(cand: dict, ref: dict) -> Dict[str, Dict[str, Any]]:
     """两个面板口径不同的项：``{键: {"candidate": …, "reference": …}}``（空 = 可比）。"""
     a, b = panel_signature(cand), panel_signature(ref)
@@ -566,6 +592,8 @@ def format_compare(c: dict) -> str:
             s.get("human_board_p"), s.get("human_board_sample"), s.get("human_board_fidelity"),
             s.get("human_board_split") or "全部", "开" if s.get("cap_on") else "关",
             s.get("strength_mode"), s.get("search_enabled")))
+    if c.get("rewrite"):
+        L.append("  " + str(c["rewrite"]))
     for m, v in (c.get("metrics") or {}).items():
         if v is None:
             L.append(f"  {m:9s}（面板缺逐局数据）")

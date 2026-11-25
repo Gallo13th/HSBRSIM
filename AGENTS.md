@@ -22,7 +22,9 @@
 > **现行试跑**（D-20261124-16）：升本按曲线走规则（`HSBRSIM_FORCE_UPGRADE=1 HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6
 > HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），回合末战团强度的结果奖励管买什么（`--turn-strength-coef 0.1`）。
 > 清单 `data/baseline_ratchet_f30_lr30_turn.json`，`runs/turn_30m`，世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；
-> 对照是学习率 3e-5 那一块（`runs/lr30_30m`）。**评这一臂的权重必须导出上面三个环境变量**，否则评的是另一个策略。
+> 对照是学习率 3e-5 那一块（`runs/lr30_30m`）。**评这一臂的权重必须带 `--manifest data/baseline_ratchet_f30_lr30_turn.json`**
+> （`eval_ladder.py` 透传给分片评测；分片评测会清掉继承的 `HSBRSIM_*` 再套清单白名单，只在 shell 里 export 没用），
+> 否则评的是另一个策略。比较输出与阶梯报告里有一行「行为改写」，没有就是没带上。
 > 这一臂同时改了奖励口径、给策略加了一条规则，是否作为默认由项目所有者定；两条改动默认都关。
 > 逐决策的塑形（`baseline_ratchet_f30_lr30_shape.json`、`…_direct.json`）都已停用，不要再拿它们起训。
 

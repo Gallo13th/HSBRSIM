@@ -51,7 +51,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.eval_panel_sharded import MIN_BOOTSTRAP, paired_compare, panel_series  # noqa: E402
+from scripts.eval_panel_sharded import (MIN_BOOTSTRAP, paired_compare, panel_series,  # noqa: E402
+                                    rewrite_note)
 
 SHARDED = os.path.join("scripts", "eval_panel_sharded.py")
 
@@ -519,6 +520,7 @@ def paired_ladder_l50(lad: dict, ref_path: str, a) -> dict:
 
 def render_md(lad: dict, a, compares: List[dict], l50_cmp: Optional[dict] = None) -> str:
     p0 = lad["panels"][0]
+    rw = rewrite_note(p0)                                     # 硬行为改写（强制升本的曲线等）；free 的面板是 None
     L = [f"# 强度阶梯（{datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}）", "",
          f"- checkpoint：`{a.checkpoint}`",
          f"- 对手：目标强度模式，目标 = level × {float(getattr(a, 'reference_factor', 1.15)):g} × 参考表[turn]"
@@ -529,7 +531,9 @@ def render_md(lad: dict, a, compares: List[dict], l50_cmp: Optional[dict] = None
          f"{p0['human_board'].get('human_board_attempt')} / applied "
          f"{p0['human_board'].get('human_board_applied')} / 拒绝占比 "
          f"{100.0 * float((p0['rejects'] or {}).get('rejected_share') or 0.0):.1f}%",
-         f"- 引擎二进制 sha256：`{str(p0.get('engine_core_sha256') or '')[:16]}…`", "",
+         f"- 引擎二进制 sha256：`{str(p0.get('engine_core_sha256') or '')[:16]}…`",
+         *([f"- 行为改写：{rw}"] if rw else []),
+         "",
          "括号里是逐局 bootstrap 标准误（各 level 同一组重采样下标，即按 seed 配对）；"
          "百分比类指标的 ± 是百分点。", "",
          "tier p50 @tN 只算该回合 learner 还活着的局（面板 JSON 的 ``tier_p50_tN`` 含淘汰后的回合行，"

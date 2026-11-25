@@ -7,7 +7,7 @@
  "notes": [
   "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
   "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/",
-  "评测这一臂的权重时导出 HSBRSIM_FORCE_UPGRADE=1、HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6、HSBRSIM_FORCE_UPGRADE_MAX_TIER=6（面板的 panel_free 会是 false、free_config 里记着曲线）；不导出的话评的是「没按曲线升本」的另一个策略",
+  "评测这一臂的权重要带 --manifest data/baseline_ratchet_f30_lr30_turn.json（eval_ladder 透传给分片评测；分片评测会清掉继承的 HSBRSIM_* 再套清单白名单，只在 shell 里 export 是没用的）。面板的 panel_free 会是 false、free_config.force_upgrade_curve 记着曲线，比较输出里有一行「行为改写」；没带的话评的是「没按曲线升本」的另一个策略",
   "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）"
  ],
  "variant": "ratchet_f30_lr30_turn",
@@ -344,7 +344,7 @@
      "name": "HSBRSIM_FORCE_UPGRADE",
      "old": "0",
      "new": "1",
-     "evidence": "--forced-upgrade 1；评测这一臂的权重时必须导出同样的三个变量（D-20261124-16）"
+     "evidence": "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"
     },
     {
      "name": "HSBRSIM_FORCE_UPGRADE_CURVE",
@@ -1385,7 +1385,7 @@
    },
    "HSBRSIM_FORCE_UPGRADE": {
     "value": "1",
-    "evidence": "--forced-upgrade 1；评测这一臂的权重时必须导出同样的三个变量（D-20261124-16）"
+    "evidence": "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"
    },
    "HSBRSIM_COMP_BUY_BIAS": {
     "value": "0",
@@ -1448,6 +1448,7 @@
     "HSBRSIM_FORCE_UPGRADE_CURVE": "6:3,8:4,10:5,12:6",
     "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"
    },
+   "manifest": "data/baseline_ratchet_f30_lr30_turn.json",
    "reference": "修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"
   },
   "sota_reference": {

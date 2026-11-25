@@ -60,8 +60,10 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）；世界固定在 `s = 0.30`。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
-**评测 `runs/turn_30m` 这一类带强制升本的权重时必须导出上面三个环境变量**（面板的 `panel_free` 会是 false，
-`free_config.force_upgrade_curve` 记着曲线）。
+**评测 `runs/turn_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
+分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
+（`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
+面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。
 人类形状的世界 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）已跑完、**不采纳**：对起点 ΔL50 −0.179，
 升本塌到每局 0.52 次。塑形的两版（`data/baseline_ratchet_f30_lr30_shape.json`：塑形进回报、由 GAE 累加，冒烟没有通过；
 `data/baseline_ratchet_f30_lr30_direct.json`：直接记分，跑满 30M，强度比值 0.128 → 0.109）都已停用：逐决策的即时信用

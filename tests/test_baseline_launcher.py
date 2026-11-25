@@ -527,6 +527,9 @@ def test_turn_manifest_differs_from_lr30_by_strength_reward_and_forced_curve(man
     assert "--human-board-resolve-pending 3" in lad["args"]
     assert lad["env"] == {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": "6:3,8:4,10:5,12:6",
                           "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"}
+    # 分片评测靠清单白名单带上强制（继承的 HSBRSIM_* 会被清掉）：阶梯的命令必须指明这一份清单
+    assert lad["manifest"] == "data/baseline_ratchet_f30_lr30_turn.json"
+    assert any("--manifest" in n for n in doc["notes"])       # 评测命令要带 --manifest（eval_ladder 透传），见 notes
     # 这三份都已停用
     for v in ("ratchet_f30_lr30_direct", "human_shape_lr30"):
         p = os.path.join(ROOT, "data", f"baseline_{v}.json")
