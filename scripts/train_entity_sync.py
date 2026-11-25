@@ -2106,6 +2106,15 @@ def main() -> int:
     ap.add_argument("--terminal-strength-coef", type=float, default=0.0,
                     help="终局强度奖励系数（默认 0=关闭）：末步额外加 coef·L(Σ_末决策)；"
                          "0.7 = 0.7·强度 + 0.3·名次")
+    ap.add_argument("--shaping-hand-spell-value", type=float, default=0.0,
+                    help="owned 口径：手牌里每个非随从物品（法术等）的记分价值（强度单位）。买法术当场 +V、"
+                         "打出时记「实际增量 − V」，合计仍是实际增量；0 = 法术只在打出时记（默认）")
+    ap.add_argument("--shaping-gold-value", type=float, default=0.0,
+                    help="owned 口径：每金币折多少强度（κ）。买一张随从的信用 = 属性和 − κ×价格，卖出 +κ×卖价 − 属性和，"
+                         "刷新 / 英雄技能 −κ×花费；回合末没花掉的金币不扣（跨回合的那一笔不记）；0 = 不计（默认）")
+    ap.add_argument("--shaping-hand-factor", type=float, default=1.0,
+                    help="owned 口径的手牌折扣（0–1，默认 1 = 不打折）：手牌里随从的属性与法术记分价值乘这个系数，"
+                         "打出时记剩下的部分。小于 1 时买到手牌只拿一部分信用、打上场拿剩下的——不然策略会囤在手里")
     ap.add_argument("--shaping-tier-bonus", default="0,0,20,60,150,400,900",
                     help="按 tier 直接索引的奖励表（逗号分隔；索引 0=占位，越界按 0）")
     # ---- 等级进度奖励（tier-target，默认关闭，见 docs/_history/TIER_TARGET.md）----
@@ -2979,7 +2988,14 @@ def main() -> int:
               f"Φ={float(args.shaping_w_str):g}*Σ(atk+hp)+"
               f"{float(args.shaping_w_tier):g}*tier_bonus "
               f"tier_bonus={args.shaping_tier_bonus} "
-              f"口径={args.shaping_mode} 记分={args.shaping_credit}", flush=True)
+              f"口径={args.shaping_mode} 记分={args.shaping_credit}"
+              + (f" 法术记分价值={float(args.shaping_hand_spell_value):g}"
+                 f" 每金币={float(args.shaping_gold_value):g} 强度"
+                 + (f" 手牌折扣={float(args.shaping_hand_factor):g}" if float(args.shaping_hand_factor) != 1.0 else "")
+                 if str(args.shaping_mode) == "owned" and (float(args.shaping_hand_spell_value) > 0.0
+                                                            or float(args.shaping_gold_value) > 0.0
+                                                            or float(args.shaping_hand_factor) != 1.0) else ""),
+              flush=True)
         if not shape_aligned:
             print("[shaping][warn] " + shaping_gamma_warning(
                 float(args.shaping_coef), shape_gamma, float(args.gamma)),
@@ -4350,6 +4366,9 @@ def main() -> int:
             shaping_w_tier=float(args.shaping_w_tier),
             shaping_mode=str(args.shaping_mode),
             shaping_credit=str(args.shaping_credit),
+            shaping_hand_spell_value=float(args.shaping_hand_spell_value),
+            shaping_gold_value=float(args.shaping_gold_value),
+            shaping_hand_factor=float(args.shaping_hand_factor),
             turn_strength_coef=float(args.turn_strength_coef),
             turn_strength_mode=str(args.turn_strength_mode),
             turn_strength_target_std=float(args.turn_strength_target_std),

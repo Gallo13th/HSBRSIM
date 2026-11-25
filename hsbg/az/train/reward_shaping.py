@@ -37,6 +37,14 @@
 
 - **``shaping_mode=owned``**：``Φ = w_str * (战团 Σ(攻+血) + 手牌里随从的 Σ(攻+血))``。买进手牌的随从
   当场计入，买随从、发现随从这些动作才有直接的信号（``sigma`` 口径下只有打出时才计）。
+- **``owned`` 口径里的两项计价**（D-20261124-18）：``shaping_hand_spell_value`` 给手牌里每个非随从物品一个记分价值
+  （买法术当场 +V，打出时记「实际增量 − V」，合计仍是实际增量——不这样的话法术的信用比随从晚一步，会被挤掉）；
+  ``shaping_gold_value`` 把金币按 κ 折进势（每花 1 金币 −κ、卖出得金币 +κ）。于是买一张随从的信用是
+  「属性和 − κ×价格」：白板大的随从 > 法术 > 小随从 > 刷新 / 英雄技能（纯花金币）；卖出小随从不再挨罚。
+  ``shaping_hand_factor``（手牌折扣，0–1）：手牌里的随从属性与法术记分价值都乘这个系数（打出时再记剩下的部分，
+  合计不变）。小于 1 时「买到手牌」只拿一部分信用、「打上场 / 打出去」拿剩下的——不然买进手牌就拿满了信用，
+  打出是 0、卖出是负，策略会囤在手里。
+  跨回合的那一笔不记，所以回合末没花掉的金币不扣。
 - **``shaping_credit=direct``（直接记分）**：默认口径下塑形项进回报、由 GAE 累加，优势里的塑形部分是
   「折扣后的未来强度 − 当前强度」，几乎与当前动作无关，只添方差（冒烟里优势标准差 0.21 → 0.44）。
   直接记分只把**同一回合内**相邻两次决策之间的变化记给前一条决策（跨回合的那一笔隔着战斗，丢弃），
@@ -90,6 +98,10 @@ _BOARD_START = int(SLICE_BOARD.start)
 
 #: hand 块在 features 里的起始 float 下标（``owned`` 口径用）。
 _HAND_START = int(SLICE_HAND.start)
+
+#: global 里金币的下标与归一化除数（``raw / 10``）。
+_GOLD = int(GLOBAL_FIELD_INDEX["gold"])
+_GOLD_SCALE = 10.0
 
 #: global 块里 tier 的归一化除数（``raw = round(float * 6)``）。
 _TIER_SCALE = float(GLOBAL_FIELD_SCALE["tier"])
@@ -216,46 +228,79 @@ def _hand_minion_sigma(view: Any) -> int:
     return int(strength)
 
 
+def _hand_spell_count(view: Any) -> int:
+    """观测 hand 块里「存在且不是随从」的物品数（法术等；``owned`` 口径的记分价值用）。"""
+    n = 0
+    for i in range(N_HAND):
+        base = _HAND_START + i * ITEM_F
+        if view[base + ITEM_PRESENT] > 0.5 and not view[base + ITEM_IS_MINION] > 0.5:
+            n += 1
+    return n
+
+
 def owned_from_player(player: Any, *, w_str: float = 1.0,
                       w_tier: float = 0.5,
-                      tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
-    """由 ``player_json`` 解析出的 dict 算 ``owned`` 口径的 Φ：战团 + 手牌里随从的 Σ(攻+血)。"""
+                      tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS,
+                      spell_value: float = 0.0, gold_value: float = 0.0,
+                      hand_factor: float = 1.0) -> float:
+    """由 ``player_json`` 解析出的 dict 算 ``owned`` 口径的 Φ：战团 + 手牌里随从的 Σ(攻+血)
+    [+ ``spell_value`` × 手牌里非随从的物品数]（手牌部分乘 ``hand_factor``）[+ ``gold_value`` × 金币]。"""
     if not isinstance(player, dict):
         return 0.0
     strength = float(board_strength(player))
+    hand = 0.0
     for item in (player.get("hand") or []):
         # 手牌项：``{hid, item: {Minion: {...}}}``；兼容直接就是 ``{Minion: {...}}`` 的写法
         body = (item.get("item") if isinstance(item, dict) else None) or item
-        if isinstance(body, dict) and isinstance(body.get("Minion"), dict):
+        if not isinstance(body, dict):
+            continue
+        if isinstance(body.get("Minion"), dict):
             m = body["Minion"]
-            strength += float(m.get("atk") or 0) + float(m.get("hp") or 0)
+            hand += float(m.get("atk") or 0) + float(m.get("hp") or 0)
+        else:
+            hand += float(spell_value)                # 法术等非随从物品：按记分价值
+    strength += float(hand_factor) * hand
     tier = tier_bonus_value(player.get("tier", 0), tier_bonus)
-    return float(w_str) * strength + float(w_tier) * tier
+    return (float(w_str) * strength + float(w_tier) * tier
+            + float(gold_value) * float(player.get("gold") or 0))
 
 
 def owned_from_obs(features: Any, *, w_str: float = 1.0,
                    w_tier: float = 0.5,
-                   tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
-    """标准观测 features（3227 f32）→ ``owned`` 口径的 Φ（快路径）。"""
+                   tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS,
+                   spell_value: float = 0.0, gold_value: float = 0.0,
+                   hand_factor: float = 1.0) -> float:
+    """标准观测 features（3227 f32）→ ``owned`` 口径的 Φ（快路径）。
+
+    战团 Σ(攻+血) + ``hand_factor`` ×（手牌里随从的 Σ(攻+血) + ``spell_value`` × 手牌里非随从的物品数）
+    + ``gold_value`` × 金币。
+    """
     view = _features_float_view(features)
     strength, tier = _sigma_tier_from_obs(features)
-    strength += _hand_minion_sigma(view)
+    hand = _hand_minion_sigma(view) + float(spell_value) * _hand_spell_count(view)
+    strength += float(hand_factor) * float(hand)
+    strength += float(gold_value) * int(round(view[_GOLD] * _GOLD_SCALE))
     return (float(w_str) * float(strength)
             + float(w_tier) * tier_bonus_value(tier, tier_bonus))
 
 
 def owned(game: Any, seat: int, *, w_str: float = 1.0, w_tier: float = 0.5,
-          tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
+          tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS,
+          spell_value: float = 0.0, gold_value: float = 0.0,
+          hand_factor: float = 1.0) -> float:
     """读 ``game`` 的 learner ``seat`` 当前的 ``owned`` 势（观测快路径，失败时退回 player_json）。"""
     try:
         out = game.observe(int(seat))
         feats = out[0] if isinstance(out, (tuple, list)) else out
-        return owned_from_obs(feats, w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus)
+        return owned_from_obs(feats, w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus,
+                              spell_value=spell_value, gold_value=gold_value, hand_factor=hand_factor)
     except Exception:  # noqa: BLE001 - 引擎版本差异/测试 mock：退回 JSON
         pass
     try:
         return owned_from_player(json.loads(game.player_json(int(seat))),
-                                 w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus)
+                                 w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus,
+                                 spell_value=spell_value, gold_value=gold_value,
+                                 hand_factor=hand_factor)
     except Exception:  # noqa: BLE001 - 状态不可读时按 0（不阻断采集）
         return 0.0
 
@@ -407,6 +452,22 @@ class RewardShaper:
             raise ValueError(f"shaping_credit 只能是 return|direct，得到 {self.credit!r}")
         self.w_str = float(getattr(cfg, "shaping_w_str", 1.0))
         self.w_tier = float(getattr(cfg, "shaping_w_tier", 0.5))
+        # owned 口径里的两项计价（D-20261124-18）：手牌里非随从物品的记分价值、每金币折多少强度。
+        # 只在 owned 口径下有意义；别的口径下给了非 0 值是配置错误，启动期报错而不是静默忽略。
+        self.spell_value = float(getattr(cfg, "shaping_hand_spell_value", 0.0) or 0.0)
+        self.gold_value = float(getattr(cfg, "shaping_gold_value", 0.0) or 0.0)
+        # 手牌折扣：手牌里的随从属性与法术记分价值乘这个系数（打出时记剩下的部分）。
+        self.hand_factor = float(getattr(cfg, "shaping_hand_factor", 1.0) if getattr(cfg, "shaping_hand_factor", None)
+                                is not None else 1.0)
+        if (self.spell_value < 0.0 or self.gold_value < 0.0 or not (0.0 <= self.hand_factor <= 1.0)):
+            raise ValueError(
+                "shaping_hand_spell_value / shaping_gold_value 必须 >= 0、shaping_hand_factor 必须在 [0, 1]，得到 "
+                f"{self.spell_value!r} / {self.gold_value!r} / {self.hand_factor!r}")
+        if self.enabled and (self.spell_value != 0.0 or self.gold_value != 0.0 or self.hand_factor != 1.0) \
+                and self.mode != "owned":
+            raise ValueError(
+                "shaping_hand_spell_value / shaping_gold_value / shaping_hand_factor 只用于 --shaping-mode owned"
+                f"（当前 {self.mode!r}）")
         if self.enabled:
             table = parse_tier_bonus(getattr(cfg, "shaping_tier_bonus",
                                              DEFAULT_TIER_BONUS))
@@ -464,7 +525,9 @@ class RewardShaper:
                 tier_bonus=self.tier_bonus)
         elif self.mode == "owned":
             value = owned(game, int(seat), w_str=self.w_str, w_tier=self.w_tier,
-                          tier_bonus=self.tier_bonus)
+                          tier_bonus=self.tier_bonus,
+                          spell_value=self.spell_value, gold_value=self.gold_value,
+                          hand_factor=self.hand_factor)
         else:
             value = potential(game, int(seat), w_str=self.w_str,
                               w_tier=self.w_tier, tier_bonus=self.tier_bonus)
@@ -528,6 +591,10 @@ class RewardShaper:
             "shaping_w_str": float(self.w_str),
             "shaping_w_tier": float(self.w_tier),
             "shaping_tier_bonus": self.tier_bonus_spec,
+            # owned 口径的计价（只在 owned 下出键，别的口径键集合不变）
+            **({"shaping_hand_spell_value": float(self.spell_value),
+                "shaping_gold_value": float(self.gold_value),
+                "shaping_hand_factor": float(self.hand_factor)} if self.mode == "owned" else {}),
             "shaping_calls": int(self.calls),
             "shaping_decisions": n,
             "shaping_seconds": float(self.seconds),
@@ -587,6 +654,10 @@ def aggregate_shaping(metas: Iterable[Any], *,
         "shaping_w_str": float(first.get("shaping_w_str", 1.0)),
         "shaping_w_tier": float(first.get("shaping_w_tier", 0.5)),
         "shaping_tier_bonus": str(first.get("shaping_tier_bonus", "")),
+        **({"shaping_hand_spell_value": float(first.get("shaping_hand_spell_value", 0.0) or 0.0),
+            "shaping_gold_value": float(first.get("shaping_gold_value", 0.0) or 0.0),
+            "shaping_hand_factor": float(first.get("shaping_hand_factor", 1.0) or 1.0)}
+           if "shaping_hand_spell_value" in first else {}),
         "shaping_calls": int(calls),
         "shaping_decisions": int(decisions),
         "shaping_seconds": float(seconds),

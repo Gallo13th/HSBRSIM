@@ -485,6 +485,11 @@ class CollectConfig:
     #: ``direct`` = 只记同一回合内相邻两次决策之间的变化（跨回合隔着战斗的那一笔丢弃），
     #: 不进 GAE，逐决策加到名次优势上。
     shaping_credit: str = "return"
+    #: ``owned`` 口径的计价（D-20261124-18）：手牌里非随从物品的记分价值、每金币折多少强度。默认 0 = 不计。
+    shaping_hand_spell_value: float = 0.0
+    shaping_gold_value: float = 0.0
+    #: 手牌折扣：手牌里的随从属性与法术记分价值乘这个系数（打出时记剩下的部分）。默认 1 = 不打折。
+    shaping_hand_factor: float = 1.0
     #: 回合末强度奖励的 λ（D-20261124-16）：每局每个回合的最后一条决策加
     #: λ ×（log(1 + 回合末战团 Σ(攻+血)) − 同回合的同批局均值），进回报与 GAE。0 = 关闭。
     turn_strength_coef: float = 0.0

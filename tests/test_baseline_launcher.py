@@ -537,6 +537,45 @@ def test_turn_manifest_differs_from_lr30_by_strength_reward_and_forced_curve(man
         p = os.path.join(ROOT, "data", f"baseline_{v}.json")
         if os.path.isfile(p):
             assert "不采纳" in baseline.load_manifest(p)["status"]
+    # 残差口径的那一份：10M 处按预注册的规则停了
+    p = os.path.join(ROOT, "data", "baseline_ratchet_f30_lr30_turnr.json")
+    if os.path.isfile(p):
+        assert "已停用" in baseline.load_manifest(p)["status"]
+
+
+def test_owned3_manifest_is_direct_credit_plus_forced_curve_and_pricing(manifest):
+    """ratchet_f30_lr30_owned3（D-20261124-18，现行试跑）= 直接记分第二版 + 按曲线强制升本
+    + owned 口径的计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_f30_lr30", "ratchet_f30_lr30_direct", "ratchet_f30_lr30_owned3")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30_direct"], rc["ratchet_f30_lr30_owned3"])) == {
+        "--forced-upgrade", "--forced-upgrade-max-tier", "--shaping-hand-spell-value",
+        "--shaping-gold-value", "--shaping-hand-factor"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    t = rc["ratchet_f30_lr30_owned3"]
+    assert get(t, "--shaping-coef") == ["5e-4"] and get(t, "--shaping-mode") == ["owned"]
+    assert get(t, "--shaping-credit") == ["direct"] and get(t, "--shaping-w-tier") == ["0.0"]
+    assert get(t, "--shaping-hand-spell-value") == ["10"] and get(t, "--shaping-gold-value") == ["1"]
+    assert get(t, "--shaping-hand-factor") == ["0.5"]
+    assert get(t, "--forced-upgrade") == ["1"] and get(t, "--forced-upgrade-max-tier") == ["6"]
+    assert get(t, "--human-board-ratchet-max-s") == ["0.30"]
+    for flag in ("--tier-target-coef", "--terminal-strength-coef", "--upgrade-reward"):
+        assert get(t, flag) == ["0.0"], flag
+    assert get(t, "--turn-strength-coef") is None            # 回合末强度项不开（取入口默认的 0）
+    doc = docs["ratchet_f30_lr30_owned3"]
+    assert doc["recipe"]["env"]["HSBRSIM_FORCE_UPGRADE_CURVE"]["value"] == "6:3,8:4,10:5,12:6"
+    lad = doc["eval"]["ladder"]
+    assert "--human-board-resolve-pending 3" in lad["args"]
+    assert lad["manifest"] == "data/baseline_ratchet_f30_lr30_owned3.json"
+    if _relative_files_present(doc):
+        assert baseline.check(doc, {}, hashes=True) == []
     if _relative_files_present(doc):
         assert baseline.check(doc, {}, hashes=True) == []
 

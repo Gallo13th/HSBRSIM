@@ -29,8 +29,10 @@
 - ``ratchet_f30_lr30_turn``（``data/baseline_ratchet_f30_lr30_turn.json``）：回合末强度奖励的 level 口径（每局每个回合的
   最后一条决策加 λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE，λ=0.1）+ 按曲线强制升本
   （``HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6``）。跑了 10M 强度没有动，已停用（D-20261124-16）。
-- ``ratchet_f30_lr30_turnr``（``data/baseline_ratchet_f30_lr30_turnr.json``，现行试跑）：残差口径——同一回合上回归掉
-  回合开始时的战团，残差（λ=1.0）平均记给该回合的每条决策、直接加到优势上；强制升本同上（D-20261124-17）。
+- ``ratchet_f30_lr30_turnr``（``data/baseline_ratchet_f30_lr30_turnr.json``）：残差口径——同一回合上回归掉
+  回合开始时的战团，残差（λ=1.0）平均记给该回合的每条决策、直接加到优势上；强制升本同上。10M 处停了，强度没动（D-20261124-17）。
+- ``ratchet_f30_lr30_owned3``（``data/baseline_ratchet_f30_lr30_owned3.json``，现行试跑）：直接记分第三版——
+  owned 口径加计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）+ 按曲线强制升本（D-20261124-18）。
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``）：人类形状的世界。跑满 30M，不采纳（D-20261124-14 的结果）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
@@ -304,6 +306,37 @@ DIFF_RATCHET_F30_LR30_DIRECT: Dict[str, Dict[str, Any]] = {
 
 #: 升本曲线（D-20261124-16）：到了这一回合、酒馆还没到这一本，就按曲线强制升本。
 TURN_CURVE = "6:3,8:4,10:5,12:6"
+
+#: ``ratchet_f30_lr30_owned3``（D-20261124-18）：直接记分第三版 = 第二版（owned + direct，D-20261124-15）
+# + 按曲线强制升本 + owned 口径里的计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）。
+# 依据：逐决策的即时信用是今晚唯一在几步之内就改了行为的信号（7 步 Refresh −25%、Move −73%、买随从 +18%），
+# 它坏在偏袒：零信用的升本被排挤（现在走规则）、法术的信用晚一步（现在买的时候记分）、卖出挨罚 / 刷新不花钱（现在给金币计价）；
+# 回合层的信用（level、残差）两块都跑出了「10M 强度不动」——太噪，优势的符号不一致，Adam 的步子就小。
+DIFF_RATCHET_F30_LR30_OWNED3: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET_F30_LR30_DIRECT,
+    "--forced-upgrade": {
+        "new": ["1"],
+        "why": "按曲线强制升本：到了曲线上的回合、酒馆还没到那一本，买得起升级时只允许升级（D-20261124-16）。"
+               "直接记分第二版里升本被零信用排挤（2.34 → 1.49）；升本这件回报延迟的事交给规则"},
+    "--forced-upgrade-max-tier": {"new": ["6"], "why": "曲线的最高一档是 6 本（t12 起）"},
+    "--shaping-hand-spell-value": {
+        "new": ["10"],
+        "why": "owned 口径里手牌法术的记分价值：买法术当场 +10，打出时记「实际增量 − 10」，合计仍是实际增量。"
+               "不给的话法术的信用比随从晚一步——第二版里法术 22 → 14.5、每局多买的随从全是 1–2 本。"
+               "10 是诊断里每次打出法术给战团带来的平均强度量级（Play 的平均增量 +5.2，其中随从打出在 owned 口径下是 0）"},
+    "--shaping-gold-value": {
+        "new": ["1"],
+        "why": "每金币折 1 强度：买一张随从的信用 = 手牌折扣 × 属性和 − 价格（商店里随从都是 3 金币）。"
+               "非金色随从的属性和中位数是 8 / 12 / 16 / 16 / 22 / 24（1–6 本），折扣 0.5 下买进手牌是 "
+               "+1 / +3 / +5 / +5 / +8 / +9，打出再记 +4 / +6 / +8 / +8 / +11 / +12；法术买 +2、打出记「实际增量 − 5」；"
+               "刷新 −1、英雄技能 −2（纯花金币）；卖出 +3 − 属性和——小随从略负、大牌很负。"
+               "不取 2：那样 1–2 本的随从与法术在买的时候就成了负的，前五个回合什么都不想买。"
+               "回合末没花掉的金币不扣（跨回合的那一笔不记）"},
+    "--shaping-hand-factor": {
+        "new": ["0.5"],
+        "why": "手牌折扣 0.5：买进手牌只拿一半信用，打上场 / 打出去拿另一半。不打折的话买进手牌就拿满了信用，"
+               "打出是 0、卖出是负——策略会囤在手里、不换牌"},
+}
 
 
 #: ``ratchet_f30_lr30_turn``（D-20261124-16）：回合末强度奖励 + 按曲线强制升本。直接记分那一块（D-20261124-15）
@@ -590,7 +623,8 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
         "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分的结果）、"
                      "D-20261124-16（第一次启动的结果）、D-20261124-17（本清单与预注册）"),
-        "status": "现行试跑：只把「这一回合比同龄局多做了多少」记给这一回合的决策，看强度会不会上去",
+        "status": "已停用：10M 处按预注册的规则停了（runs/turnr_30m）——训练世界里 t10–t13 的回合末强度反而降了 2%–5%，"
+                  "买牌没有变；回合层的信用太噪（D-20261124-17 的结果）；由 ratchet_f30_lr30_owned3 接替（D-20261124-18）",
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
@@ -607,6 +641,43 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": TURN_CURVE,
                     "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
             "manifest": "data/baseline_ratchet_f30_lr30_turnr.json",
+            "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
+    "ratchet_f30_lr30_owned3": {
+        "out": "data/baseline_ratchet_f30_lr30_owned3.json", "diff": DIFF_RATCHET_F30_LR30_OWNED3,
+        "name": "ratchet_f30_lr30_owned3",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (TURN_CURVE, "升本曲线（回合:酒馆等级）：t6 起 3 本、t8 起 4 本、t10 起 5 本、t12 起 6 本"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("D-20261124-12 的块（棘轮世界 s 固定 0.30、学习率 3e-5、fresh optimizer、30M）+ 直接记分第三版："
+                    "Φ = 战团 + 0.5 ×（手牌里随从的 Σ(攻+血) + 10 × 手牌里的法术）+ 1 × 金币，learner 每个决策的信用 = "
+                    "λ × 它在同一回合内造成的 Φ 变化（λ = 见清单），不进 GAE；+ 按曲线强制升本（6:3,8:4,10:5,12:6）。"
+                    "升本走规则、买什么走 RL。对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
+        "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分第二版的结果）、"
+                     "D-20261124-16/-17（回合层的两次启动）、D-20261124-18（本清单与预注册）"),
+        "status": "现行试跑：逐决策的即时信用 + 升本走规则 + 法术与金币计价，看强度会不会上去",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
+            "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/；这一臂自己的起点是 "
+            "runs/eval_v2/turn_start_human7_rp3/（step_000461 + 曲线强制）",
+            "评测这一臂的权重要带 --manifest data/baseline_ratchet_f30_lr30_owned3.json（eval_ladder 透传给分片评测；"
+            "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）。比较输出里有一行「行为改写」",
+            "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
+            "10M 处除了阶梯的早停规则，还有一条：训练世界里 t10–t13 的回合末强度中位数（iters 40–59 对 0–19）"
+            "没有一路涨 5% 以上 → 停（D-20261124-18）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": TURN_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
+            "manifest": "data/baseline_ratchet_f30_lr30_owned3.json",
             "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
         },

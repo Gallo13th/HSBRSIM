@@ -37,6 +37,9 @@ from hsbg.az.train.reward_shaping import (DEFAULT_TIER_BONUS, SHAPING_GAMMA,
                                           potential_from_player,
                                           potential_from_player_json,
                                           shaping_reward, tier_bonus_value)
+from hsbg.env.obs_std import (GLOBAL_FIELD_INDEX, GLOBAL_FIELD_SCALE, ITEM_COST, ITEM_F, ITEM_IS_MINION, ITEM_MINION,
+                              ITEM_PRESENT, MINION_ATK, MINION_F, MINION_HP, MINION_PRESENT, N_BOARD, SLICE_BOARD,
+                              SLICE_HAND, SLICE_SHOP)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -454,6 +457,155 @@ def test_aggregate_shaping():
     assert agg["reward_shaping_abs_mean"] == pytest.approx(4.0 / 15.0)
     assert agg["reward_shaping_abs_max"] == pytest.approx(0.8)
     assert agg["shaping_overhead_pct"] == pytest.approx(1.0)
+
+
+# ── 9. owned 口径的计价：法术记分价值、金币折强度（D-20261124-18）────────────────
+def _hand_item(idx, *, minion=None):
+    """手牌第 idx 格：随从 (atk, hp) 或法术。"""
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
+    b = int(SLICE_HAND.start) + idx * ITEM_F
+    f[b + ITEM_PRESENT] = 1.0
+    if minion is None:
+        f[b + ITEM_IS_MINION] = 0.0
+    else:
+        f[b + ITEM_IS_MINION] = 1.0
+        f[b + ITEM_MINION + MINION_ATK] = minion[0] / 10.0
+        f[b + ITEM_MINION + MINION_HP] = minion[1] / 10.0
+    return f
+
+
+def test_owned_spell_value_and_gold_value_match_json():
+    f = _synthetic_records(turns=(0,))[0]["features"].copy()
+    b0 = int(SLICE_BOARD.start)
+    f[b0 + MINION_PRESENT] = 1.0
+    f[b0 + MINION_ATK], f[b0 + MINION_HP] = 0.3, 0.2          # 战团 3/2
+    for idx, item in ((0, _hand_item(0, minion=(4, 5))), (1, _hand_item(1)),
+                      (2, _hand_item(2, minion=(2, 2))), (3, _hand_item(3))):
+        span = slice(int(SLICE_HAND.start) + idx * ITEM_F, int(SLICE_HAND.start) + (idx + 1) * ITEM_F)
+        f[span] = item[span]
+    f[GLOBAL_FIELD_INDEX["gold"]] = 7 / 10.0
+    f[GLOBAL_FIELD_INDEX["tier"]] = 2 / 6.0
+    player = {"tier": 2, "gold": 7, "board": [{"atk": 3, "hp": 2}],
+              "hand": [{"hid": 1, "item": {"Minion": {"atk": 4, "hp": 5}}}, {"hid": 2, "item": {"Spell": {"card": 9}}},
+                       {"hid": 3, "item": {"Minion": {"atk": 2, "hp": 2}}}, {"hid": 4, "item": {"TavernSpell": {}}}]}
+    # 不计价：战团 + 手牌随从 = 5 + 9 + 4；带 tier 项（2 本 = 20 × 0.5）时两条路径也一致
+    assert owned_from_obs(f, w_str=1.0, w_tier=0.0) == pytest.approx(18.0)
+    assert owned_from_player(player, w_str=1.0, w_tier=0.0) == pytest.approx(18.0)
+    assert owned_from_obs(f, w_str=1.0, w_tier=0.5) == pytest.approx(28.0) == owned_from_player(player, w_str=1.0, w_tier=0.5)
+    # 法术每个 10、每金币 2：18 + 2×10 + 7×2
+    for kw in (dict(spell_value=10.0, gold_value=2.0),):
+        assert owned_from_obs(f, w_str=1.0, w_tier=0.0, **kw) == pytest.approx(52.0)
+        assert owned_from_player(player, w_str=1.0, w_tier=0.0, **kw) == pytest.approx(52.0)
+    assert owned_from_obs(f, w_str=1.0, w_tier=0.5, spell_value=10.0, gold_value=2.0) == pytest.approx(52.0 + 10.0)
+    assert owned_from_player(player, w_str=1.0, w_tier=0.5, spell_value=10.0, gold_value=2.0) == pytest.approx(52.0 + 10.0)
+    # 手牌折扣 0.5：战团照算，手牌（随从 13 + 法术 2×10）与金币照旧 → 5 + 0.5×33 + 14
+    hf = dict(spell_value=10.0, gold_value=2.0, hand_factor=0.5)
+    assert owned_from_obs(f, w_str=1.0, w_tier=0.0, **hf) == pytest.approx(5 + 16.5 + 14)
+    assert owned_from_player(player, w_str=1.0, w_tier=0.0, **hf) == pytest.approx(5 + 16.5 + 14)
+
+
+def test_shaper_owned_pricing_wiring_and_validation():
+    base = dict(shaping_coef=1e-3, shaping_w_tier=0.0, shaping_mode="owned")
+    with_pricing = dict(base, shaping_hand_spell_value=10.0, shaping_gold_value=2.0)
+    feats = np.zeros(OBS_FLOATS, dtype=np.float32)
+    feats[int(SLICE_HAND.start) + ITEM_PRESENT] = 1.0                 # 一张法术在手
+    feats[GLOBAL_FIELD_INDEX["gold"]] = 0.5
+    sh = RewardShaper(CollectConfig(**with_pricing), gamma=1.0)
+    assert sh.potential(_ObsGame(feats), 0) == pytest.approx(10.0 + 2.0 * 5)
+    st = sh.stats()
+    assert st["shaping_hand_spell_value"] == 10.0 and st["shaping_gold_value"] == 2.0
+    # 别的口径不出这两个键
+    sh2 = RewardShaper(CollectConfig(**dict(base, shaping_mode="sigma")), gamma=1.0)
+    assert "shaping_hand_spell_value" not in sh2.stats() and sh2.potential(_ObsGame(feats), 0) == pytest.approx(0.0)
+    # owned 口径但不计价：两个键都在，值是 0
+    sh3 = RewardShaper(CollectConfig(**base), gamma=1.0)
+    assert sh3.stats()["shaping_hand_spell_value"] == 0.0 and sh3.stats()["shaping_gold_value"] == 0.0
+    # 非 owned 口径下给了计价：报错而不是静默忽略；负数也报错
+    with pytest.raises(ValueError):
+        RewardShaper(CollectConfig(**dict(with_pricing, shaping_mode="sigma")), gamma=1.0)
+    with pytest.raises(ValueError):
+        RewardShaper(CollectConfig(**dict(with_pricing, shaping_gold_value=-1.0)), gamma=1.0)
+    with pytest.raises(ValueError):
+        RewardShaper(CollectConfig(**dict(with_pricing, shaping_hand_factor=1.5)), gamma=1.0)
+    sh_h = RewardShaper(CollectConfig(**dict(with_pricing, shaping_hand_factor=0.5)), gamma=1.0)
+    assert sh_h.stats()["shaping_hand_factor"] == 0.5
+    assert sh_h.potential(_ObsGame(feats), 0) == pytest.approx(0.5 * 10.0 + 2.0 * 5)
+    # 汇总：带键的 meta 才透传
+    agg = aggregate_shaping([dict(st, shaping_decisions=3)])
+    assert agg["shaping_hand_spell_value"] == 10.0 and agg["shaping_gold_value"] == 2.0
+    agg2 = aggregate_shaping([dict(sh2.stats(), shaping_decisions=3)])
+    assert "shaping_hand_spell_value" not in agg2
+
+
+class _ObsGame:
+    def __init__(self, feats):
+        self._feats = feats
+
+    def observe(self, seat):
+        return self._feats
+
+
+def test_owned_pricing_gives_expected_credit_per_action_on_engine():
+    """引擎上逐个合法动作核对 ΔΦ：买随从 = 属性和 − κ×价格，买法术 = V − κ×价格，刷新 = −κ×价格。"""
+    E = pytest.importorskip("hsbg_engine")
+    rng = np.random.default_rng(0)
+    game = E.Game(seed=17)
+    game = None
+    for seed in range(40):
+        g = E.Game(seed=seed)
+        for _ in range(800):
+            if g.is_over():
+                break
+            if g.needs_action(0) and int(g.turn) >= 1:
+                pj = json.loads(g.player_json(0))
+                if int(pj.get("gold") or 0) >= 5 and not pj.get("pending"):
+                    game = g
+                    break
+                legal = np.flatnonzero(np.frombuffer(g.legal_mask(0), dtype=bool))
+                g.step(0, int(rng.choice(legal)))
+                continue
+            p = next((i for i in range(8) if g.needs_action(i)), None)
+            if p is None:
+                break
+            g.bot_play(p)
+        if game is not None:
+            break
+    assert game is not None, "没能走到 learner 有 5 金币的招募阶段"
+    from hsbg.env.action_space_std import A_BUY, A_REFRESH, A_UPGRADE
+    V, K, H = 10.0, 1.0, 0.5
+    kw = dict(spell_value=V, gold_value=K, hand_factor=H)
+    phi0 = owned(game, 0, w_str=1.0, w_tier=0.0, **kw)
+    assert phi0 == pytest.approx(owned_from_player(json.loads(game.player_json(0)), w_str=1.0, w_tier=0.0, **kw))
+    pj = json.loads(game.player_json(0))
+    legal = set(np.flatnonzero(np.frombuffer(game.legal_mask(0), dtype=bool)).tolist())
+    obs = np.frombuffer(game.observe(0)[0], dtype=np.float32)
+    checked_minion = checked_spell = False
+    for slot, item in enumerate(pj.get("shop") or []):
+        a = A_BUY + slot
+        if a not in legal:
+            continue
+        body = (item.get("item") if isinstance(item, dict) else None) or {}
+        price = int(round(float(obs[int(SLICE_SHOP.start) + slot * ITEM_F + int(ITEM_COST)]) * 5.0))   # 引擎里 cost / 5.0
+        g2 = E.Game.from_json(game.state_json())
+        g2.step(0, a)
+        d = owned(g2, 0, w_str=1.0, w_tier=0.0, **kw) - phi0
+        if isinstance(body.get("Minion"), dict):
+            m = body["Minion"]
+            assert d == pytest.approx(H * (float(m["atk"]) + float(m["hp"])) - K * price, abs=1e-6)
+            checked_minion = True
+        else:
+            assert d == pytest.approx(H * V - K * price, abs=1e-6)
+            checked_spell = True
+    if A_REFRESH in legal:
+        g2 = E.Game.from_json(game.state_json())
+        g2.step(0, A_REFRESH)
+        refresh_cost = int(round(float(obs[GLOBAL_FIELD_INDEX["refresh_price"]])
+                                 * float(GLOBAL_FIELD_SCALE["refresh_price"])))
+        d = owned(g2, 0, w_str=1.0, w_tier=0.0, **kw) - phi0
+        assert d == pytest.approx(-K * refresh_cost, abs=1e-6)
+    # 没有动作能凭空改变势：同一状态读两次相同
+    assert owned(game, 0, w_str=1.0, w_tier=0.0, **kw) == pytest.approx(phi0)
+    assert checked_minion, "商店里一个随从都买不起？"
 
 
 def test_per_game_abs_max_stats():

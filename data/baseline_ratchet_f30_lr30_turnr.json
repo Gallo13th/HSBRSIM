@@ -11,7 +11,7 @@
   "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）"
  ],
  "variant": "ratchet_f30_lr30_turnr",
- "status": "现行试跑：只把「这一回合比同龄局多做了多少」记给这一回合的决策，看强度会不会上去",
+ "status": "已停用：10M 处按预注册的规则停了（runs/turnr_30m）——训练世界里 t10–t13 的回合末强度反而降了 2%–5%，买牌没有变；回合层的信用太噪（D-20261124-17 的结果）；由 ratchet_f30_lr30_owned3 接替（D-20261124-18）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",
