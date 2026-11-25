@@ -11,10 +11,13 @@
 > （`DECISIONS.md` D-20261124-01；等于两席空壳，尚未修）。
 > SOTA 与配方固化在 `data/baseline_sota.json`；现状见 `docs/CURRENT_STATE.md`；方向与工作顺序见 `docs/ROADMAP.md`。
 > **目标与尺子**（2026-11-24 晚，项目所有者，`DECISIONS.md` D-20261124-11）：只关心让强度逼近人类高手。
-> 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`）与
-> `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
-> 现行试跑：固定参考 × 倍率 + 大批量 + 只升不降的棘轮（`s` 有下限 0.30），学习率 3e-5 的新块
-> （`data/baseline_ratchet_f30_lr30.json`，`runs/lr30_30m`）。此前的大批量线 74M decisions 只让策略动了 0.028 nats（D-20261124-12）。
+> 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`，
+> 加 `--human-board-resolve-pending 3`）与 `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
+> 不加 `--human-board-resolve-pending 3` 的阶梯偏松（t6、t9 的注入被拒），与修正口径不可比。
+> 现行试跑（D-20261124-14）：训练世界的形状取人类曲线（人类表 × 0.6^(1−s)，席位倍率 0.5–1.3，注入前清掉待定选择），
+> 学习率 3e-5、fresh optimizer（`data/baseline_human_shape_lr30.json`，`runs/hs_30m`）。
+> 主尺子是**修正口径**的 7 席阶梯（`--human-board-resolve-pending 3`，参照 `runs/eval_v2/*_rp3/`）：SOTA 的 L50 是 0.54。
+> 学习率 3e-5 的前一块（D-20261124-12）让策略动了 0.093 nats、升本翻倍，强度没有变。
 
 ## 1. 目录
 

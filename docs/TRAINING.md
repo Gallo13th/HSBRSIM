@@ -54,8 +54,10 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_f30_lr30.json`（学习率 3e-5 的新块，D-20261124-12）；棘轮 stage 的续训用的是
-`data/baseline_ratchet10_floor30.json`。两者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
+现行试跑是 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）；学习率 3e-5 的前一块用的是
+`data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
+三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）；现行清单另有两处不同：基准表是
+`data/human_shape_base_l60.json`（人类表 × 0.6，棘轮的上端是同一张人类表）、席位倍率 0.5–1.3、`--human-board-resolve-pending 3`。
 固定参考的配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
 （`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
 `derived_from.diff_from_sota` 的 22 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-10）。
@@ -106,13 +108,11 @@ MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002
 两次快照之间的 iteration 丢弃。`history.jsonl` 是追加式的：同一个目录里续训时，把超过快照的行移到备份文件，
 否则同一个 iteration 会有两行。
 
-已预注册、待启动的下一个块用 `data/baseline_human_shape_lr30.json`（D-20261124-14）：世界形状取人类曲线
-（基准表 `data/human_shape_base_l60.json` = 人类表 × 0.6，棘轮走到人类表），席位倍率 0.5–1.3，`--human-board-resolve-pending 3`。
-
 已经停用的清单：`data/baseline_relative_world.json`（相对对手世界 / 跑步机，W1 训练到 18.8M 时显著变差，
 D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
 （判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），
-都由 `ratchet10_floor30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
+再由 `ratchet_f30_lr30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
+训练里开着 `--human-board-resolve-pending 3` 时，采集 meta 在有席位被清过待定选择之后多一个键 `human_board_resolve_pending`。
 
 ## 2. 判定是否刷新 SOTA
 
