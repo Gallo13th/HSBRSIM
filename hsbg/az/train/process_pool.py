@@ -946,8 +946,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
                             terminal_strength_coef=float(
                                 task.get("terminal_strength_coef", 0.0)),
-                            shaping_direct=_shaping_direct(cfg),
-                            turn_strength_coef=_turn_strength_coef(cfg)))
+                            shaping_direct=_shaping_direct(cfg)))
                 else:
                     packed = pack_records_arrays(
                         records, seq_aux=bool(getattr(cfg, "seq_aux", False)))
@@ -964,8 +963,7 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                             rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
                             terminal_strength_coef=float(
                                 task.get("terminal_strength_coef", 0.0)),
-                            shaping_direct=_shaping_direct(cfg),
-                            turn_strength_coef=_turn_strength_coef(cfg)))
+                            shaping_direct=_shaping_direct(cfg)))
                     except BaseException:  # noqa: BLE001 - 回退到父进程构建
                         _arrays = dict(packed)
                 shm_meta = _emit_records(
@@ -1605,8 +1603,7 @@ class ProcessActorPool:
                     credit_timebase=str(credit_timebase),
                     rank_utility_coef=float(rank_utility_coef),
                     terminal_strength_coef=float(terminal_strength_coef),
-                    shaping_direct=_shaping_direct(cfg),
-                    turn_strength_coef=_turn_strength_coef(cfg))
+                    shaping_direct=_shaping_direct(cfg))
                 packed_all[i] = {
                     "features": lb.features, "cards": lb.cards, "masks": lb.masks,
                     "actions": lb.actions, "old_logprobs": lb.old_logprobs,
@@ -1655,8 +1652,7 @@ class ProcessActorPool:
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
                 terminal_strength_coef=float(terminal_strength_coef),
-                shaping_direct=_shaping_direct(cfg),
-                turn_strength_coef=_turn_strength_coef(cfg))
+                shaping_direct=_shaping_direct(cfg))
         else:
             batch = build_batch_from_records(
                 records, gamma=float(gamma), lam=float(lam), meta=meta,
@@ -1668,8 +1664,7 @@ class ProcessActorPool:
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
                 terminal_strength_coef=float(terminal_strength_coef),
-                shaping_direct=_shaping_direct(cfg),
-                turn_strength_coef=_turn_strength_coef(cfg))
+                shaping_direct=_shaping_direct(cfg))
         build_batch_s = time.time() - t_b0
         # 拼接/建批都是**拷贝**（np.concatenate / v[order]）；清掉 packed_all 里的 shm 视图
         # 之后再释放段，否则 numpy 视图还引用着 buf（close 会抛 BufferError）。
@@ -1691,25 +1686,28 @@ class ProcessActorPool:
                     "直接记分（shaping_credit=direct）：塑形项漏进了回报"
                     f"（非末步回报的最大绝对值 {_leak:g}）")
         if _turn_strength_coef(cfg) != 0.0:
-            # 回合末强度奖励的运行期核对（D-20261124-16）：回报 = 名次（局末）+ 回合末的强度项，
-            # 在合并后的批次上重算一遍必须逐项相同——开关没有传到建批的地方、或者回合的「最后一条」
-            # 认错了，都会在这里报错，不带着错的回报往下训。
-            from .common import utility_from_rank
-            from .ppo import turn_strength_terms
-            _ts_add, _ts_stats = turn_strength_terms(
-                batch.features, batch.game_ids, batch.seats, batch.turns,
-                coef=_turn_strength_coef(cfg))
-            _expect = _ts_add.astype(np.float64)
-            _done = np.asarray(batch.dones) > 0.5
-            _rk = np.asarray(batch.ranks).astype(np.int64)
-            _expect[_done] += np.asarray(utility_from_rank(_rk[_done]), dtype=np.float64)
-            _err = float(np.abs(np.asarray(batch.rewards, dtype=np.float64) - _expect).max())
+            # 回合末强度奖励（D-20261124-16）：各 worker 建批时不加这一项，这里在合并后的整批上加、重算优势——
+            # 「同回合的同批局均值」必须是整批的均值（各 worker 只有几十局，晚回合的均值很噪）。
+            # 运行期核对：被标记为回合末的记录数必须等于 (局, 回合) 的组合数——episodes 不连续或回合的「最后一条」
+            # 认错了都会在这里报错，不带着错的回报往下训。
+            from .ppo import apply_turn_strength
+            _ts_coef = _turn_strength_coef(cfg)
+            _gid = np.asarray(batch.game_ids).astype(np.int64)
+            _trn = np.asarray(batch.turns).astype(np.int64)
+            _sid = np.asarray(batch.seats).astype(np.int64)
+            _pairs = int(np.unique((_gid * 256 + _sid) * 4096 + (_trn + 1)).size)
+            _rew, _adv, _ret, _ts_stats = apply_turn_strength(
+                batch.rewards, batch.values, batch.dones, batch.features, batch.game_ids, batch.seats, batch.turns,
+                coef=_ts_coef, gamma=float(gamma), lam=float(lam), adv_estimator=str(adv_estimator),
+                power_alpha=float(power_alpha), power_kappa=float(power_kappa), power_normalize=bool(power_normalize),
+                power_cutoff=int(power_cutoff), credit_timebase=str(credit_timebase))
+            batch.rewards, batch.advantages, batch.returns = _rew, _adv, _ret
             meta["turn_strength"] = _ts_stats
-            meta["turn_strength_reward_err_max"] = _err
-            if _err > 1e-5:
+            meta["turn_strength_pairs"] = int(_pairs)
+            if int(_ts_stats.get("n") or 0) != int(_pairs):
                 raise RuntimeError(
-                    "回合末强度奖励（turn_strength_coef）：合并后的批次里回报与「名次 + 回合末强度项」"
-                    f"对不上（最大差 {_err:g}）")
+                    "回合末强度奖励（turn_strength_coef）：被标记为回合末的记录数与 (局, 回合) 的组合数对不上"
+                    f"（{_ts_stats.get('n')} 对 {_pairs}）——episodes 在批次里不连续")
         # 动作流 sha：默认关闭（history 字段与旧版一致）；开启后写进 collect meta
         if self.collect_sha:
             _h = hashlib.sha256()

@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS, N_ACTIONS, utility_from_rank
-from hsbg.az.train.ppo import (CollectConfig, build_batch_from_arrays,
+from hsbg.az.train.ppo import (CollectConfig, apply_turn_strength, build_batch_from_arrays,
                                build_batch_from_records, compute_gae,
                                pack_records_arrays, turn_strength_terms)
 from hsbg.env.obs_std import (MINION_ATK, MINION_F, MINION_HP, MINION_PRESENT, N_BOARD,
@@ -100,6 +100,19 @@ def test_build_batch_adds_turn_strength_into_rewards():
     b2 = build_batch_from_arrays(packed, turn_strength_coef=coef)
     assert np.array_equal(b2.rewards, b1.rewards)
     assert np.allclose(b2.advantages, b1.advantages, atol=1e-6) and b2.meta["turn_strength"]["n"] == 4
+
+
+def test_apply_turn_strength_on_a_built_batch_matches_the_builder():
+    """进程池的路径：先按普通方式建批（不加强度项），再在整批上加、重算优势——必须与建批时直接加逐项相同。"""
+    coef = 0.5
+    b = build_batch_from_records(RECS, turn_strength_coef=coef)
+    plain = build_batch_from_records(RECS)
+    rew, adv, ret, st = apply_turn_strength(
+        plain.rewards, plain.values, plain.dones, plain.features, plain.game_ids, plain.seats, plain.turns, coef=coef)
+    assert np.array_equal(rew, b.rewards)
+    assert np.allclose(adv, b.advantages, atol=1e-9) and np.allclose(ret, b.returns, atol=1e-9)
+    assert st == b.meta["turn_strength"]
+    assert rew.dtype == np.float32
 
 
 def test_lockstep_end_to_end_marks_every_turn_end():

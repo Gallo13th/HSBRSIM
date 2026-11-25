@@ -1996,6 +1996,31 @@ def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
     return add, stats
 
 
+def apply_turn_strength(rewards: Any, values: Any, dones: Any, features: Any, game_ids: Any,
+                        seats: Any, turns: Any, *, coef: float, gamma: float = 1.0, lam: float = 0.95,
+                        adv_estimator: str = "gae", power_alpha: float = 0.5, power_kappa: float = 3.0,
+                        power_normalize: bool = True, power_cutoff: int = 0,
+                        credit_timebase: str = "decision"
+                        ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
+    """把回合末强度项加到回报上、重算优势。``rewards`` 里已经有名次项（局末）。
+
+    返回 ``(回报, 优势, 回报目标, 统计)``。建批函数与进程池的父进程共用这一条路：强度项要在**整批**上
+    按同回合的同批局中心化，所以进程池里不由各 worker 各算各的（各 worker 只有几十局，晚回合的均值很噪），
+    而是 worker 不加、父进程在合并后的批次上加（D-20261124-16）。
+    """
+    add, stats = turn_strength_terms(features, game_ids, seats, turns, coef=coef)
+    out = (np.asarray(rewards, dtype=np.float64) + add.astype(np.float64)).astype(np.float32)
+    adv, ret = compute_gae(out, values, dones, gamma=gamma, lam=lam)
+    mode = str(adv_estimator).strip().lower()
+    if mode not in ("gae", ""):
+        m = "geom" if mode == "geom" else "power"
+        adv, ret, _diag = compute_credit(
+            out, values, dones, mode=m, gamma=float(gamma), lam=float(lam), alpha=float(power_alpha),
+            kappa=float(power_kappa), cutoff=int(power_cutoff), normalize=bool(power_normalize),
+            timebase=str(credit_timebase), turns=np.asarray(turns))
+    return out, adv, ret, stats
+
+
 def build_batch_from_records(records: List[Dict[str, Any]], *,
                              gamma: float = 1.0, lam: float = 0.95,
                              step_penalty: float = 0.0,
@@ -2113,10 +2138,11 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     # 回合末强度奖励（D-20261124-16）：加到回报上，与名次一起进 GAE
     _ts_stats: Optional[Dict[str, Any]] = None
     if float(turn_strength_coef) != 0.0:
-        _ts_add, _ts_stats = turn_strength_terms(
-            features, game_ids, seats, turns, coef=float(turn_strength_coef))
-        rewards = rewards + _ts_add
-    advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
+        rewards, advantages, returns, _ts_stats = apply_turn_strength(
+            rewards, values, dones, features, game_ids, seats, turns, coef=float(turn_strength_coef),
+            gamma=gamma, lam=lam)
+    else:
+        advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if direct is not None and shaping_direct:
         # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
         advantages = np.asarray(advantages, dtype=np.float64) + direct
@@ -5112,10 +5138,11 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
     # 回合末强度奖励（D-20261124-16）：加到回报上，与名次一起进 GAE
     _ts_stats = None
     if float(turn_strength_coef) != 0.0:
-        _ts_add, _ts_stats = turn_strength_terms(
-            t["features"], game_ids, seats, turns, coef=float(turn_strength_coef))
-        rewards = rewards + _ts_add
-    advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
+        rewards, advantages, returns, _ts_stats = apply_turn_strength(
+            rewards, values, dones, t["features"], game_ids, seats, turns, coef=float(turn_strength_coef),
+            gamma=gamma, lam=lam)
+    else:
+        advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if base_reward is not None and shaping_direct:
         # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
         advantages = np.asarray(advantages, dtype=np.float64) + base_reward.astype(np.float64)

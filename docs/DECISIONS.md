@@ -1774,7 +1774,9 @@
     比同批局强 50% 的一局，从头到尾累计约 +0.28（名次效用的全距是 2）。局数少于 20 的回合按 `n/(n+20)` 收缩；
   - 进 GAE：一个决策拿到的是它之后各回合（折扣后）的强度差之和——回合内的每个动作都分到这一回合的结果，
     升本这类延迟收益也回到它发生的那个回合；
-  - 运行期核对：合并后的批次里回报必须逐项等于「名次 + 回合末强度项」（`turn_strength_reward_err_max`，应为 0）。
+  - 进程池里各 worker 建批时**不加**这一项，父进程在合并后的整批上加、重算优势——「同批局的均值」必须用整批算
+    （第一次冒烟就是各 worker 各算各的均值，被运行期核对拦下：差到 0.11）。运行期核对：被标记为回合末的记录数必须等于
+    (局, 回合) 的组合数（`turn_strength_pairs`），否则训练直接报错。
 - **改动（二）：按曲线强制升本**（`hsbg/az/train/forced_upgrade.py`；环境变量 `HSBRSIM_FORCE_UPGRADE=1`、
   `HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、`HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`，训练与评测同源）：
   到了曲线上的回合、酒馆还没到那一本，升级合法（买得起）时只允许升级；到点了还买不起时不许把金币花在别处
@@ -1793,7 +1795,7 @@
 - **块**：从 `runs/fr_stage_100m/snapshots/step_000461/model.pt` 起（与对照同起点），seed 220004，学习率 3e-5、
   fresh optimizer、30M decisions，世界固定在 `s = 0.30`；GPU 4,5 采集 + cuda:6 learner + cuda:7 评测；`runs/turn_30m`。
 - **冒烟要核对的**（1M decisions、约 7 步；`runs/_smoke_turn/`）：
-  - 接线：`turn_strength_reward_err_max = 0`；采集 meta 里 `forced_upgrade > 0`、`forced_upgrade_curve` 是这条曲线；
+  - 接线：`turn_strength.n > 0` 且 `turn_strength_pairs` 等于它；采集 meta 里 `forced_upgrade > 0`、`forced_upgrade_curve` 是这条曲线；
     块末权重在 120 局的探针里 t7 开始时 ≥ 90% 的局三本以上；
   - 健康：`illegal_actions = 0`、`truncated_games = 0`；critic 重热后的 CE ≤ 1.15；每步的步后 KL ≤ 0.012（trainer 早停阈值的 60%）；
   - 优势标准差 ≤ 0.40（名次信号被稀释不超过 2 倍：对照 0.21，预计 0.33 上下）；回合末强度项的标准差 0.02–0.06。
