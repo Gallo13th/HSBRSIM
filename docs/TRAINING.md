@@ -113,8 +113,9 @@ MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002
 D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
 （判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），
 再由 `ratchet_f30_lr30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
-开着 `--shaping-coef` 时，history 的 `ppo` 段带 `reward_shaping_mean` / `reward_shaping_bias_sum`，采集 meta 带 `reward_shaping_abs_max`
-（每局 |F| 最大值的平均，量级参考：名次效用全距的 5%–25%）。本配方的 critic 是名次交叉熵，塑形项不会被抵消。
+开着 `--shaping-coef` 时，history 的采集段带塑形统计：量级核对看 `reward_shaping_abs_max_per_game_mean`
+（每局 `|F|` 最大值的平均；量级参考：名次效用全距的 5%–25%），`reward_shaping_abs_max` 是全体决策里的最大值，
+会被个别大战团的局末项拉高。本配方的 critic 是名次交叉熵，塑形项不会被抵消。
 训练里开着 `--human-board-resolve-pending 3` 时，采集 meta 在有席位被清过待定选择之后多一个键 `human_board_resolve_pending`。
 
 ## 2. 判定是否刷新 SOTA

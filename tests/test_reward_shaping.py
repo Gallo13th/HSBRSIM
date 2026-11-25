@@ -363,6 +363,39 @@ def test_aggregate_shaping():
     assert agg["shaping_overhead_pct"] == pytest.approx(1.0)
 
 
+def test_per_game_abs_max_stats():
+    """量级核对用的「每局 |F| 最大值的平均」：按 game_id 各记各的；跨段合并按局数 / 和。"""
+    shaper = RewardShaper(CollectConfig(shaping_coef=1e-3), gamma=1.0)
+    r0 = _synthetic_records(game_id=0, turns=(0, 1, 2))
+    r1 = _synthetic_records(game_id=1, turns=(0, 1))
+    assert shaper.attach(r0, 0, 0, 0.0, 100.0)        # F = +100λ
+    assert shaper.attach(r0, 1, 0, 100.0, -300.0)     # F = −400λ（本局最大）
+    assert shaper.attach(r0, 2, 0, -300.0, -300.0)    # F = 0
+    assert shaper.attach(r1, 0, 1, 0.0, 1000.0)       # F = +1000λ（本局最大）
+    assert shaper.attach(r1, 1, 1, 1000.0, 1000.0)    # F = 0
+    s = shaper.stats()
+    assert s["reward_shaping_abs_max"] == pytest.approx(1.0)
+    assert s["reward_shaping_abs_max_per_game_n"] == 2
+    assert s["reward_shaping_abs_max_per_game_sum"] == pytest.approx(1.4)
+    assert s["reward_shaping_abs_max_per_game_mean"] == pytest.approx(0.7)
+    # game_id 不符的 attach 被拒：不计入
+    assert shaper.attach(r0, 0, 7, 0.0, 5000.0) is False
+    assert shaper.stats()["reward_shaping_abs_max_per_game_n"] == 2
+    assert shaper.stats()["reward_shaping_abs_max"] == pytest.approx(1.0)
+    # 跨段合并：段 A 2 局（和 1.4）+ 段 B 1 局（和 0.3）→ 1.7 / 3，不是两个均值的平均 0.5
+    agg = aggregate_shaping([dict(s), {"shaping_coef": 1e-3,
+                                       "reward_shaping_abs_max_per_game_n": 1,
+                                       "reward_shaping_abs_max_per_game_sum": 0.3,
+                                       "reward_shaping_abs_max_per_game_mean": 0.3}])
+    assert agg["reward_shaping_abs_max_per_game_n"] == 3
+    assert agg["reward_shaping_abs_max_per_game_mean"] == pytest.approx(1.7 / 3)
+    # 没有 game_id 维度的旧 meta：局数 0，均值不出键
+    agg2 = aggregate_shaping([{"shaping_coef": 1e-3, "shaping_decisions": 3,
+                               "reward_shaping_abs_sum": 0.1}])
+    assert agg2["reward_shaping_abs_max_per_game_n"] == 0
+    assert "reward_shaping_abs_max_per_game_mean" not in agg2
+
+
 # ── 7. 开销微基准（可选；只做宽松上界，避免 CI 抖动）────────────────────
 def test_potential_microbench(capsys):
     game = _engine_game_with_board()

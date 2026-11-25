@@ -364,6 +364,9 @@ class RewardShaper:
         self.total = 0.0
         self.abs_total = 0.0
         self.abs_max = 0.0
+        # 每局 |F| 的最大值（按 game_id）。量级核对面板看「每局最大值的平均」：
+        # 全体最大值会被个别大战团的局末项拉高，代表不了典型的一局。
+        self._per_game_abs_max: Dict[int, float] = {}
 
     # ── Φ / F ──────────────────────────────────────────────────────────
     def potential(self, game: Any, seat: int) -> float:
@@ -403,7 +406,11 @@ class RewardShaper:
         if int(rec.get("game_id", -1)) != int(game_id):
             return False
         self._track_bias(int(game_id), phi_after)
-        rec["reward"] = self.shaping(phi_before, phi_after)
+        value = self.shaping(phi_before, phi_after)
+        rec["reward"] = value
+        gid = int(game_id)
+        if abs(value) > self._per_game_abs_max.get(gid, 0.0):
+            self._per_game_abs_max[gid] = abs(value)
         return True
 
     def _track_bias(self, game_id: int, phi_after: float) -> None:
@@ -444,9 +451,23 @@ class RewardShaper:
             # γ_s≠γ_t 时与策略相关的额外回报项（对齐时恒 0）；跨局累计
             "reward_shaping_bias_sum": float(self.bias_sum),
         }
+        out.update(per_game_abs_max_stats(self._per_game_abs_max))
         if elapsed_s is not None and float(elapsed_s) > 0.0:
             out["shaping_overhead_pct"] = 100.0 * float(self.seconds) / float(elapsed_s)
         return out
+
+
+def per_game_abs_max_stats(per_game: Dict[int, float]) -> Dict[str, Any]:
+    """``{game_id: 该局 |F| 的最大值}`` → 局数 / 和 / 均值（没有局时均值不出键）。"""
+    n = len(per_game)
+    total = float(sum(per_game.values()))
+    out: Dict[str, Any] = {
+        "reward_shaping_abs_max_per_game_n": int(n),
+        "reward_shaping_abs_max_per_game_sum": total,
+    }
+    if n > 0:
+        out["reward_shaping_abs_max_per_game_mean"] = total / float(n)
+    return out
 
 
 def aggregate_shaping(metas: Iterable[Any], *,
@@ -487,6 +508,13 @@ def aggregate_shaping(metas: Iterable[Any], *,
         "reward_shaping_abs_max": float(abs_max),
         "reward_shaping_bias_sum": float(bias_total),
     }
+    # 每局 |F| 最大值的均值：合并各段的「局数 / 和」再相除（均值不能直接平均）。
+    pg_n = sum(int(m.get("reward_shaping_abs_max_per_game_n", 0) or 0) for m in rows)
+    pg_sum = sum(float(m.get("reward_shaping_abs_max_per_game_sum", 0.0) or 0.0) for m in rows)
+    out["reward_shaping_abs_max_per_game_n"] = int(pg_n)
+    out["reward_shaping_abs_max_per_game_sum"] = float(pg_sum)
+    if pg_n > 0:
+        out["reward_shaping_abs_max_per_game_mean"] = pg_sum / float(pg_n)
     if elapsed_s is not None and float(elapsed_s) > 0.0:
         out["shaping_overhead_pct"] = 100.0 * float(seconds) / float(elapsed_s)
     return out
