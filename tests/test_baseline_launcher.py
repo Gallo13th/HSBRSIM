@@ -492,3 +492,45 @@ def test_direct_manifest_differs_from_shape_by_mode_and_credit_only(manifest):
     assert "--human-board-resolve-pending 3" in docs["ratchet_f30_lr30_direct"]["eval"]["ladder"]["args"]
     if _relative_files_present(docs["ratchet_f30_lr30_direct"]):
         assert baseline.check(docs["ratchet_f30_lr30_direct"], {}, hashes=True) == []
+
+
+def test_turn_manifest_differs_from_lr30_by_strength_reward_and_forced_curve(manifest):
+    """ratchet_f30_lr30_turn（D-20261124-16，现行试跑）= ratchet_f30_lr30 + 回合末强度奖励 + 世界固定在 s = 0.30
+    + 按曲线强制升本（环境变量驱动，训练与评测同源）。逐决策的塑形与 tier-target 都不开。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_f30_lr30", "ratchet_f30_lr30_turn")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30"], rc["ratchet_f30_lr30_turn"])) == {
+        "--turn-strength-coef", "--human-board-ratchet-max-s", "--forced-upgrade", "--forced-upgrade-max-tier"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    t = rc["ratchet_f30_lr30_turn"]
+    assert get(t, "--turn-strength-coef") == ["0.1"]
+    assert get(t, "--forced-upgrade") == ["1"] and get(t, "--forced-upgrade-max-tier") == ["6"]
+    assert get(t, "--human-board-ratchet-max-s") == ["0.30"] and get(t, "--human-board-ratchet-min-s") == ["0.30"]
+    for flag in ("--shaping-coef", "--tier-target-coef", "--terminal-strength-coef", "--upgrade-reward"):
+        assert get(t, flag) == ["0.0"], flag
+    for flag in ("--human-board-strength-table", "--human-board-seat-multipliers", "--lr", "--max-updates", "--gamma"):
+        assert get(t, flag) == get(rc["ratchet_f30_lr30"], flag), flag
+    doc = docs["ratchet_f30_lr30_turn"]
+    env = doc["recipe"]["env"]
+    assert env["HSBRSIM_FORCE_UPGRADE"]["value"] == "1"
+    assert env["HSBRSIM_FORCE_UPGRADE_CURVE"]["value"] == "6:3,8:4,10:5,12:6"
+    assert env["HSBRSIM_FORCE_UPGRADE_MAX_TIER"]["value"] == "6"
+    assert "HSBRSIM_FORCE_UPGRADE_CURVE" not in doc["recipe"]["env_unset"]
+    lad = doc["eval"]["ladder"]
+    assert "--human-board-resolve-pending 3" in lad["args"]
+    assert lad["env"] == {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": "6:3,8:4,10:5,12:6",
+                          "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"}
+    # 这三份都已停用
+    for v in ("ratchet_f30_lr30_direct", "human_shape_lr30"):
+        p = os.path.join(ROOT, "data", f"baseline_{v}.json")
+        if os.path.isfile(p):
+            assert "不采纳" in baseline.load_manifest(p)["status"]
+    if _relative_files_present(doc):
+        assert baseline.check(doc, {}, hashes=True) == []

@@ -23,9 +23,13 @@
   棘轮的上端 = 人类表），注入前先清掉待定选择，学习率 3e-5（D-20261124-14）。
 - ``ratchet_f30_lr30_shape``（``data/baseline_ratchet_f30_lr30_shape.json``）：D-20261124-12 的块 + 战团强度的势函数塑形，
   单变量 A/B（D-20261124-15）。只跑了 1M 的冒烟，没有通过（优势标准差 0.40–0.64），没有起块。
-- ``ratchet_f30_lr30_direct``（``data/baseline_ratchet_f30_lr30_direct.json``，现行试跑）：塑形臂的第二版——「直接记分」：
+- ``ratchet_f30_lr30_direct``（``data/baseline_ratchet_f30_lr30_direct.json``）：塑形臂的第二版——「直接记分」：
   Φ = 战团 + 手牌里随从的 Σ(攻+血)，只把同一回合内相邻两次决策之间的变化记给前一条决策，不进 GAE，
-  逐决策加到名次优势上（D-20261124-15 修订）。其余与 ratchet_f30_lr30 相同。
+  逐决策加到名次优势上（D-20261124-15 修订）。跑满 30M，不采纳：零信用的升本被排挤，强度比值 0.128 → 0.109。
+- ``ratchet_f30_lr30_turn``（``data/baseline_ratchet_f30_lr30_turn.json``，现行试跑）：回合末强度奖励（每局每个回合的
+  最后一条决策加 λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE）+ 按曲线强制升本
+  （``HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6``）。其余与 ratchet_f30_lr30 相同（D-20261124-16）。
+- ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``）：人类形状的世界。跑满 30M，不采纳（D-20261124-14 的结果）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -296,6 +300,35 @@ DIFF_RATCHET_F30_LR30_DIRECT: Dict[str, Dict[str, Any]] = {
                "λ × 它自己造成的强度变化（+100 强度 = +0.05），没有局末项"},
 }
 
+#: 升本曲线（D-20261124-16）：到了这一回合、酒馆还没到这一本，就按曲线强制升本。
+TURN_CURVE = "6:3,8:4,10:5,12:6"
+
+#: ``ratchet_f30_lr30_turn``（D-20261124-16）：回合末强度奖励 + 按曲线强制升本。直接记分那一块（D-20261124-15）
+# 的结论是逐决策的即时信用不行：零信用的升本被排挤、法术的信用被推迟、战斗损失不计。这一版把强度信号放到回合这一层
+#' （只看回合结束时战团有多强，按同回合的同批局中心化，进 GAE），升本这件「回报延迟、现行的买法下又不划算」的事
+#' 交给一条与人类节奏相同的硬规则。
+DIFF_RATCHET_F30_LR30_TURN: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET_F30_LR30,
+    "--turn-strength-coef": {
+        "new": ["0.1"],
+        "why": "回合末强度奖励的 λ：每局每个回合的最后一条决策加 λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，"
+               "进回报与 GAE。只看回合结束时战团有多强，不区分回合内是买、是升本还是施法，没有逐决策信用的偏袒。"
+               "对照的 2,560 局里同回合的对数强度标准差是 0.38，λ=0.1 时每个回合末的奖励标准差约 0.04，"
+               "比人类中位强 50% 的一局从头到尾累计约 +0.28（名次效用的全距是 2）"},
+    "--human-board-ratchet-max-s": {
+        "new": ["0.30"],
+        "why": "世界固定在 s = 0.30：对照臂（D-20261124-12）里棘轮没有动过（名次一直在 4.0 以上），"
+               "把上限也设成 0.30 之后这一臂的世界与对照逐轮相同"},
+    "--forced-upgrade": {
+        "new": ["1"],
+        "why": "按曲线强制升本：到了曲线上的回合、酒馆还没到那一本，买得起升级时只允许升级（到点买不起时不许把金币花在别处）。"
+               "升本的收益要 2–4 回合之后才兑现，纯 PPO 学不出来；对照的 2,560 局里同一回合酒馆等级高的局回合末强度反而低"
+               "（t13：2 本 2,001、3 本 1,639、4 本 1,574）——现行买法下升本不划算，是个两头都要动的局部最优"},
+    "--forced-upgrade-max-tier": {
+        "new": ["6"],
+        "why": "曲线的最高一档是 6 本（t12 起）；到了之后交给策略"},
+}
+
 #: 修正口径的评测阶梯（注入前清掉待定选择）：D-20261124-13 起的主尺子。参照由变体自己给。
 HUMAN_LADDER_RP3_ARGS = ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
                          "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3")
@@ -456,7 +489,8 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "（同起点 step_000461、同世界、同学习率、同 seed 220004）"),
         "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（what-if、第一版与修订）、"
                      "D-20261030-01（此前关掉塑形的决定）"),
-        "status": "现行试跑：把「自己造成的强度变化」直接记给每个决策，看买什么、战团强度会不会变",
+        "status": "已停用：跑满 30M（runs/direct_30m），不采纳——强度比值 0.128 → 0.109、L50 0.542 → 0.483："
+                  "零信用的升本被排挤、法术的信用被推迟、战斗损失不计（D-20261124-15 的结果）；由 ratchet_f30_lr30_turn 接替",
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
@@ -467,6 +501,40 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
         "ladder": {
             "script": "scripts/eval_ladder.py",
             "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
+    "ratchet_f30_lr30_turn": {
+        "out": "data/baseline_ratchet_f30_lr30_turn.json", "diff": DIFF_RATCHET_F30_LR30_TURN,
+        "name": "ratchet_f30_lr30_turn",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时必须导出同样的三个变量（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (TURN_CURVE, "升本曲线（回合:酒馆等级）：t6 起 3 本、t8 起 4 本、t10 起 5 本、t12 起 6 本"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("D-20261124-12 的块（棘轮世界 s 固定 0.30、学习率 3e-5、fresh optimizer、30M）+ 回合末强度奖励"
+                    "（λ = 见清单：每局每个回合的最后一条决策加 λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，"
+                    "进回报与 GAE）+ 按曲线强制升本（6:3,8:4,10:5,12:6，训练与评测同源）。"
+                    "升本走规则、回合内怎么买走 RL。对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
+        "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分的结果）、"
+                     "D-20261124-16（本清单与预注册）、D-20261123-05（历史上强制升本的 B08）"),
+        "status": "现行试跑：升本按人类的节奏走规则，回合末的强度奖励管买什么——看强度比值会不会上去",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
+            "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/",
+            "评测这一臂的权重时导出 HSBRSIM_FORCE_UPGRADE=1、HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6、"
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER=6（面板的 panel_free 会是 false、free_config 里记着曲线）；"
+            "不导出的话评的是「没按曲线升本」的另一个策略",
+            "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": TURN_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
             "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
         },
@@ -484,7 +552,7 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "0.5–1.3 倍），注入前先清掉席位待定的选择，learner 连续 10 个 iteration 的平均名次不高于 4.0 时 s 加 0.05；"
                     "从一个快照以 fresh optimizer 起新块，30M decisions（学习率退火到一半）"),
         "decision": "docs/DECISIONS.md D-20261124-12（学习率）、D-20261124-13（注入前清待定选择）、D-20261124-14（本清单与预注册）",
-        "status": "试跑：世界形状与尺子一致（人类曲线），检验升本能不能变成强度",
+        "status": "已停用：跑满 30M（runs/hs_30m），不采纳——对起点 ΔL50 −0.179，升本塌到每局 0.52 次（D-20261124-14 的结果）",
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py",
@@ -604,6 +672,13 @@ def build(sota_path: str = SOTA_MANIFEST, variant: str = "treadmill") -> Dict[st
     env = {k: dict(v) for k, v in recipe["env"].items() if k not in ENV_REMOVE}
     env_unset = list(recipe.get("env_unset") or [])
     env_unset += [k for k in ENV_REMOVE if k not in env_unset]
+    # 变体可以改写 / 新增环境变量（``env_set``：名字 → (值, 依据)）；同时保证它不在 env_unset 里。
+    env_set: List[Dict[str, Any]] = []
+    for name, (value, evidence) in (var.get("env_set") or {}).items():
+        old = (env.get(name) or {}).get("value")
+        env[name] = {"value": value, "evidence": evidence}
+        env_unset = [k for k in env_unset if k != name]
+        env_set.append({"name": name, "old": old, "new": value, "evidence": evidence})
     cmd_args = args_of(command)
     if variant == "treadmill" and args_of(recipe["command"]).get("games") != cmd_args.get("games"):
         raise SystemExit("派生规则改动了 --games：跑步机变体不应改变 PPO 的 iteration 大小")
@@ -642,7 +717,9 @@ def build(sota_path: str = SOTA_MANIFEST, variant: str = "treadmill") -> Dict[st
             "diff_from_sota": {
                 "removed": removed, "changed": changed,
                 "env_removed": [{"name": k, "old": recipe["env"][k]["value"]}
-                                for k in ENV_REMOVE if k in recipe["env"]]},
+                                for k in ENV_REMOVE if k in recipe["env"]],
+                **({"env_set": env_set} if env_set else {}),
+            },
         },
         "files": files,
         "inputs": inputs,

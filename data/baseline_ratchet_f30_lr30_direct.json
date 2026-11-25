@@ -10,7 +10,7 @@
   "第一版（ratchet_f30_lr30_shape：塑形进回报、由 GAE 累加）的冒烟优势标准差 0.40–0.64，对照 0.21：优势里的塑形部分几乎与动作无关。这一版不进 GAE，优势标准差应与对照相当"
  ],
  "variant": "ratchet_f30_lr30_direct",
- "status": "现行试跑：把「自己造成的强度变化」直接记给每个决策，看买什么、战团强度会不会变",
+ "status": "已停用：跑满 30M（runs/direct_30m），不采纳——强度比值 0.128 → 0.109、L50 0.542 → 0.483：零信用的升本被排挤、法术的信用被推迟、战斗损失不计（D-20261124-15 的结果）；由 ratchet_f30_lr30_turn 接替",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",

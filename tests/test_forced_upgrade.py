@@ -1,9 +1,10 @@
 """强制升本守卫（forced_upgrade）的单元测试。"""
 import numpy as np
+import pytest
 
-from hsbg.az.train.forced_upgrade import ForcedUpgradeGuard, cheapest_shop_item
+from hsbg.az.train.forced_upgrade import ForcedUpgradeGuard, cheapest_shop_item, parse_curve
 from hsbg.env.obs_std import GLOBAL_FIELD_INDEX, ITEM_COST, ITEM_PRESENT, SLICE_SHOP
-from hsbg.env.action_space_std import A_UPGRADE
+from hsbg.env.action_space_std import A_BUY, A_CHOOSE, A_REFRESH, A_UPGRADE
 
 
 def _features(gold: float, upgrade: float, shop_costs) -> np.ndarray:
@@ -103,3 +104,64 @@ def test_env_max_tier(monkeypatch):
     assert g.enabled and g.max_tier == 4
     monkeypatch.delenv("HSBRSIM_FORCE_UPGRADE_MAX_TIER")
     assert ForcedUpgradeGuard(_cfg(on=False)).max_tier == 5
+
+
+# ── 按曲线强制（D-20261124-16）────────────────────────────────────────────
+def _features_at(gold, upgrade, shop_costs, tier, turn):
+    f = _features(gold, upgrade, shop_costs)
+    f[GLOBAL_FIELD_INDEX["tier"]] = tier / 6.0
+    f[GLOBAL_FIELD_INDEX["turn"]] = turn / 20.0
+    return f
+
+
+def test_curve_parsing():
+    assert parse_curve("6:3,8:4,10:5,12:6") == {6: 3, 8: 4, 10: 5, 12: 6}
+    assert parse_curve("") == {} and parse_curve(None) == {}
+    for bad in ("6", "0:3", "6:9", "6:3,6:4", "a:b"):
+        with pytest.raises(ValueError):
+            parse_curve(bad)
+
+
+def test_curve_forces_only_from_its_turn(monkeypatch):
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE", "1")
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE_CURVE", "6:3,8:4,10:5,12:6")
+    g = ForcedUpgradeGuard(_cfg(on=False))
+    assert g.enabled and g.curve == {6: 3, 8: 4, 10: 5, 12: 6} and g.max_tier == 6
+    assert (g.required_tier(5), g.required_tier(6), g.required_tier(11), g.required_tier(12)) == (0, 3, 5, 6)
+    m = _mask()                                    # EndTurn、升级、买槽 2 合法
+    m2, forced = g.rewrite(_features_at(8, 7, [3], tier=2, turn=5), m)
+    assert not forced and np.array_equal(m2, m)    # 还没到 t6：不强制
+    m3, forced = g.rewrite(_features_at(8, 7, [3], tier=2, turn=6), m)
+    assert forced and int(m3.sum()) == 1 and bool(m3[A_UPGRADE])     # 到 t6 还是 2 本：只许升本
+    m5, forced = g.rewrite(_features_at(8, 7, [3], tier=3, turn=7), m)
+    assert not forced and np.array_equal(m5, m)    # 到点了且已达标：原样
+    m6, forced = g.rewrite(_features_at(8, 7, [3], tier=5, turn=12), m)
+    assert forced                                   # t12 起要求 6 本
+    m7, forced = g.rewrite(_features_at(8, 0, [3], tier=6, turn=13), m)
+    assert not forced and np.array_equal(m7, m)    # 到 6 本之后交给策略
+    # 到点了但买不起（升级不在合法集）：刷新和购买被屏蔽，不花金币的动作留着
+    ms = _mask()
+    ms[A_UPGRADE] = False
+    ms[A_REFRESH] = True
+    ms[A_BUY + 4] = True
+    m4, forced = g.rewrite(_features_at(3, 7, [3], tier=2, turn=6), ms)
+    assert not forced and bool(m4[0]) and not m4[A_REFRESH] and not m4[10] and not m4[A_BUY + 4]
+    # 没有可花金币的动作（例如只有选择项）：原样放行
+    mc = np.zeros(274, dtype=bool)
+    mc[A_CHOOSE] = True
+    m8, forced = g.rewrite(_features_at(3, 7, [3], tier=2, turn=6), mc)
+    assert not forced and np.array_equal(m8, mc)
+    st = g.stats()
+    assert st["forced_upgrade_curve"] == "6:3,8:4,10:5,12:6"
+    assert st["forced_upgrade"] == 2 and st["forced_upgrade_saves"] == 1 and st["forced_upgrade_max_tier"] == 6
+
+
+def test_curve_env_is_fail_fast_and_off_without_switch(monkeypatch):
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE", "1")
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE_CURVE", "6")
+    with pytest.raises(ValueError):
+        ForcedUpgradeGuard(_cfg(on=False))
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE_CURVE", "6:3")
+    monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE", "0")
+    g = ForcedUpgradeGuard(_cfg(on=False))         # 总开关关着：曲线不生效，仍是恒等
+    assert not g.enabled and g.curve == {} and g.stats() == {}

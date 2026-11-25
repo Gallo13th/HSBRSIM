@@ -9,7 +9,7 @@
   "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py"
  ],
  "variant": "human_shape_lr30",
- "status": "试跑：世界形状与尺子一致（人类曲线），检验升本能不能变成强度",
+ "status": "已停用：跑满 30M（runs/hs_30m），不采纳——对起点 ΔL50 −0.179，升本塌到每局 0.52 次（D-20261124-14 的结果）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",

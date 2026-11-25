@@ -63,6 +63,14 @@ from .common import (
     utility_from_rank,
 )
 from hsbg.env.action_space_std import A_UPGRADE
+from hsbg.env.obs_std import (
+    MINION_ATK,
+    MINION_F,
+    MINION_HP,
+    MINION_PRESENT,
+    N_BOARD,
+    SLICE_BOARD,
+)
 from .policies import Decision, Policy
 from .bc_aux import (
     DEFAULT_BC_SAMPLES_PATH,
@@ -477,6 +485,9 @@ class CollectConfig:
     #: ``direct`` = 只记同一回合内相邻两次决策之间的变化（跨回合隔着战斗的那一笔丢弃），
     #: 不进 GAE，逐决策加到名次优势上。
     shaping_credit: str = "return"
+    #: 回合末强度奖励的 λ（D-20261124-16）：每局每个回合的最后一条决策加
+    #: λ ×（log(1 + 回合末战团 Σ(攻+血)) − 同回合的同批局均值），进回报与 GAE。0 = 关闭。
+    turn_strength_coef: float = 0.0
     #: ── 等级进度奖励（tier-target，默认关闭；见 docs/_history/TIER_TARGET.md）──
     #: 系数：**0 = 关闭**（不读状态、不写 record、不新增 meta 键，旧路径逐位一致）。
     #: 非 0 时在 learner 每个新回合起点按 ``tier_target_table`` 检查 tier：
@@ -1927,6 +1938,64 @@ def _episode_advantage_weights(game_ids: Any, seats: Any, turns: Any,
     return w[ep_index].astype(np.float32), stats
 
 
+#: 回合末强度奖励：观测里 minion 的 atk/hp 是 ``raw / 10``。
+_MINION_STAT_SCALE = 10.0
+
+
+def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
+                        coef: float, shrink: float = 20.0) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """回合末强度奖励（D-20261124-16）：每局每个回合的**最后一条决策**加
+    ``λ ×（log(1 + 回合末战团 Σ(攻+血)) − 同回合的同批局均值）``。
+
+    - 只看回合结束时战团有多强（最后一条决策时的战团），不区分回合内是买、是升本还是施法；
+      没有「买进手牌就算」「阵亡不扣」这类逐决策信用的问题（D-20261124-15 的读法）；
+    - 按回合中心化：同一回合里所有局的对数强度取均值；局数少于 ``shrink`` 的回合按 ``n / (n + shrink)`` 收缩；
+    - 加到回报上、由 GAE 累加：一个决策拿到的是它之后各回合（折扣后）的强度差之和，
+      一个行为的延迟收益由此回到发生它的那个回合；
+    - 输入须按 ``(game_id, seat)`` 连续、局内按时间（两个建批函数都满足）。
+
+    返回 ``(加到 rewards 上的数组, 统计)``；``coef = 0`` 时是全零与空统计（旧路径逐位不变）。
+    """
+    n = int(len(np.asarray(game_ids)))
+    add = np.zeros(n, dtype=np.float32)
+    if float(coef) == 0.0 or n == 0:
+        return add, {}
+    f = np.asarray(features, dtype=np.float32)
+    if f.ndim != 2 or int(f.shape[1]) < int(SLICE_BOARD.stop):
+        return add, {}
+    board = f[:, SLICE_BOARD].reshape(n, int(N_BOARD), int(MINION_F))
+    present = board[:, :, int(MINION_PRESENT)] > 0.5
+    strength = np.round(np.where(present, (board[:, :, int(MINION_ATK)] + board[:, :, int(MINION_HP)])
+                                 * _MINION_STAT_SCALE, 0.0).sum(axis=1)).astype(np.int64)
+    gid = np.asarray(game_ids).astype(np.int64)
+    sid = np.asarray(seats).astype(np.int64)
+    tn = np.asarray(turns).astype(np.int64)
+    key = gid * 256 + sid
+    last = np.ones(n, dtype=bool)
+    if n > 1:
+        last[:-1] = (key[1:] != key[:-1]) | (tn[1:] != tn[:-1])
+    idx = np.flatnonzero(last)
+    out = np.zeros(n, dtype=np.float64)
+    by_turn: Dict[str, List[Any]] = {}
+    x_all = np.log1p(strength[idx].astype(np.float64))
+    for t in np.unique(tn[idx]):
+        sel = idx[tn[idx] == t]
+        xs = np.log1p(strength[sel].astype(np.float64))
+        cnt = int(sel.size)
+        w = cnt / (cnt + float(shrink))
+        out[sel] = float(coef) * (xs - float(xs.mean())) * w
+        by_turn[str(int(t))] = [cnt, int(np.median(strength[sel])), round(float(xs.std()), 4)]
+    add = out.astype(np.float32)
+    stats: Dict[str, Any] = {
+        "coef": float(coef), "n": int(idx.size),
+        "reward_std": float(out[idx].std()) if idx.size else 0.0,
+        "log_std": float(x_all.std()) if idx.size else 0.0,
+        "strength_median": int(np.median(strength[idx])) if idx.size else 0,
+        "by_turn": by_turn,
+    }
+    return add, stats
+
+
 def build_batch_from_records(records: List[Dict[str, Any]], *,
                              gamma: float = 1.0, lam: float = 0.95,
                              step_penalty: float = 0.0,
@@ -1945,7 +2014,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
                              game_weight_beta: float = 0.5,
                              game_weight_floor: float = 0.5,
                              game_weight_cap: float = 2.0,
-                             shaping_direct: bool = False) -> PPOBatch:
+                             shaping_direct: bool = False,
+                             turn_strength_coef: float = 0.0) -> PPOBatch:
     """把决策记录列表整理成 ``PPOBatch``（奖励/GAE 均已计算）。
 
     ``records`` 每条至少包含::
@@ -2040,6 +2110,12 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
         ep += 1
         start = end
 
+    # 回合末强度奖励（D-20261124-16）：加到回报上，与名次一起进 GAE
+    _ts_stats: Optional[Dict[str, Any]] = None
+    if float(turn_strength_coef) != 0.0:
+        _ts_add, _ts_stats = turn_strength_terms(
+            features, game_ids, seats, turns, coef=float(turn_strength_coef))
+        rewards = rewards + _ts_add
     advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if direct is not None and shaping_direct:
         # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
@@ -2051,6 +2127,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     })
     if direct is not None and shaping_direct:
         merged_meta["shaping_direct"] = True
+    if _ts_stats is not None:
+        merged_meta["turn_strength"] = _ts_stats
     adv_mode = str(adv_estimator).strip().lower()
     if adv_mode not in ("gae", "", "geom", "power"):
         raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_mode!r}")
@@ -4963,7 +5041,8 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                             game_weight_beta: float = 0.5,
                             game_weight_floor: float = 0.5,
                             game_weight_cap: float = 2.0,
-                            shaping_direct: bool = False) -> "PPOBatch":
+                            shaping_direct: bool = False,
+                            turn_strength_coef: float = 0.0) -> "PPOBatch":
     """SoA 数组 → PPOBatch（与 ``build_batch_from_records`` 等价，但零 dict）。
 
     可选字段 ``seq_target``（动作序列辅助标签）存在且形状正确时透传给批次；
@@ -4971,6 +5050,7 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
 
     ``shaping_direct=True``（塑形的「直接记分」，D-20261124-15）：``rewards`` 里的逐决策塑形项
     不进回报与 GAE，直接加到名次优势上；默认 False 时与旧路径逐位一致。
+    ``turn_strength_coef != 0``（回合末强度奖励，D-20261124-16）：见 :func:`turn_strength_terms`。
     """
     n0 = len(np.asarray(packed["ranks"]))
     # 丢掉形状与样本数不匹配的字段（例如无 MCTS 时的空 target_pi）
@@ -5029,6 +5109,12 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
         rewards[last_of_ep] += base_reward[last_of_ep]
     dones[last_of_ep] = 1.0
 
+    # 回合末强度奖励（D-20261124-16）：加到回报上，与名次一起进 GAE
+    _ts_stats = None
+    if float(turn_strength_coef) != 0.0:
+        _ts_add, _ts_stats = turn_strength_terms(
+            t["features"], game_ids, seats, turns, coef=float(turn_strength_coef))
+        rewards = rewards + _ts_add
     advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if base_reward is not None and shaping_direct:
         # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
@@ -5039,6 +5125,8 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                         "dropped_unknown_rank": dropped, "episodes": int(ep)})
     if base_reward is not None and shaping_direct:
         merged_meta["shaping_direct"] = True
+    if _ts_stats is not None:
+        merged_meta["turn_strength"] = _ts_stats
     adv_mode = str(adv_estimator).strip().lower()
     if adv_mode not in ("gae", "", "geom", "power"):
         raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_mode!r}")

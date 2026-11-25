@@ -969,7 +969,7 @@ def _env_off(name: str) -> bool:
 
 #: 硬行为改写相关的环境变量（全部关闭才叫 panel_free；upgrade soft bias 不在其列）。
 _HARD_REWRITE_ENV = (
-    "HSBRSIM_FORCE_UPGRADE", "HSBRSIM_FORCE_UPGRADE_MAX_TIER",
+    "HSBRSIM_FORCE_UPGRADE", "HSBRSIM_FORCE_UPGRADE_MAX_TIER", "HSBRSIM_FORCE_UPGRADE_CURVE",
     "HSBRSIM_COMP_BUY_BIAS", "HSBRSIM_COMP_BUY_PARTNER",
     "HSBRSIM_COMP_PLAN_W", "HSBRSIM_COMP_PLAN_KEEP_W",
     "HSBRSIM_COMP_PLAN_ROLL_W", "HSBRSIM_COMP_RERANK_K",
@@ -1120,6 +1120,8 @@ def build_context(args, *, policy, hb_on: bool, carrier_ids, hb_pool=None,
                 "HSBRSIM_COMP_PLAN_KEEP_W", "") or ""),
             "force_upgrade": (os.environ.get(
                 "HSBRSIM_FORCE_UPGRADE", "") or ""),
+            # 按曲线强制升本（D-20261124-16）：训练与评测同源，面板里记下用的是哪条曲线
+            "force_upgrade_curve": (os.environ.get("HSBRSIM_FORCE_UPGRADE_CURVE", "") or ""),
         },
         "cap": _cap_env(),
         # ── 策略级统计（进程内累计，不属于逐局行）──

@@ -2078,6 +2078,10 @@ def main() -> int:
                     help="塑形项怎么记分：return（默认）= 进回报、由 GAE 累加，局末 Φ=0；"
                          "direct = 只记同一回合内相邻两次决策之间的变化，不进 GAE，"
                          "逐决策加到名次优势上（D-20261124-15）")
+    ap.add_argument("--turn-strength-coef", type=float, default=0.0,
+                    help="回合末强度奖励的 λ（默认 0=关闭，D-20261124-16）：每局每个回合的最后一条决策加 "
+                         "λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE。"
+                         "只看回合结束时战团有多强，不区分回合内是买、是升本还是施法")
     ap.add_argument("--game-weight-mode", default="none", choices=["none", "adv"],
                     help="per-episode 长强加权：none=关闭（默认，旧路径逐位等价）；"
                          "adv=按(对局长度,对手最强盘面)缩放 advantage（alpha=beta=0.5，均值归一到 1）")
@@ -2928,6 +2932,23 @@ def main() -> int:
     shape_gamma = (float(args.gamma) if args.shaping_gamma is None
                    else float(args.shaping_gamma))
     shape_aligned = (shape_gamma == float(args.gamma))
+    if float(args.turn_strength_coef) < 0.0:
+        print("[error] --turn-strength-coef 必须 >= 0", file=sys.stderr)
+        return 2
+    if float(args.turn_strength_coef) > 0.0:
+        if str(args.opponent) == "self":
+            print("[error] 回合末强度奖励只支持 --opponent bot|weak（单 learner seat）",
+                  file=sys.stderr)
+            return 2
+        if int(args.rust_collector):
+            print("[error] Rust 采集器暂不支持回合末强度奖励；请设 --turn-strength-coef 0 "
+                  "或 --rust-collector 0", file=sys.stderr)
+            return 2
+        from hsbg.az.train.forced_upgrade import _env_curve      # noqa: PLC0415
+        print(f"[turn-strength] 回合末强度奖励开启: λ={float(args.turn_strength_coef):g} "
+              f"（每局每个回合的最后一条决策加 λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，"
+              f"进回报与 GAE）强制升本: flag={int(args.forced_upgrade)} "
+              f"curve={_env_curve() or '无'}", flush=True)
     if float(args.shaping_coef) > 0.0:
         if str(args.opponent) == "self":
             print("[error] 奖励塑形只支持 --opponent bot|weak（单 learner seat）",
@@ -4314,6 +4335,7 @@ def main() -> int:
             shaping_w_tier=float(args.shaping_w_tier),
             shaping_mode=str(args.shaping_mode),
             shaping_credit=str(args.shaping_credit),
+            turn_strength_coef=float(args.turn_strength_coef),
             shaping_tier_bonus=str(args.shaping_tier_bonus),
             # 等级进度奖励（默认 coef=0 -> 零影响）
             forced_upgrade=bool(int(args.forced_upgrade)),

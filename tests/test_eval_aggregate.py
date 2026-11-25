@@ -146,7 +146,7 @@ def make_ctx(**over) -> dict:
                                            "10": {"real": {"p50": 5.0, "p75": 60.0, "p90": 70.0}}},
         "panel_free": True, "ban_ids": ["BG36_MagicItem_414"],
         "free_config": {"upgrade_bias_w": None, "comp_plan_w": "0", "comp_plan_keep_w": "",
-                        "force_upgrade": "0"},
+                        "force_upgrade": "0", "force_upgrade_curve": ""},
         "cap": {"on": True, "json": "cap.json", "factor": 1.15, "floor": 5.0},
         "move_guard_meta": {},
         "infer_search_stats": {"search_enabled": 0, "search_calls": 0,
