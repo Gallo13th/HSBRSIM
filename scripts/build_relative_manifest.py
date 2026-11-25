@@ -21,6 +21,8 @@
   4e-5 的冒烟偏热，块用 ``ratchet_f30_lr30``。
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``，现行试跑）：世界形状取人类曲线（基准表 = 人类表 × 0.6，
   棘轮的上端 = 人类表），注入前先清掉待定选择，学习率 3e-5（D-20261124-14）。
+- ``ratchet_f30_lr30_shape``（``data/baseline_ratchet_f30_lr30_shape.json``）：D-20261124-12 的块 + 战团强度的势函数塑形，
+  单变量 A/B（D-20261124-15）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -248,6 +250,30 @@ DIFF_HUMAN_SHAPE_LR30: Dict[str, Dict[str, Any]] = {
     "--max-updates": dict(DIFF_RATCHET_F30_LR30["--max-updates"]),
 }
 
+#: ``ratchet_f30_lr30_shape``（D-20261124-15）：与 ratchet_f30_lr30（D-20261124-12 的块）只差势函数塑形——
+#: 每个决策加 λ·(Σ' − Σ)（战团强度 Σ(攻+血) 的差），只开强度项、不开升本项。对照就是 D-20261124-12 那一块：
+#: 同起点、同世界、同学习率、同 seed。
+DIFF_RATCHET_F30_LR30_SHAPE: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET_F30_LR30,
+    "--shaping-coef": {
+        "new": ["5e-4"],
+        "why": "势函数塑形 λ：learner 每个决策加 λ·(Φ(s') − Φ(s))，Φ = Σ(攻+血)（升本项关）。D-20261124-12 的结论是"
+               "「策略在动、升本在涨、强度不变」；what-if 探针（D-20261124-15）显示把战团人为放大就能换来名次。"
+               "终局名次对「买哪个随从」几乎没有信用，这一项把「战团变强」变成每个决策都能拿到的奖励。"
+               "本配方的 critic 是名次交叉熵（只拿真实名次训练），不会去拟合 −λ·Σ，所以塑形项在优势里不会被抵消："
+               "一个决策带来的强度增量在它自己的优势里净权重是 1 − 0.995^(到局末的步数)，越早变强权重越大。"
+               "量级：+100 强度 = +0.05，末局项 −λ·Σ_T（Σ_T = 780 时 −0.39），名次效用的全距是 2"},
+    "--shaping-w-tier": {"new": ["0.0"], "why": "升本项关掉：目标只有战团强度，不直接奖励酒馆等级"},
+    "--human-board-ratchet-max-s": {
+        "new": ["0.30"],
+        "why": "世界固定在 s = 0.30：对照臂（D-20261124-12）里棘轮没有动过（名次一直在 4.0 以上），"
+               "把上限也设成 0.30 之后塑形臂的世界与对照逐轮相同，唯一变量是塑形"},
+}
+SHAPE_COEF_NOTE = ("λ 的取值：名义公式下塑形整局望远镜求和为 0、不改变回报；但本配方的 critic 是名次交叉熵"
+                   "（输出名次分布，值域 [-1, 1]），不会去拟合 −λ·Σ，所以塑形项在优势里不会被抵消："
+                   "一个决策带来的强度增量在它自己的优势里权重是 1，末局的 −λ·Σ_T 以 λ_gae^(T−t) 的权重进入，"
+                   "净权重 1 − 0.995^(T−t)——越早变强权重越大。量级：+100 强度 = +100λ；Σ_T = 780 时末局项 = −780λ。")
+
 #: 修正口径的评测阶梯（注入前清掉待定选择）：D-20261124-13 起的主尺子。参照由变体自己给。
 HUMAN_LADDER_RP3_ARGS = ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
                          "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3")
@@ -376,6 +402,27 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
         ],
         "ladder": HUMAN_LADDER,
     },
+    "ratchet_f30_lr30_shape": {
+        "out": "data/baseline_ratchet_f30_lr30_shape.json", "diff": DIFF_RATCHET_F30_LR30_SHAPE,
+        "name": "ratchet_f30_lr30_shape",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "summary": ("D-20261124-12 的块（棘轮世界 s 的下限 0.30、学习率 3e-5、fresh optimizer、30M）+ 战团强度的势函数塑形："
+                    "learner 每个决策加 λ·(Σ' − Σ)，λ = 见清单，升本项关。单变量 A/B，对照就是 D-20261124-12 那一块"
+                    "（同起点 step_000461、同世界（s 固定 0.30）、同学习率、同 seed 220004）"),
+        "decision": "docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（本清单、what-if 探针与预注册）、D-20261030-01（此前关掉塑形的决定）",
+        "status": "试跑：把「战团强度」直接放进奖励，看买什么会不会变",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
+            "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
     "human_shape_lr30": {
         "out": "data/baseline_human_shape_lr30.json", "diff": DIFF_HUMAN_SHAPE_LR30,
         "name": "human_shape_lr30",
@@ -397,6 +444,8 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
         "ladder": {
             "script": "scripts/eval_ladder.py",
             "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "reference": ("修正口径的 7 席人类阶梯：参照是这个块的起点（lr 3e-5 那一块的终点）在同一口径下的阶梯；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
             "reference": ("修正口径的 7 席人类阶梯：参照是这个块的起点（lr 3e-5 那一块的终点）在同一口径下的阶梯；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
         },
