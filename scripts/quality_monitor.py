@@ -1293,6 +1293,8 @@ def aggregate(rows: list, ctx: dict) -> dict:
                "comp_plan_w": _fc.get("comp_plan_w", ""),
                "comp_plan_keep_w": _fc.get("comp_plan_keep_w", ""),
                "force_upgrade": _fc.get("force_upgrade", ""),
+               # 按曲线强制升本时记下曲线（D-20261124-16）；旧规则 / 关着时是空串
+               "force_upgrade_curve": _fc.get("force_upgrade_curve", ""),
            },
            "seed_base": int(ctx.get("seed_base", 0)),
            "weighted": weighted_out,
