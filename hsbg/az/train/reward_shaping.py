@@ -32,6 +32,15 @@
 - 对照 ``game.player_json(seat)``：6–50 µs；再 ``json.loads`` 全量解析：40–350 µs。
 
 所以这里默认走观测路径，``player_json`` 只作为兜底。
+
+两个后加的口径（D-20261124-15）：
+
+- **``shaping_mode=owned``**：``Φ = w_str * (战团 Σ(攻+血) + 手牌里随从的 Σ(攻+血))``。买进手牌的随从
+  当场计入，买随从、发现随从这些动作才有直接的信号（``sigma`` 口径下只有打出时才计）。
+- **``shaping_credit=direct``（直接记分）**：默认口径下塑形项进回报、由 GAE 累加，优势里的塑形部分是
+  「折扣后的未来强度 − 当前强度」，几乎与当前动作无关，只添方差（冒烟里优势标准差 0.21 → 0.44）。
+  直接记分只把**同一回合内**相邻两次决策之间的变化记给前一条决策（跨回合的那一笔隔着战斗，丢弃），
+  不进 GAE，由建批函数逐决策加到名次优势上；不设局末项。
 """
 
 from __future__ import annotations
@@ -47,13 +56,19 @@ import numpy as np
 from hsbg.env.obs_std import (
     GLOBAL_FIELD_INDEX,
     GLOBAL_FIELD_SCALE,
+    ITEM_F,
+    ITEM_IS_MINION,
+    ITEM_MINION,
+    ITEM_PRESENT,
     MINION_ATK,
     MINION_F,
     MINION_HP,
     MINION_PRESENT,
     N_BOARD,
+    N_HAND,
     OBS_FLOATS,
     SLICE_BOARD,
+    SLICE_HAND,
 )
 
 from .mirror_snapshots import board_strength
@@ -72,6 +87,9 @@ _MINION_STAT_SCALE = 10.0
 
 #: board 块在 features 里的起始 float 下标（``SLICE_BOARD`` 是 slice）。
 _BOARD_START = int(SLICE_BOARD.start)
+
+#: hand 块在 features 里的起始 float 下标（``owned`` 口径用）。
+_HAND_START = int(SLICE_HAND.start)
 
 #: global 块里 tier 的归一化除数（``raw = round(float * 6)``）。
 _TIER_SCALE = float(GLOBAL_FIELD_SCALE["tier"])
@@ -185,6 +203,61 @@ def potential_from_obs(features: Any, *, w_str: float = 1.0,
     strength, tier = _sigma_tier_from_obs(features)
     return (float(w_str) * float(strength)
             + float(w_tier) * tier_bonus_value(tier, tier_bonus))
+
+
+def _hand_minion_sigma(view: Any) -> int:
+    """观测 hand 块里随从的 Σ(攻+血)。手牌项 = 9 个头字段 + 随从子块（偏移 ``ITEM_MINION``）。"""
+    strength = 0
+    for i in range(N_HAND):
+        base = _HAND_START + i * ITEM_F
+        if view[base + ITEM_PRESENT] > 0.5 and view[base + ITEM_IS_MINION] > 0.5:
+            strength += int(round(view[base + ITEM_MINION + MINION_ATK] * _MINION_STAT_SCALE))
+            strength += int(round(view[base + ITEM_MINION + MINION_HP] * _MINION_STAT_SCALE))
+    return int(strength)
+
+
+def owned_from_player(player: Any, *, w_str: float = 1.0,
+                      w_tier: float = 0.5,
+                      tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
+    """由 ``player_json`` 解析出的 dict 算 ``owned`` 口径的 Φ：战团 + 手牌里随从的 Σ(攻+血)。"""
+    if not isinstance(player, dict):
+        return 0.0
+    strength = float(board_strength(player))
+    for item in (player.get("hand") or []):
+        # 手牌项：``{hid, item: {Minion: {...}}}``；兼容直接就是 ``{Minion: {...}}`` 的写法
+        body = (item.get("item") if isinstance(item, dict) else None) or item
+        if isinstance(body, dict) and isinstance(body.get("Minion"), dict):
+            m = body["Minion"]
+            strength += float(m.get("atk") or 0) + float(m.get("hp") or 0)
+    tier = tier_bonus_value(player.get("tier", 0), tier_bonus)
+    return float(w_str) * strength + float(w_tier) * tier
+
+
+def owned_from_obs(features: Any, *, w_str: float = 1.0,
+                   w_tier: float = 0.5,
+                   tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
+    """标准观测 features（3227 f32）→ ``owned`` 口径的 Φ（快路径）。"""
+    view = _features_float_view(features)
+    strength, tier = _sigma_tier_from_obs(features)
+    strength += _hand_minion_sigma(view)
+    return (float(w_str) * float(strength)
+            + float(w_tier) * tier_bonus_value(tier, tier_bonus))
+
+
+def owned(game: Any, seat: int, *, w_str: float = 1.0, w_tier: float = 0.5,
+          tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
+    """读 ``game`` 的 learner ``seat`` 当前的 ``owned`` 势（观测快路径，失败时退回 player_json）。"""
+    try:
+        out = game.observe(int(seat))
+        feats = out[0] if isinstance(out, (tuple, list)) else out
+        return owned_from_obs(feats, w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus)
+    except Exception:  # noqa: BLE001 - 引擎版本差异/测试 mock：退回 JSON
+        pass
+    try:
+        return owned_from_player(json.loads(game.player_json(int(seat))),
+                                 w_str=w_str, w_tier=w_tier, tier_bonus=tier_bonus)
+    except Exception:  # noqa: BLE001 - 状态不可读时按 0（不阻断采集）
+        return 0.0
 
 
 #: log 强度势的归一化参考（与沙盒/叶值同一曲线：L(Σ)=log1p(Σ)/log1p(30000)）
@@ -324,8 +397,14 @@ class RewardShaper:
         self.coef = float(getattr(cfg, "shaping_coef", 0.0) or 0.0)
         self.enabled = self.coef != 0.0
         self.mode = str(getattr(cfg, "shaping_mode", "sigma") or "sigma")
-        if self.mode not in ("sigma", "log_strength"):
-            raise ValueError(f"shaping_mode 只能是 sigma|log_strength，得到 {self.mode!r}")
+        if self.mode not in ("sigma", "log_strength", "owned"):
+            raise ValueError(
+                f"shaping_mode 只能是 sigma|log_strength|owned，得到 {self.mode!r}")
+        # 记分方式（D-20261124-15）：return = 进回报、由 GAE 累加，局末 Φ=0（默认，旧路径）；
+        # direct = 只记同一回合内相邻两次决策之间的变化，不进 GAE，逐决策加到名次优势上
+        self.credit = str(getattr(cfg, "shaping_credit", "return") or "return")
+        if self.credit not in ("return", "direct"):
+            raise ValueError(f"shaping_credit 只能是 return|direct，得到 {self.credit!r}")
         self.w_str = float(getattr(cfg, "shaping_w_str", 1.0))
         self.w_tier = float(getattr(cfg, "shaping_w_tier", 0.5))
         if self.enabled:
@@ -368,6 +447,11 @@ class RewardShaper:
         # 全体最大值会被个别大战团的局末项拉高，代表不了典型的一局。
         self._per_game_abs_max: Dict[int, float] = {}
 
+    @property
+    def direct(self) -> bool:
+        """直接记分（``shaping_credit=direct``）：采集侧只记同回合内的变化、不设局末项。"""
+        return self.credit == "direct"
+
     # ── Φ / F ──────────────────────────────────────────────────────────
     def potential(self, game: Any, seat: int) -> float:
         """读一次 Φ（计时；禁用时返回 0.0）。"""
@@ -378,6 +462,9 @@ class RewardShaper:
             value = potential_log_strength(
                 game, int(seat), w_str=self.w_str, w_tier=self.w_tier,
                 tier_bonus=self.tier_bonus)
+        elif self.mode == "owned":
+            value = owned(game, int(seat), w_str=self.w_str, w_tier=self.w_tier,
+                          tier_bonus=self.tier_bonus)
         else:
             value = potential(game, int(seat), w_str=self.w_str,
                               w_tier=self.w_tier, tier_bonus=self.tier_bonus)
@@ -434,6 +521,7 @@ class RewardShaper:
         out: Dict[str, Any] = {
             "shaping_coef": float(self.coef),
             "shaping_mode": self.mode,
+            "shaping_credit": self.credit,
             "shaping_gamma": float(self.gamma),
             "shaping_gamma_train": float(self.gamma_train),
             "shaping_gamma_aligned": bool(self.gamma_aligned),
@@ -491,6 +579,7 @@ def aggregate_shaping(metas: Iterable[Any], *,
     out: Dict[str, Any] = {
         "shaping_coef": float(first.get("shaping_coef", 0.0)),
         "shaping_mode": str(first.get("shaping_mode", "sigma")),
+        "shaping_credit": str(first.get("shaping_credit", "return")),
         "shaping_gamma": float(first.get("shaping_gamma", SHAPING_GAMMA)),
         "shaping_gamma_train": float(first.get(
             "shaping_gamma_train", first.get("shaping_gamma", SHAPING_GAMMA))),
@@ -532,6 +621,9 @@ __all__ = [
     "potential_from_player_json",
     "potential_from_obs",
     "potential",
+    "owned",
+    "owned_from_obs",
+    "owned_from_player",
     "potential_log_strength",
     "potential_log_strength_from_obs",
     "LOG_STRENGTH_REF",

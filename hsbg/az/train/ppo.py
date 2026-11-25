@@ -468,10 +468,15 @@ class CollectConfig:
     shaping_w_str: float = 1.0
     shaping_w_tier: float = 0.5
     #: 塑形势的强度口径：``sigma``（默认，原始 Σ）/ ``log_strength``（L(Σ)，
-    #: 整局望远镜求和 = shaping_coef·L(Σ_T)，与沙盒/叶值同一曲线）。
+    #: 整局望远镜求和 = shaping_coef·L(Σ_T)，与沙盒/叶值同一曲线）/ ``owned``
+    #: （战团 + 手牌里随从的 Σ(攻+血)：买进手牌也算，D-20261124-15）。
     shaping_mode: str = "sigma"
     #: 逗号分隔的 tier 奖励表，**按 tier 直接索引**（索引 0 为占位；越界按 0）。
     shaping_tier_bonus: str = "0,0,20,60,150,400,900"
+    #: 塑形项怎么记分（D-20261124-15）：``return``（默认）= 进回报、由 GAE 累加，局末 Φ=0；
+    #: ``direct`` = 只记同一回合内相邻两次决策之间的变化（跨回合隔着战斗的那一笔丢弃），
+    #: 不进 GAE，逐决策加到名次优势上。
+    shaping_credit: str = "return"
     #: ── 等级进度奖励（tier-target，默认关闭；见 docs/_history/TIER_TARGET.md）──
     #: 系数：**0 = 关闭**（不读状态、不写 record、不新增 meta 键，旧路径逐位一致）。
     #: 非 0 时在 learner 每个新回合起点按 ``tier_target_table`` 检查 tier：
@@ -1939,7 +1944,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
                              game_weight_alpha: float = 0.5,
                              game_weight_beta: float = 0.5,
                              game_weight_floor: float = 0.5,
-                             game_weight_cap: float = 2.0) -> PPOBatch:
+                             game_weight_cap: float = 2.0,
+                             shaping_direct: bool = False) -> PPOBatch:
     """把决策记录列表整理成 ``PPOBatch``（奖励/GAE 均已计算）。
 
     ``records`` 每条至少包含::
@@ -1953,6 +1959,9 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     ``seq_aux=True`` 时额外产出动作序列辅助标签 ``seq_target``（uint8[n,245]，
     该 seat 在该 turn 内实际执行过的动作 multi-hot，见 ``seq_aux.py``）；默认 False
     时批次字段与旧版本完全一致（零影响）。
+
+    ``shaping_direct=True``（塑形的「直接记分」，D-20261124-15）：记录里的逐决策 ``reward``
+    不进回报与 GAE，直接加到名次优势上；默认 False 时与旧路径逐位一致。
     """
     if not isinstance(records, (list, tuple)):
         raise TypeError("records 必须是决策记录列表")
@@ -2002,9 +2011,11 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     # 可选逐决策 reward（势函数塑形）作为基础项；缺字段时与旧路径逐位一致。
     has_reward = any("reward" in r for r in recs)
     rewards = np.full(n, -float(step_penalty), dtype=np.float32)
+    direct = None
     if has_reward:
-        rewards += np.asarray([float(r.get("reward", 0.0)) for r in recs],
-                              dtype=np.float32)
+        direct = np.asarray([float(r.get("reward", 0.0)) for r in recs], dtype=np.float64)
+        if not shaping_direct:
+            rewards += direct.astype(np.float32)
     dones = np.zeros(n, dtype=np.float32)
     episode_ids = np.zeros(n, dtype=np.int32)
     start = 0
@@ -2023,21 +2034,26 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
             rewards[last] += (float(terminal_strength_coef)
                               * float(log_strength_from_features(
                                   features[last:last + 1])[0]))
-        if has_reward:
-            rewards[last] += float(recs[last].get("reward", 0.0))
+        if has_reward and not shaping_direct:
+            rewards[last] += float(direct[last])
         dones[last] = 1.0
         ep += 1
         start = end
 
     advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
+    if direct is not None and shaping_direct:
+        # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
+        advantages = np.asarray(advantages, dtype=np.float64) + direct
     merged_meta: Dict[str, Any] = dict(meta or {})
     merged_meta.update({
         "gamma": float(gamma), "lam": float(lam), "step_penalty": float(step_penalty),
         "dropped_unknown_rank": int(dropped), "episodes": int(ep),
     })
+    if direct is not None and shaping_direct:
+        merged_meta["shaping_direct"] = True
     adv_mode = str(adv_estimator).strip().lower()
     if adv_mode not in ("gae", "", "geom", "power"):
-        raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_estimator!r}")
+        raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_mode!r}")
     if adv_mode not in ("gae", ""):
         # 幂率/几何核：替换 GAE 内部时间核；GAE 默认路径完全不进这里，
         # records/meta 与旧版逐位一致（见 docs/_history/CREDIT_ASSIGNMENT.md）。
@@ -2048,6 +2064,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
             kappa=float(power_kappa), cutoff=int(power_cutoff),
             normalize=bool(power_normalize),
             timebase=str(credit_timebase), turns=turns)
+        if direct is not None and shaping_direct:
+            advantages = np.asarray(advantages, dtype=np.float64) + direct
         merged_meta.update({
             "adv_estimator": mode,
             "credit": compact_diagnostics(_diag),
@@ -4944,11 +4962,15 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                             game_weight_alpha: float = 0.5,
                             game_weight_beta: float = 0.5,
                             game_weight_floor: float = 0.5,
-                            game_weight_cap: float = 2.0) -> "PPOBatch":
+                            game_weight_cap: float = 2.0,
+                            shaping_direct: bool = False) -> "PPOBatch":
     """SoA 数组 → PPOBatch（与 ``build_batch_from_records`` 等价，但零 dict）。
 
     可选字段 ``seq_target``（动作序列辅助标签）存在且形状正确时透传给批次；
     缺字段/形状不符时批次 ``seq_target=None``（= 该批次不参与 seq 辅助损失）。
+
+    ``shaping_direct=True``（塑形的「直接记分」，D-20261124-15）：``rewards`` 里的逐决策塑形项
+    不进回报与 GAE，直接加到名次优势上；默认 False 时与旧路径逐位一致。
     """
     n0 = len(np.asarray(packed["ranks"]))
     # 丢掉形状与样本数不匹配的字段（例如无 MCTS 时的空 target_pi）
@@ -4982,7 +5004,7 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
             if base_reward.size != n:
                 base_reward = None
     rewards = np.full(n, -float(step_penalty), dtype=np.float32)
-    if base_reward is not None:
+    if base_reward is not None and not shaping_direct:
         rewards += base_reward
     dones = np.zeros(n, dtype=np.float32)
     episode_ids = np.zeros(n, dtype=np.int32)
@@ -5003,18 +5025,23 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
         _ls = log_strength_from_features(t["features"])
         rewards[last_of_ep] += (float(terminal_strength_coef)
                                 * _ls[last_of_ep].astype(np.float32))
-    if base_reward is not None:
+    if base_reward is not None and not shaping_direct:
         rewards[last_of_ep] += base_reward[last_of_ep]
     dones[last_of_ep] = 1.0
 
     advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
+    if base_reward is not None and shaping_direct:
+        # 直接记分：塑形项不进 GAE（否则「未来强度 − 当前强度」几乎与动作无关，只添方差）
+        advantages = np.asarray(advantages, dtype=np.float64) + base_reward.astype(np.float64)
     merged_meta: Dict[str, Any] = dict(meta or {})
     merged_meta.update({"gamma": float(gamma), "lam": float(lam),
                         "step_penalty": float(step_penalty),
                         "dropped_unknown_rank": dropped, "episodes": int(ep)})
+    if base_reward is not None and shaping_direct:
+        merged_meta["shaping_direct"] = True
     adv_mode = str(adv_estimator).strip().lower()
     if adv_mode not in ("gae", "", "geom", "power"):
-        raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_estimator!r}")
+        raise ValueError(f"adv_estimator 只能是 gae|power|geom，得到 {adv_mode!r}")
     if adv_mode not in ("gae", ""):
         # 与 build_batch_from_records 同一分支：默认 gae 不进这里（逐位等价）。
         mode = "geom" if adv_mode == "geom" else "power"
@@ -5024,6 +5051,8 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
             kappa=float(power_kappa), cutoff=int(power_cutoff),
             normalize=bool(power_normalize),
             timebase=str(credit_timebase), turns=turns)
+        if base_reward is not None and shaping_direct:
+            advantages = np.asarray(advantages, dtype=np.float64) + base_reward.astype(np.float64)
         merged_meta.update({
             "adv_estimator": mode,
             "credit": compact_diagnostics(_diag),
@@ -5238,6 +5267,7 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
             game_truncated = False
             rec_prev: Optional[int] = None
             phi_prev = 0.0
+            _shape_turn = -1          # 直接记分：上一条 learner 决策所在的回合
             _s8_strength: Optional[float] = None
             _cur_turn = -1            # 经济课程：当前已应用金币倍数的回合
             _carry = 0                # 上一回合结束时 learner 的金币结余
@@ -5271,9 +5301,12 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                         phi_now = 0.0
                         if shaper.enabled:
                             phi_now = shaper.potential(game, int(p))
-                            if rec_prev is not None:
+                            # 直接记分：只记同一回合内相邻两次决策之间的变化；跨回合的那一笔丢弃、基线挪到当前
+                            if rec_prev is not None and (not shaper.direct
+                                                         or _shape_turn == int(game.turn)):
                                 shaper.attach(policy.records, rec_prev, gid,
                                               phi_prev, phi_now)
+                            _shape_turn = int(game.turn)
                         _turn_pre = int(game.turn)
                         if _tr_coef > 0.0 and _s8_strength is None and _turn_pre >= 8:
                             try:
@@ -5332,8 +5365,8 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
                          truncated=bool(not game.is_over()))
             except BaseException:  # noqa: BLE001
                 pass
-            if shaper.enabled and rec_prev is not None:
-                # 局末/截断：Φ(terminal)=0。
+            if shaper.enabled and rec_prev is not None and not shaper.direct:
+                # 局末/截断：Φ(terminal)=0（直接记分不设局末项）。
                 shaper.attach(policy.records, rec_prev, gid, phi_prev, 0.0)
             # tier-target 增量统一在势函数回填之后叠加（避免覆盖写互相踩）
             tracker.flush(policy.records)

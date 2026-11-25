@@ -9,7 +9,7 @@
   "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/"
  ],
  "variant": "ratchet_f30_lr30_shape",
- "status": "试跑：把「战团强度」直接放进奖励，看买什么会不会变",
+ "status": "已停用：只跑了 1M 的冒烟，没有通过（优势标准差 0.40–0.64，预注册的上限 0.42），没有起块；由 ratchet_f30_lr30_direct 接替（D-20261124-15 修订）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",

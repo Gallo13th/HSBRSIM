@@ -22,7 +22,10 @@
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``，现行试跑）：世界形状取人类曲线（基准表 = 人类表 × 0.6，
   棘轮的上端 = 人类表），注入前先清掉待定选择，学习率 3e-5（D-20261124-14）。
 - ``ratchet_f30_lr30_shape``（``data/baseline_ratchet_f30_lr30_shape.json``）：D-20261124-12 的块 + 战团强度的势函数塑形，
-  单变量 A/B（D-20261124-15）。
+  单变量 A/B（D-20261124-15）。只跑了 1M 的冒烟，没有通过（优势标准差 0.40–0.64），没有起块。
+- ``ratchet_f30_lr30_direct``（``data/baseline_ratchet_f30_lr30_direct.json``，现行试跑）：塑形臂的第二版——「直接记分」：
+  Φ = 战团 + 手牌里随从的 Σ(攻+血)，只把同一回合内相邻两次决策之间的变化记给前一条决策，不进 GAE，
+  逐决策加到名次优势上（D-20261124-15 修订）。其余与 ratchet_f30_lr30 相同。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
 逐项改、加，其余 token 原样保留；环境变量去掉 legacy 封顶的三个变量（它们与目标强度模式互斥），其余不变。
@@ -274,6 +277,25 @@ SHAPE_COEF_NOTE = ("λ 的取值：名义公式下塑形整局望远镜求和为
                    "一个决策带来的强度增量在它自己的优势里权重是 1，末局的 −λ·Σ_T 以 λ_gae^(T−t) 的权重进入，"
                    "净权重 1 − 0.995^(T−t)——越早变强权重越大。量级：+100 强度 = +100λ；Σ_T = 780 时末局项 = −780λ。")
 
+#: ``ratchet_f30_lr30_direct``（D-20261124-15 修订）：塑形臂的第二版，在 ratchet_f30_lr30_shape 之上只改口径与记分方式。
+#: 第一版的冒烟没有通过：优势标准差 0.40–0.64（对照 0.21）。原因是塑形项进了回报、由 GAE 累加，优势里的塑形部分
+#: 是「折扣后的未来强度 − 当前强度」——几乎与当前动作无关，只添方差，归一化之后还把名次信号稀释了一半。
+#: 第二版：Φ 取「拥有的强度」（战团 + 手牌里的随从，买进手牌当场计入），只把同一回合内相邻两次决策之间的变化
+#: 记给前一条决策（跨回合的那一笔隔着战斗，丢弃），不进 GAE，建批时逐决策加到名次优势上，不设局末项。
+DIFF_RATCHET_F30_LR30_DIRECT: Dict[str, Dict[str, Any]] = {
+    **DIFF_RATCHET_F30_LR30_SHAPE,
+    "--shaping-mode": {
+        "new": ["owned"],
+        "why": "Φ = 战团 + 手牌里随从的 Σ(攻+血)：买随从、发现随从当场计入，这些动作才有直接的信号"
+               "（sigma 口径下只有打出时才计，买这一步拿不到信用）"},
+    "--shaping-credit": {
+        "new": ["direct"],
+        "why": "直接记分：第一版（return，进回报由 GAE 累加）的冒烟里优势标准差 0.40–0.64，对照 0.21——"
+               "优势里的塑形部分是「折扣后的未来强度 − 当前强度」，几乎与动作无关。直接记分只记同一回合内相邻两次"
+               "决策之间的变化（跨回合隔着战斗的那一笔丢弃），不进 GAE，逐决策加到名次优势上；一个决策的信用 = "
+               "λ × 它自己造成的强度变化（+100 强度 = +0.05），没有局末项"},
+}
+
 #: 修正口径的评测阶梯（注入前清掉待定选择）：D-20261124-13 起的主尺子。参照由变体自己给。
 HUMAN_LADDER_RP3_ARGS = ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
                          "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3")
@@ -410,11 +432,37 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "learner 每个决策加 λ·(Σ' − Σ)，λ = 见清单，升本项关。单变量 A/B，对照就是 D-20261124-12 那一块"
                     "（同起点 step_000461、同世界（s 固定 0.30）、同学习率、同 seed 220004）"),
         "decision": "docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（本清单、what-if 探针与预注册）、D-20261030-01（此前关掉塑形的决定）",
-        "status": "试跑：把「战团强度」直接放进奖励，看买什么会不会变",
+        "status": "已停用：只跑了 1M 的冒烟，没有通过（优势标准差 0.40–0.64，预注册的上限 0.42），没有起块；"
+                  "由 ratchet_f30_lr30_direct 接替（D-20261124-15 修订）",
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
             "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
+    "ratchet_f30_lr30_direct": {
+        "out": "data/baseline_ratchet_f30_lr30_direct.json", "diff": DIFF_RATCHET_F30_LR30_DIRECT,
+        "name": "ratchet_f30_lr30_direct",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "summary": ("D-20261124-12 的块（棘轮世界 s 固定 0.30、学习率 3e-5、fresh optimizer、30M）+ 战团强度的直接记分："
+                    "Φ = 战团 + 手牌里随从的 Σ(攻+血)，learner 每个决策的信用 = λ × 它在同一回合内造成的 Φ 变化"
+                    "（λ = 见清单，升本项关），不进 GAE，逐决策加到名次优势上。单变量 A/B，对照就是 D-20261124-12 那一块"
+                    "（同起点 step_000461、同世界、同学习率、同 seed 220004）"),
+        "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（what-if、第一版与修订）、"
+                     "D-20261030-01（此前关掉塑形的决定）"),
+        "status": "现行试跑：把「自己造成的强度变化」直接记给每个决策，看买什么、战团强度会不会变",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
+            "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/",
+            "第一版（ratchet_f30_lr30_shape：塑形进回报、由 GAE 累加）的冒烟优势标准差 0.40–0.64，对照 0.21："
+            "优势里的塑形部分几乎与动作无关。这一版不进 GAE，优势标准差应与对照相当",
         ],
         "ladder": {
             "script": "scripts/eval_ladder.py",
@@ -444,8 +492,6 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
         "ladder": {
             "script": "scripts/eval_ladder.py",
             "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
-            "reference": ("修正口径的 7 席人类阶梯：参照是这个块的起点（lr 3e-5 那一块的终点）在同一口径下的阶梯；"
-                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
             "reference": ("修正口径的 7 席人类阶梯：参照是这个块的起点（lr 3e-5 那一块的终点）在同一口径下的阶梯；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
         },

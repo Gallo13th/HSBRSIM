@@ -981,11 +981,15 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
                     _process_targets[k]
             if shaper.enabled:
                 prev = st.get("shape_rec")
-                if prev is not None:
+                # 直接记分（shaping_credit=direct）：只记同一回合内相邻两次决策之间的变化；
+                # 跨回合（中间隔着战斗）的那一笔丢弃，基线挪到当前。见 docs/DECISIONS.md D-20261124-15。
+                if prev is not None and (not shaper.direct
+                                         or int(st.get("shape_turn", -1)) == int(g.turn)):
                     shaper.attach(policy.records, prev, st["gid"],
                                   float(st.get("shape_phi", 0.0)), phi_now[k])
                 st["shape_phi"] = phi_now[k]
                 st["shape_rec"] = int(st["rec_start"])
+                st["shape_turn"] = int(g.turn)
             if tier_on:
                 if tier_deltas[k]:
                     st["tier_target"].queue(int(st["rec_start"]), int(st["gid"]),
@@ -1008,7 +1012,8 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             break
 
     # 局末/截断：最后一决策的 Φ(s') 按 Φ(terminal)=0（有限时域；保证 F 望远镜求和）。
-    if shaper.enabled:
+    # 直接记分不设局末项（末条决策之后隔着战斗，那笔变化不记）。
+    if shaper.enabled and not shaper.direct:
         for st in states:
             prev = st.get("shape_rec")
             if prev is not None:

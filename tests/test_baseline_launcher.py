@@ -459,3 +459,36 @@ def test_shape_manifest_differs_from_lr30_by_the_shaping_flags_only(manifest):
     assert "--human-board-resolve-pending 3" in docs["ratchet_f30_lr30_shape"]["eval"]["ladder"]["args"]
     if _relative_files_present(docs["ratchet_f30_lr30_shape"]):
         assert baseline.check(docs["ratchet_f30_lr30_shape"], {}, hashes=True) == []
+    # 第一版只跑了冒烟、没有通过：清单里写明已停用
+    assert "已停用" in docs["ratchet_f30_lr30_shape"]["status"]
+
+
+def test_direct_manifest_differs_from_shape_by_mode_and_credit_only(manifest):
+    """ratchet_f30_lr30_direct（D-20261124-15 修订，现行试跑）= ratchet_f30_lr30_shape + Φ 取「拥有的强度」+ 直接记分。
+    对 D-20261124-12 的块（对照）只多塑形一项、世界固定在 s = 0.30。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_f30_lr30", "ratchet_f30_lr30_shape", "ratchet_f30_lr30_direct")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v, d in docs.items():
+        assert BRM.build(variant=v) == d
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30_shape"], rc["ratchet_f30_lr30_direct"])) == {
+        "--shaping-mode", "--shaping-credit"}
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30"], rc["ratchet_f30_lr30_direct"])) == {
+        "--shaping-coef", "--shaping-w-tier", "--human-board-ratchet-max-s", "--shaping-mode", "--shaping-credit"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    d = rc["ratchet_f30_lr30_direct"]
+    assert get(d, "--shaping-mode") == ["owned"] and get(d, "--shaping-credit") == ["direct"]
+    assert get(d, "--shaping-coef") == ["5e-4"] and get(d, "--shaping-w-tier") == ["0.0"] and get(d, "--shaping-w-str") == ["1.0"]
+    # 起点、世界、学习率、预算与第一版 / 对照相同
+    for flag in ("--human-board-strength-table", "--human-board-ratchet-min-s", "--human-board-ratchet-max-s",
+                 "--human-board-seat-multipliers", "--lr", "--max-updates", "--gamma"):
+        assert get(d, flag) == get(rc["ratchet_f30_lr30_shape"], flag), flag
+    for flag in ("--terminal-strength-coef", "--tier-target-coef", "--rank-utility-coef"):
+        assert get(d, flag) == get(rc["ratchet_f30_lr30"], flag), flag
+    assert "--human-board-resolve-pending 3" in docs["ratchet_f30_lr30_direct"]["eval"]["ladder"]["args"]
+    if _relative_files_present(docs["ratchet_f30_lr30_direct"]):
+        assert baseline.check(docs["ratchet_f30_lr30_direct"], {}, hashes=True) == []

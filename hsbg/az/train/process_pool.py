@@ -456,6 +456,11 @@ def _raise_fd_limit(min_soft: int = 16384) -> Optional[int]:
         return None
 
 
+
+def _shaping_direct(cfg: Any) -> bool:
+    """塑形的直接记分（``cfg.shaping_credit == "direct"``，D-20261124-15）：建批时塑形项不进 GAE。"""
+    return str(getattr(cfg, "shaping_credit", "return") or "return") == "direct"
+
 def _human_board_new_options_on(cfg: CollectConfig) -> bool:
     """相对对手世界的新选项（目标强度表 / split 筛选）是否有任何一个被设置。"""
     return (getattr(cfg, "human_board_strength_table", None) is not None
@@ -934,8 +939,9 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                         power_cutoff=int(task.get("power_cutoff", 0)),
                         credit_timebase=str(task.get("credit_timebase", "decision")),
                         rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
-                        terminal_strength_coef=float(
-                            task.get("terminal_strength_coef", 0.0))))
+                            terminal_strength_coef=float(
+                                task.get("terminal_strength_coef", 0.0)),
+                            shaping_direct=_shaping_direct(cfg)))
                 else:
                     packed = pack_records_arrays(
                         records, seq_aux=bool(getattr(cfg, "seq_aux", False)))
@@ -951,7 +957,8 @@ def _worker_main(payload: Dict[str, Any], task_q: Any, result_q: Any) -> None:
                             credit_timebase=str(task.get("credit_timebase", "decision")),
                             rank_utility_coef=float(task.get("rank_utility_coef", 1.0)),
                             terminal_strength_coef=float(
-                                task.get("terminal_strength_coef", 0.0))))
+                                task.get("terminal_strength_coef", 0.0)),
+                            shaping_direct=_shaping_direct(cfg)))
                     except BaseException:  # noqa: BLE001 - 回退到父进程构建
                         _arrays = dict(packed)
                 shm_meta = _emit_records(
@@ -1590,7 +1597,8 @@ class ProcessActorPool:
                     power_cutoff=int(power_cutoff),
                     credit_timebase=str(credit_timebase),
                     rank_utility_coef=float(rank_utility_coef),
-                    terminal_strength_coef=float(terminal_strength_coef))
+                    terminal_strength_coef=float(terminal_strength_coef),
+                    shaping_direct=_shaping_direct(cfg))
                 packed_all[i] = {
                     "features": lb.features, "cards": lb.cards, "masks": lb.masks,
                     "actions": lb.actions, "old_logprobs": lb.old_logprobs,
@@ -1638,7 +1646,8 @@ class ProcessActorPool:
                 power_cutoff=int(power_cutoff),
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
-                terminal_strength_coef=float(terminal_strength_coef))
+                terminal_strength_coef=float(terminal_strength_coef),
+                shaping_direct=_shaping_direct(cfg))
         else:
             batch = build_batch_from_records(
                 records, gamma=float(gamma), lam=float(lam), meta=meta,
@@ -1649,7 +1658,8 @@ class ProcessActorPool:
                 power_cutoff=int(power_cutoff),
                 credit_timebase=str(credit_timebase),
                 rank_utility_coef=float(rank_utility_coef),
-                terminal_strength_coef=float(terminal_strength_coef))
+                terminal_strength_coef=float(terminal_strength_coef),
+                shaping_direct=_shaping_direct(cfg))
         build_batch_s = time.time() - t_b0
         # 拼接/建批都是**拷贝**（np.concatenate / v[order]）；清掉 packed_all 里的 shm 视图
         # 之后再释放段，否则 numpy 视图还引用着 buf（close 会抛 BufferError）。
@@ -1658,6 +1668,18 @@ class ProcessActorPool:
         _arrs = _seg = None
         p = lb = None
         self._close_shm()
+        if _shaping_direct(cfg):
+            # 直接记分的运行期核对：塑形项不进回报，非末步的回报应全是 0（本管线 step_penalty = 0）。
+            # 漏进去说明开关没有传到建批的地方——直接报错，不带着错的优势往下训。
+            _rew = np.asarray(batch.rewards, dtype=np.float64)
+            _not_last = ~(np.asarray(batch.dones) > 0.5)
+            _leak = float(np.abs(_rew[_not_last]).max()) if bool(_not_last.any()) else 0.0
+            meta["shaping_direct"] = True
+            meta["shaping_direct_reward_leak_max"] = _leak
+            if _leak > 1e-7:
+                raise RuntimeError(
+                    "直接记分（shaping_credit=direct）：塑形项漏进了回报"
+                    f"（非末步回报的最大绝对值 {_leak:g}）")
         # 动作流 sha：默认关闭（history 字段与旧版一致）；开启后写进 collect meta
         if self.collect_sha:
             _h = hashlib.sha256()

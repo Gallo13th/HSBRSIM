@@ -26,9 +26,12 @@ import pytest
 from hsbg.az.train.common import (N_ACTIONS, OBS_CARDS, OBS_FLOATS,
                                   utility_from_rank)
 from hsbg.az.train.ppo import (CollectConfig, build_batch_from_arrays,
-                               build_batch_from_records, pack_records_arrays)
+                               build_batch_from_records, compute_gae,
+                               pack_records_arrays)
 from hsbg.az.train.reward_shaping import (DEFAULT_TIER_BONUS, SHAPING_GAMMA,
                                           RewardShaper, aggregate_shaping,
+                                          owned, owned_from_obs,
+                                          owned_from_player,
                                           parse_tier_bonus, potential,
                                           potential_from_obs,
                                           potential_from_player,
@@ -303,6 +306,96 @@ def test_lockstep_shaping_wiring_and_direction():
     assert max(abs(x) for x in growth + shrink) > 1e-6
 
 
+def test_owned_from_player_counts_hand_minions():
+    """owned 口径：战团 + 手牌里随从的 Σ(攻+血)；法术不计，两种手牌项写法都认。"""
+    player = {"tier": 2, "board": [{"atk": 3, "hp": 2}],
+              "hand": [{"hid": 7, "item": {"Minion": {"atk": 4, "hp": 2}}},
+                       {"hid": 8, "item": {"Spell": {"card": 1}}},
+                       {"Minion": {"atk": 1, "hp": 1}}]}
+    assert owned_from_player(player, w_str=1.0, w_tier=0.0) == pytest.approx(13.0)
+    assert owned_from_player(player, w_str=1.0, w_tier=0.5) == pytest.approx(13.0 + 10.0)
+    assert owned_from_player(None, w_str=1.0, w_tier=0.0) == 0.0
+
+
+def test_owned_potential_matches_player_json():
+    """引擎路径：owned 的观测快路径与 player_json 逐次相同，并且确实数到了手牌里的随从。"""
+    E = pytest.importorskip("hsbg_engine")
+    rng = np.random.default_rng(11)
+    checked = with_hand = 0
+    for seed in range(8):
+        game = E.Game(seed=seed)
+        for _ in range(1500):
+            if game.is_over():
+                break
+            p = next((i for i in range(8) if game.needs_action(i)), None)
+            if p is None:
+                break
+            if p == 0:
+                player = json.loads(game.player_json(0))
+                board_only = float(potential_from_player(player, w_str=1.0, w_tier=0.0))
+                assert owned(game, 0, w_str=1.0, w_tier=0.0) == pytest.approx(
+                    owned_from_player(player, w_str=1.0, w_tier=0.0))
+                assert owned_from_player(player, w_str=1.0, w_tier=0.0) >= board_only
+                with_hand += int(owned_from_player(player, w_str=1.0, w_tier=0.0) > board_only)
+                checked += 1
+            legal = np.flatnonzero(np.frombuffer(game.legal_mask(int(p)), dtype=bool))
+            if legal.size == 0:
+                break
+            game.step(int(p), int(rng.choice(legal)))
+    assert checked > 200 and with_hand >= 20, (checked, with_hand)
+
+
+def test_lockstep_direct_credit_same_turn_only():
+    """直接记分：一条决策的 reward = λ ×（同一回合内下一次决策的 Φ − 本次的 Φ）；
+    本回合的最后一条（下一条隔着战斗）与末条决策都是 0，没有局末项。"""
+    coef = 2e-3
+    records, meta = _lockstep_records(3, 3, shaping_coef=coef, shaping_mode="owned",
+                                      shaping_w_tier=0.0, shaping_credit="direct")
+    assert meta["shaping_credit"] == "direct" and meta["shaping_mode"] == "owned"
+    by_game = {}
+    for r in records:
+        by_game.setdefault(int(r["game_id"]), []).append(r)
+    credited = zeroed = 0
+    for gid, rs in by_game.items():
+        phis = [owned_from_obs(r["features"], w_str=1.0, w_tier=0.0) for r in rs]
+        for i, r in enumerate(rs):
+            if i + 1 >= len(rs) or int(rs[i + 1]["turn"]) != int(r["turn"]):
+                assert float(r.get("reward", 0.0)) == 0.0, (gid, i)
+                zeroed += 1
+            else:
+                assert float(r["reward"]) == pytest.approx(coef * (phis[i + 1] - phis[i]), abs=2e-6), (gid, i)
+                credited += 1
+    assert credited > 20 and zeroed >= len(by_game), (credited, zeroed)
+    # 最大的单步信用只是买一个随从的量级（0.0x），没有「−λ·Φ_末」那种局末大项
+    assert max(abs(float(r.get("reward", 0.0))) for r in records) < 0.2
+
+
+def test_build_batch_direct_credit():
+    """直接记分：塑形项不进回报与 GAE，逐决策加到名次优势上；默认路径与改动前相同。"""
+    recs = _synthetic_records(rank=3, rewards=(0.5, -0.2, 0.3))
+    plain = build_batch_from_records(_synthetic_records(rank=3), step_penalty=0.0)
+    default = build_batch_from_records(recs, step_penalty=0.0)
+    direct = build_batch_from_records(recs, step_penalty=0.0, shaping_direct=True)
+    # 回报里只剩名次：与没有塑形的批次逐位相同；returns 也不受塑形影响
+    assert np.array_equal(direct.rewards, plain.rewards)
+    assert np.array_equal(direct.returns, plain.returns)
+    assert np.allclose(direct.advantages, plain.advantages + np.array([0.5, -0.2, 0.3]), atol=1e-6)
+    assert direct.meta["shaping_direct"] is True and "shaping_direct" not in default.meta
+    # 默认路径：塑形项进了 GAE（末步 = u(rank) + 末条塑形）
+    shaped_rewards = np.array([0.5, -0.2, 0.3 + float(utility_from_rank([3])[0])])
+    gae_shaped, _ = compute_gae(shaped_rewards, plain.values, plain.dones, gamma=1.0, lam=0.95)
+    assert np.allclose(default.advantages, gae_shaped, atol=1e-6)
+    assert not np.allclose(default.advantages, direct.advantages)
+    # 数组路径（lockstep + 进程池）与记录路径等价
+    packed = pack_records_arrays(recs)
+    direct_b = build_batch_from_arrays(packed, step_penalty=0.0, shaping_direct=True)
+    assert np.allclose(direct_b.advantages, direct.advantages, atol=1e-6)
+    assert np.array_equal(direct_b.rewards, direct.rewards) and direct_b.meta["shaping_direct"] is True
+    default_b = build_batch_from_arrays(packed, step_penalty=0.0)
+    assert np.array_equal(default_b.rewards, default.rewards)
+    assert np.allclose(default_b.advantages, default.advantages, atol=1e-6)
+
+
 def test_serial_collect_shaping_end_to_end():
     """默认训练路径（collect_ppo_batch 串行）也要接线并产出 meta。"""
     torch = pytest.importorskip("torch")
@@ -418,5 +511,6 @@ def test_train_entry_exposes_shaping_flags():
                           timeout=300)
     assert proc.returncode == 0, proc.stderr
     for flag in ("--shaping-coef", "--shaping-gamma", "--shaping-w-str",
-                 "--shaping-w-tier", "--shaping-tier-bonus", "--gamma"):
+                 "--shaping-w-tier", "--shaping-tier-bonus", "--shaping-credit", "--gamma"):
         assert flag in proc.stdout, flag
+    assert "owned" in proc.stdout and "direct" in proc.stdout       # --shaping-mode / --shaping-credit 的取值

@@ -2069,9 +2069,15 @@ def main() -> int:
                     help="Φ 的 Σ(atk+hp) 权重（默认 1.0；log_strength 口径下乘 L(Σ)）")
     ap.add_argument("--shaping-w-tier", type=float, default=0.5,
                     help="Φ 的 TIER_BONUS 权重（默认 0.5；log_strength 口径建议 0）")
-    ap.add_argument("--shaping-mode", default="sigma", choices=["sigma", "log_strength"],
+    ap.add_argument("--shaping-mode", default="sigma",
+                    choices=["sigma", "log_strength", "owned"],
                     help="塑形强度口径：sigma（默认，原始 Σ）/ log_strength（L(Σ)，与"
-                         "沙盒/推理期叶值同曲线；整局望远镜和 = shaping_coef·L(Σ_T)）")
+                         "沙盒/推理期叶值同曲线；整局望远镜和 = shaping_coef·L(Σ_T)）/"
+                         "owned（战团 + 手牌里随从的 Σ(攻+血)，买进手牌当场计入；D-20261124-15）")
+    ap.add_argument("--shaping-credit", default="return", choices=["return", "direct"],
+                    help="塑形项怎么记分：return（默认）= 进回报、由 GAE 累加，局末 Φ=0；"
+                         "direct = 只记同一回合内相邻两次决策之间的变化，不进 GAE，"
+                         "逐决策加到名次优势上（D-20261124-15）")
     ap.add_argument("--game-weight-mode", default="none", choices=["none", "adv"],
                     help="per-episode 长强加权：none=关闭（默认，旧路径逐位等价）；"
                          "adv=按(对局长度,对手最强盘面)缩放 advantage（alpha=beta=0.5，均值归一到 1）")
@@ -2936,7 +2942,8 @@ def main() -> int:
               f"{'对齐' if shape_aligned else '不一致'}） "
               f"Φ={float(args.shaping_w_str):g}*Σ(atk+hp)+"
               f"{float(args.shaping_w_tier):g}*tier_bonus "
-              f"tier_bonus={args.shaping_tier_bonus}", flush=True)
+              f"tier_bonus={args.shaping_tier_bonus} "
+              f"口径={args.shaping_mode} 记分={args.shaping_credit}", flush=True)
         if not shape_aligned:
             print("[shaping][warn] " + shaping_gamma_warning(
                 float(args.shaping_coef), shape_gamma, float(args.gamma)),
@@ -4306,6 +4313,7 @@ def main() -> int:
             shaping_w_str=float(args.shaping_w_str),
             shaping_w_tier=float(args.shaping_w_tier),
             shaping_mode=str(args.shaping_mode),
+            shaping_credit=str(args.shaping_credit),
             shaping_tier_bonus=str(args.shaping_tier_bonus),
             # 等级进度奖励（默认 coef=0 -> 零影响）
             forced_upgrade=bool(int(args.forced_upgrade)),
