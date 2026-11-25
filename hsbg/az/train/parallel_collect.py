@@ -233,6 +233,7 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
     meta.update(shaper.stats())
     meta.update(tracker.stats())
     meta.update(policy.move_guard_meta())
+    meta.update(policy.forced_upgrade_meta())
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.comp_plan_meta())
@@ -1148,6 +1149,7 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
     meta.update(aggregate_tier_target(metas))
     # 换位去抖守卫统计（默认关闭 -> 空 dict，不新增键；policy 服务全部 N 局）。
     meta.update(policy.move_guard_meta())
+    meta.update(policy.forced_upgrade_meta())
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）。
     meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。

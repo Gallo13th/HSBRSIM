@@ -4374,6 +4374,11 @@ class PPOSelfPlayPolicy(Policy):
         """守卫统计（默认关闭 -> ``{}``，不新增 meta 键）。"""
         return {} if self._guard is None else self._guard.to_meta()
 
+    def forced_upgrade_meta(self) -> Dict[str, Any]:
+        """强制升本守卫的计数与曲线（默认关闭 -> ``{}``，不新增 meta 键）。"""
+        g = getattr(self, "_fguard", None)
+        return dict(g.stats()) if g is not None and g.enabled else {}
+
     def behavior_mix_meta(self) -> Dict[str, Any]:
         """搜索行为混合统计（未启用 -> ``{}``，不新增 meta 键）。"""
         return {} if self._mix is None else self._mix.stats()
@@ -5627,6 +5632,7 @@ def collect_ppo_batch(model: Any, config: Optional[CollectConfig] = None, *,
     collect_meta.update(aggregate_tier_target(games_meta))
     # 换位去抖守卫统计（默认关闭 -> 空 dict，不新增键）。
     collect_meta.update(policy.move_guard_meta())
+    collect_meta.update(policy.forced_upgrade_meta())
     # 流派软偏置统计（默认关闭 -> 空 dict，不新增键）。
     collect_meta.update(policy.archetype_bias_meta())
     # 31 套攻略规格偏置统计（默认关闭 -> 空 dict，不新增键）。

@@ -115,6 +115,38 @@ def test_apply_turn_strength_on_a_built_batch_matches_the_builder():
     assert rew.dtype == np.float32
 
 
+def test_forced_upgrade_counters_reach_the_lockstep_meta(monkeypatch):
+    """强制升本的计数要进采集 meta（D-20261124-16 的接线核对靠它）；总开关关着时不新增键。"""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("hsbg_engine")
+    from hsbg.az.train.batch_eval import BatchLeafServer, BatchPPOEvaluator
+    from hsbg.az.train.model import build_net
+    from hsbg.az.train.parallel_collect import collect_ppo_lockstep
+
+    for k in ("HSBRSIM_FORCE_UPGRADE", "HSBRSIM_FORCE_UPGRADE_CURVE", "HSBRSIM_FORCE_UPGRADE_MAX_TIER"):
+        monkeypatch.delenv(k, raising=False)
+    torch.manual_seed(5)
+    model = build_net(arch="tiny")
+    model.eval()
+    server = BatchLeafServer(model, device="cpu", batch_size=32, max_wait_ms=1.0)
+    try:
+        base = dict(games=2, seed=3, opponent="bot", behavior="net", fast_act=True, lockstep=True, max_steps=8000)
+        _r, m0 = collect_ppo_lockstep(model, CollectConfig(**base), eval_fn=BatchPPOEvaluator(server),
+                                      device="cpu", seed=3, games=2)
+        _r, m1 = collect_ppo_lockstep(model, CollectConfig(**base, forced_upgrade=True), eval_fn=BatchPPOEvaluator(server),
+                                      device="cpu", seed=3, games=2)
+        monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE", "1")
+        monkeypatch.setenv("HSBRSIM_FORCE_UPGRADE_CURVE", "5:3,7:4")
+        _r, m2 = collect_ppo_lockstep(model, CollectConfig(**base), eval_fn=BatchPPOEvaluator(server),
+                                      device="cpu", seed=3, games=2)
+    finally:
+        server.close()
+    assert "forced_upgrade" not in m0
+    assert int(m1["forced_upgrade"]) > 0 and m1["forced_upgrade_max_tier"] == 5 and "forced_upgrade_curve" not in m1
+    assert int(m2["forced_upgrade"]) > 0 and m2["forced_upgrade_curve"] == "5:3,7:4" and m2["forced_upgrade_max_tier"] == 4
+    assert m2["forced_upgrade_saves"] >= 0
+
+
 def test_lockstep_end_to_end_marks_every_turn_end():
     torch = pytest.importorskip("torch")
     pytest.importorskip("hsbg_engine")

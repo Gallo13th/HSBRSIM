@@ -1428,7 +1428,7 @@ class ProcessActorPool:
         agg = {k: 0 for k in ("decisions", "records", "leafs", "batches",
                               "batch_max", "illegal", "truncated", "invalid",
                               "dropped", "search_calls", "search_failures",
-                              "forced", "errors")}
+                              "forced", "errors", "forced_up", "forced_up_saves")}
         agg.update({"reload_s": 0.0, "collect_s": 0.0, "save_s": 0.0})
         forward_s = batch_wait_s = 0.0
         t_read = records_bytes = shm_slabs = 0.0
@@ -1458,6 +1458,11 @@ class ProcessActorPool:
             agg["search_calls"] += int(m.get("search_calls", 0))
             agg["search_failures"] += int(m.get("search_failures", 0))
             agg["forced"] += int(m.get("forced_end_turns", 0))
+            agg["forced_up"] += int(m.get("forced_upgrade", 0) or 0)
+            agg["forced_up_saves"] += int(m.get("forced_upgrade_saves", 0) or 0)
+            if "forced_upgrade_curve" in m:
+                agg["forced_up_meta"] = {k: m[k] for k in ("forced_upgrade_curve", "forced_upgrade_max_tier",
+                                                           "forced_upgrade_margin") if k in m}
             agg["errors"] += int(msg.get("errors", 0))
             agg["reload_s"] += float(msg.get("reload_s", 0.0))
             agg["collect_s"] += float(msg.get("collect_s", 0.0))
@@ -1510,6 +1515,10 @@ class ProcessActorPool:
             "search_calls": agg["search_calls"],
             "search_failures": agg["search_failures"],
             "forced_end_turns": agg["forced"],
+            # 强制升本的计数与曲线（只在开着时出现；D-20261124-16）
+            **({"forced_upgrade": agg["forced_up"], "forced_upgrade_saves": agg["forced_up_saves"],
+                **agg.get("forced_up_meta", {})}
+               if (agg["forced_up"] > 0 or agg.get("forced_up_meta")) else {}),
             "sims": self.sims,
             "determinizations": self.determinizations,
             "wall_s": wall,
