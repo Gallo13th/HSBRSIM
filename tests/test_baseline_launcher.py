@@ -554,13 +554,14 @@ def test_turnr_manifest_differs_from_turn_by_the_strength_term_only(manifest):
         assert BRM.build(variant=v) == d
     rc = {v: d["recipe"]["command"] for v, d in docs.items()}
     assert set(baseline.diff_flags(rc["ratchet_f30_lr30_turn"], rc["ratchet_f30_lr30_turnr"])) == {
-        "--turn-strength-coef", "--turn-strength-mode"}
+        "--turn-strength-coef", "--turn-strength-mode", "--turn-strength-target-std"}
     assert set(baseline.diff_flags(rc["ratchet_f30_lr30"], rc["ratchet_f30_lr30_turnr"])) == {
-        "--turn-strength-coef", "--turn-strength-mode", "--human-board-ratchet-max-s",
-        "--forced-upgrade", "--forced-upgrade-max-tier"}
+        "--turn-strength-coef", "--turn-strength-mode", "--turn-strength-target-std",
+        "--human-board-ratchet-max-s", "--forced-upgrade", "--forced-upgrade-max-tier"}
     get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
     t = rc["ratchet_f30_lr30_turnr"]
     assert get(t, "--turn-strength-coef") == ["1.0"] and get(t, "--turn-strength-mode") == ["residual"]
+    assert get(t, "--turn-strength-target-std") == ["0.25"]
     assert get(t, "--forced-upgrade") == ["1"] and get(t, "--forced-upgrade-max-tier") == ["6"]
     for flag in ("--shaping-coef", "--tier-target-coef", "--terminal-strength-coef", "--upgrade-reward"):
         assert get(t, flag) == ["0.0"], flag

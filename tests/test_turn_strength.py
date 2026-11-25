@@ -163,6 +163,36 @@ def test_residual_shrinks_small_turns_and_falls_back_below_eight():
     assert st["by_turn"]["1"][3] == 0.0
 
 
+def test_residual_standardizes_each_turn_to_target_std():
+    """拉平：每个回合的强度项标准差都是 λ × target_std（段数够、原标准差够大的回合）；0 = 不拉平。"""
+    recs = _many_games(40)
+    f, gid, seat, turns = _arrays(recs)
+    raw, _ = turn_strength_terms(f, gid, seat, turns, coef=1.0, shrink=0.0)
+    std, st = turn_strength_terms(f, gid, seat, turns, coef=1.0, shrink=0.0, target_std=0.25, std_floor=0.02)
+    assert st["target_std"] == 0.25 and turn_strength_terms(f, gid, seat, turns, coef=1.0)[1]["target_std"] == 0.0
+    seg = [i for i in range(len(recs)) if i % 5 in (0, 2)]
+    for t in (1, 2):
+        idx = [i for i in seg if recs[i]["turn"] == t]
+        raw_sd = float(np.std([raw[i] for i in idx]))
+        assert 0.02 < raw_sd < 0.25                      # 这一组合成数据的原标准差（大于调用时给的 std_floor）
+        assert float(np.std([std[i] for i in idx])) == pytest.approx(0.25, abs=1e-6)
+        assert st["by_turn"][str(t)][4] == pytest.approx(raw_sd, abs=1e-4)   # 记的是拉平之前的残差标准差
+        # 拉平只是整体缩放：符号与排序不变
+        assert all(np.sign(std[i]) == np.sign(raw[i]) for i in idx)
+    # 段数不够（少于 32）或原标准差太小：不拉平
+    small = _many_games(10)
+    f2, gid2, seat2, turns2 = _arrays(small)
+    a0, _ = turn_strength_terms(f2, gid2, seat2, turns2, coef=1.0, shrink=0.0)
+    a1, _ = turn_strength_terms(f2, gid2, seat2, turns2, coef=1.0, shrink=0.0, target_std=0.25)
+    assert np.allclose(a0, a1)
+    # 默认的 std_floor 是 0.05：原标准差不大于它的回合不拉平（这组数据 t2 是 0.046），大于它的拉平（t1 是 0.072）
+    a2, st2 = turn_strength_terms(f, gid, seat, turns, coef=1.0, shrink=0.0, target_std=0.25)
+    for t in (1, 2):
+        idx = [i for i in seg if recs[i]["turn"] == t]
+        same = np.allclose([a2[i] for i in idx], [raw[i] for i in idx])
+        assert same == (st2["by_turn"][str(t)][4] <= 0.05)
+
+
 def test_residual_leaves_rewards_alone_and_adds_to_advantage():
     coef = 0.5
     plain = build_batch_from_records(RECS)

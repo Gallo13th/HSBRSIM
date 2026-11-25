@@ -1717,12 +1717,15 @@ class ProcessActorPool:
             if _ts_mode == "residual":
                 # 残差口径：回报不动，强度项直接加到 worker 算好的优势上
                 _ts_add, _ts_stats = turn_strength_terms(
-                    batch.features, batch.game_ids, batch.seats, batch.turns, coef=_ts_coef, mode=_ts_mode)
+                    batch.features, batch.game_ids, batch.seats, batch.turns, coef=_ts_coef, mode=_ts_mode,
+                    target_std=float(getattr(cfg, "turn_strength_target_std", 0.0) or 0.0))
                 batch.advantages = np.asarray(batch.advantages, dtype=np.float64) + _ts_add.astype(np.float64)
             else:
                 _rew, _adv, _ret, _ts_stats = apply_turn_strength(
                     batch.rewards, batch.values, batch.dones, batch.features, batch.game_ids, batch.seats, batch.turns,
-                    coef=_ts_coef, mode=_ts_mode, gamma=float(gamma), lam=float(lam), adv_estimator=str(adv_estimator),
+                    coef=_ts_coef, mode=_ts_mode,
+                    target_std=float(getattr(cfg, "turn_strength_target_std", 0.0) or 0.0),
+                    gamma=float(gamma), lam=float(lam), adv_estimator=str(adv_estimator),
                     power_alpha=float(power_alpha), power_kappa=float(power_kappa),
                     power_normalize=bool(power_normalize), power_cutoff=int(power_cutoff),
                     credit_timebase=str(credit_timebase))

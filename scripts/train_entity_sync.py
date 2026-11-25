@@ -2082,6 +2082,9 @@ def main() -> int:
                     help="回合末强度项的口径：residual（默认，D-20261124-17）= 同回合上回归掉回合开始时的战团，"
                          "残差 × λ 平均记给该回合的每条决策、直接加到优势上；level（D-20261124-16 的第一次启动）"
                          "= 回合最后一条决策加 λ×(对数强度 − 同回合均值)，进回报与 GAE")
+    ap.add_argument("--turn-strength-target-std", type=float, default=0.25,
+                    help="残差口径下每个回合的残差拉到的标准差（默认 0.25；0 = 不拉平）。log 尺度下同一笔购买在大战团上"
+                         "占比小，不拉平的话强度项几乎全是早期回合的事，而与人类的差距在 t10 以后")
     ap.add_argument("--turn-strength-coef", type=float, default=0.0,
                     help="回合末强度奖励的 λ（默认 0=关闭，D-20261124-16）：每局每个回合的最后一条决策加 "
                          "λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE。"
@@ -2939,6 +2942,9 @@ def main() -> int:
     if float(args.turn_strength_coef) < 0.0:
         print("[error] --turn-strength-coef 必须 >= 0", file=sys.stderr)
         return 2
+    if float(args.turn_strength_target_std) < 0.0:
+        print("[error] --turn-strength-target-std 必须 >= 0", file=sys.stderr)
+        return 2
     if float(args.turn_strength_coef) > 0.0 and str(args.turn_strength_mode) not in ("residual", "level"):
         print("[error] --turn-strength-mode 只能是 residual|level", file=sys.stderr)
         return 2
@@ -2953,7 +2959,8 @@ def main() -> int:
             return 2
         from hsbg.az.train.forced_upgrade import _env_curve      # noqa: PLC0415
         print(f"[turn-strength] 回合末强度项开启: λ={float(args.turn_strength_coef):g} 口径={args.turn_strength_mode}"
-              + ("（同回合上回归掉回合开始时的战团，残差×λ 平均记给该回合的每条决策，直接加到优势上）"
+              + ("（同回合上回归掉回合开始时的战团，残差拉到标准差 %g 后×λ 平均记给该回合的每条决策，直接加到优势上）"
+                 % float(args.turn_strength_target_std)
                  if str(args.turn_strength_mode) == "residual" else
                  "（回合最后一条决策加 λ×(对数强度 − 同回合的同批局均值)，进回报与 GAE）")
               + f" 强制升本: flag={int(args.forced_upgrade)} curve={_env_curve() or '无'}", flush=True)
@@ -4345,6 +4352,7 @@ def main() -> int:
             shaping_credit=str(args.shaping_credit),
             turn_strength_coef=float(args.turn_strength_coef),
             turn_strength_mode=str(args.turn_strength_mode),
+            turn_strength_target_std=float(args.turn_strength_target_std),
             shaping_tier_bonus=str(args.shaping_tier_bonus),
             # 等级进度奖励（默认 coef=0 -> 零影响）
             forced_upgrade=bool(int(args.forced_upgrade)),

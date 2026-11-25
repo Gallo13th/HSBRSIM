@@ -491,6 +491,8 @@ class CollectConfig:
     #: 回合末强度项的口径：``residual``（默认，D-20261124-17：回归掉回合开始时的战团，残差平均记给该回合的
     #: 每条决策，直接加到优势上）/ ``level``（D-20261124-16 的第一次启动：进回报、由 GAE 累加）。
     turn_strength_mode: str = "residual"
+    #: 残差口径下每个回合的残差拉到的标准差（训练入口的默认是 0.25；这里是 0 = 不拉平，建批函数的默认不依赖入口）。
+    turn_strength_target_std: float = 0.0
     #: ── 等级进度奖励（tier-target，默认关闭；见 docs/_history/TIER_TARGET.md）──
     #: 系数：**0 = 关闭**（不读状态、不写 record、不新增 meta 键，旧路径逐位一致）。
     #: 非 0 时在 learner 每个新回合起点按 ``tier_target_table`` 检查 tier：
@@ -1949,7 +1951,9 @@ TURN_STRENGTH_MODES = ("residual", "level")
 
 def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
                         coef: float, mode: str = "residual",
-                        shrink: float = 20.0) -> Tuple[np.ndarray, Dict[str, Any]]:
+                        shrink: float = 20.0, target_std: float = 0.0,
+                        std_floor: float = 0.05, min_segments: int = 32
+                        ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """回合末强度项（D-20261124-16 / -17）。每局每个回合取两条记录：回合的**第一条决策**（回合开始时的战团）
     与**最后一条决策**（即将进入战斗的战团）；强度 = 战团 Σ(攻+血)，取 ``log(1 + 强度)``。
 
@@ -1967,6 +1971,11 @@ def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
     ``mode="level"``（D-20261124-16 的第一次启动）：只在回合的最后一条决策上加
     ``λ × (x_end − 同回合的同批局均值)``，进回报、由 GAE 累加。强度项只占优势方差的 3%，而且大部分是回合开始
     之前的延续——10M decisions 里强度没有动；保留这个口径是为了那一次启动的配方可复现。
+
+    ``target_std > 0``（残差口径）时每个回合的残差再按自己的标准差拉到 ``target_std``（至少 ``min_segments`` 段、
+    原标准差大于 ``std_floor`` 才做）。log 尺度下同样一笔购买在大战团上占比小：训练世界里残差的标准差是
+    0.30–0.45（t1–t3）、0.22–0.28（t5–t9）、0.10–0.16（t10–t14）；不拉平的话强度项几乎全是早期回合的事，
+    而与人类的差距在 t10 以后（0.59 / 0.42 / 0.28）。拉平之后每个回合的强度项标准差都是 ``λ × target_std``。
 
     局数少于 ``shrink`` 的回合按 ``n / (n + shrink)`` 收缩；回归至少要 8 段，不够时退回按均值中心化（``b = 0``）。
     输入须按 ``(game_id, seat)`` 连续、局内按时间（两个建批函数与进程池合并后的批次都满足）。
@@ -2026,14 +2035,18 @@ def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
                     b = float(((x0 - mx) * (x1 - x1.mean())).sum() / sxx)
             a = float(x1.mean()) - b * float(x0.mean())
             e = x1 - (a + b * x0)
+            raw_sd = float(e.std())
+            if float(target_std) > 0.0 and cnt >= int(min_segments) and raw_sd > float(std_floor):
+                e = e * (float(target_std) / raw_sd)       # 每个回合的强度项同一个量级
             seg_r[sel] = float(coef) * e * w
             by_turn[str(int(t))] = [cnt, int(np.median(strength[first[sel]])), int(np.median(strength[last[sel]])),
-                                    round(b, 3), round(float(e.std()), 4)]
+                                    round(b, 3), round(raw_sd, 4)]
         out = np.repeat(seg_r, (last - first + 1).astype(np.int64))
         vals = seg_r
     add = out.astype(np.float32)
     stats: Dict[str, Any] = {
         "coef": float(coef), "mode": mode, "n": int(first.size),
+        **({"target_std": float(target_std)} if mode != "level" else {}),
         "reward_std": float(vals.std()) if vals.size else 0.0,
         "log_std": float(x_end.std()) if x_end.size else 0.0,
         "strength_median": int(np.median(strength[last])) if last.size else 0,
@@ -2044,7 +2057,7 @@ def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
 
 def apply_turn_strength(rewards: Any, values: Any, dones: Any, features: Any, game_ids: Any,
                         seats: Any, turns: Any, *, coef: float, mode: str = "residual",
-                        gamma: float = 1.0, lam: float = 0.95,
+                        target_std: float = 0.0, gamma: float = 1.0, lam: float = 0.95,
                         adv_estimator: str = "gae", power_alpha: float = 0.5, power_kappa: float = 3.0,
                         power_normalize: bool = True, power_cutoff: int = 0,
                         credit_timebase: str = "decision"
@@ -2059,7 +2072,7 @@ def apply_turn_strength(rewards: Any, values: Any, dones: Any, features: Any, ga
     而是 worker 不加、父进程在合并后的批次上加（D-20261124-16）。
     """
     mode = str(mode or "residual").strip().lower()
-    add, stats = turn_strength_terms(features, game_ids, seats, turns, coef=coef, mode=mode)
+    add, stats = turn_strength_terms(features, game_ids, seats, turns, coef=coef, mode=mode, target_std=target_std)
     rew = np.asarray(rewards, dtype=np.float32)
     est = str(adv_estimator).strip().lower()
     if mode == "level":
@@ -2100,7 +2113,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
                              game_weight_cap: float = 2.0,
                              shaping_direct: bool = False,
                              turn_strength_coef: float = 0.0,
-                             turn_strength_mode: str = "residual") -> PPOBatch:
+                             turn_strength_mode: str = "residual",
+                             turn_strength_target_std: float = 0.0) -> PPOBatch:
     """把决策记录列表整理成 ``PPOBatch``（奖励/GAE 均已计算）。
 
     ``records`` 每条至少包含::
@@ -2200,7 +2214,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     if float(turn_strength_coef) != 0.0:
         rewards, advantages, returns, _ts_stats = apply_turn_strength(
             rewards, values, dones, features, game_ids, seats, turns, coef=float(turn_strength_coef),
-            mode=str(turn_strength_mode), gamma=gamma, lam=lam)
+            mode=str(turn_strength_mode), target_std=float(turn_strength_target_std), gamma=gamma, lam=lam)
     else:
         advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if direct is not None and shaping_direct:
@@ -5134,7 +5148,8 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                             game_weight_cap: float = 2.0,
                             shaping_direct: bool = False,
                             turn_strength_coef: float = 0.0,
-                            turn_strength_mode: str = "residual") -> "PPOBatch":
+                            turn_strength_mode: str = "residual",
+                            turn_strength_target_std: float = 0.0) -> "PPOBatch":
     """SoA 数组 → PPOBatch（与 ``build_batch_from_records`` 等价，但零 dict）。
 
     可选字段 ``seq_target``（动作序列辅助标签）存在且形状正确时透传给批次；
@@ -5206,7 +5221,7 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
     if float(turn_strength_coef) != 0.0:
         rewards, advantages, returns, _ts_stats = apply_turn_strength(
             rewards, values, dones, t["features"], game_ids, seats, turns, coef=float(turn_strength_coef),
-            mode=str(turn_strength_mode), gamma=gamma, lam=lam)
+            mode=str(turn_strength_mode), target_std=float(turn_strength_target_std), gamma=gamma, lam=lam)
     else:
         advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if base_reward is not None and shaping_direct:
