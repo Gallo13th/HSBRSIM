@@ -54,11 +54,14 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）；待启动的塑形 A/B 用
-`data/baseline_ratchet_f30_lr30_shape.json`（D-20261124-15：学习率 3e-5 那一块的清单 + 战团强度的势函数塑形，世界固定在 `s = 0.30`）；学习率 3e-5 的前一块用的是
+现行试跑是 `data/baseline_ratchet_f30_lr30_direct.json`（D-20261124-15 修订，`runs/direct_30m`）：学习率 3e-5 那一块的清单 +
+**直接记分**——Φ = 战团 + 手牌里随从的 Σ(攻+血)，一个决策的信用 = λ × 它在同一回合内造成的 Φ 变化，不进回报与 GAE，
+逐决策加到名次优势上（`--shaping-mode owned --shaping-credit direct`）；世界固定在 `s = 0.30`。它的对照是
 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
-三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）；现行清单另有两处不同：基准表是
-`data/human_shape_base_l60.json`（人类表 × 0.6，棘轮的上端是同一张人类表）、席位倍率 0.5–1.3、`--human-board-resolve-pending 3`。
+三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
+人类形状的世界 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）已跑完、**不采纳**：对起点 ΔL50 −0.179，
+升本塌到每局 0.52 次。塑形进回报、由 GAE 累加的第一版 `data/baseline_ratchet_f30_lr30_shape.json` 冒烟没有通过
+（优势标准差 0.40–0.64），已停用。
 固定参考的配方在 `data/baseline_fixed_reference.json`，由 SOTA 清单机械派生
 （`python scripts/build_relative_manifest.py --variant fixed --check` 核对派生规则；差别是清单里
 `derived_from.diff_from_sota` 的 22 项，见 [DECISIONS.md](DECISIONS.md) D-20261124-10）。
@@ -114,8 +117,11 @@ D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/bas
 （判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），
 再由 `ratchet_f30_lr30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
 开着 `--shaping-coef` 时，history 的采集段带塑形统计：量级核对看 `reward_shaping_abs_max_per_game_mean`
-（每局 `|F|` 最大值的平均；量级参考：名次效用全距的 5%–25%），`reward_shaping_abs_max` 是全体决策里的最大值，
-会被个别大战团的局末项拉高。本配方的 critic 是名次交叉熵，塑形项不会被抵消。
+（每局 `|F|` 最大值的平均），`reward_shaping_abs_max` 是全体决策里的最大值，会被个别大战团的局末项拉高。
+两种记分方式：`--shaping-credit return`（默认）把塑形项放进回报、由 GAE 累加，局末 Φ=0；`--shaping-credit direct`（D-20261124-15 修订）
+只把同一回合内相邻两次决策之间的 Φ 变化记给前一条决策，不进 GAE，建批时逐决策加到名次优势上，采集 meta 带
+`shaping_direct_reward_leak_max`（回报里漏进塑形项的最大值，应为 0）。两种口径：`--shaping-mode sigma` 只算战团，
+`owned` 算战团 + 手牌里随从。默认口径下塑形项经 GAE 累加后几乎是纯噪声（优势标准差 0.21 → 0.44），要用就用 `owned` + `direct`。
 训练里开着 `--human-board-resolve-pending 3` 时，采集 meta 在有席位被清过待定选择之后多一个键 `human_board_resolve_pending`。
 
 ## 2. 判定是否刷新 SOTA

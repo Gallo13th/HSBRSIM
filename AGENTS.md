@@ -14,10 +14,15 @@
 > 主尺子是 7 席人类参照阶梯（`scripts/eval_ladder.py`，参考表 `data/human_reference_p50.json`，
 > 加 `--human-board-resolve-pending 3`）与 `scripts/human_gap.py`（逐回合强度比值、酒馆等级）；留出集面板只作回归核对。
 > 不加 `--human-board-resolve-pending 3` 的阶梯偏松（t6、t9 的注入被拒），与修正口径不可比。
-> 现行试跑（D-20261124-14）：训练世界的形状取人类曲线（人类表 × 0.6^(1−s)，席位倍率 0.5–1.3，注入前清掉待定选择），
-> 学习率 3e-5、fresh optimizer（`data/baseline_human_shape_lr30.json`，`runs/hs_30m`）。
 > 主尺子是**修正口径**的 7 席阶梯（`--human-board-resolve-pending 3`，参照 `runs/eval_v2/*_rp3/`）：SOTA 的 L50 是 0.54。
-> 学习率 3e-5 的前一块（D-20261124-12）让策略动了 0.093 nats、升本翻倍，强度没有变。
+> 此前调世界都没有把强度推上去：学习率 3e-5 的块（D-20261124-12）策略动了 0.093 nats、升本翻倍，强度没有变；
+> 人类形状的世界（D-20261124-14）更差（L50 0.542 → 0.479，升本塌到每局 0.52 次），不采纳。
+> what-if（D-20261124-15）：learner 的战团 ×1.55 就能和人类中位的对手打平，差的是随从本身的质量。
+> **现行试跑**（D-20261124-15 修订，2026-11-25 15:20 起）：把「自己造成的强度变化」直接记给每个决策——
+> Φ = 战团 + 手牌里随从的 Σ(攻+血)，只记同一回合内相邻两次决策之间的变化，不进 GAE（`--shaping-mode owned --shaping-credit direct`）。
+> 清单 `data/baseline_ratchet_f30_lr30_direct.json`，`runs/direct_30m`，世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；
+> 对照是学习率 3e-5 那一块（`runs/lr30_30m`）。这一臂**改了奖励口径**（基线仍只有终局名次），是否作为默认由项目所有者定。
+> 塑形进回报、由 GAE 累加的第一版（`baseline_ratchet_f30_lr30_shape.json`）冒烟没有通过（优势标准差 0.40–0.64），不要再用。
 
 ## 1. 目录
 
