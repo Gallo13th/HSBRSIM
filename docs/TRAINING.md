@@ -54,13 +54,13 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_f30_lr30_turn.json`（D-20261124-16，`runs/turn_30m`）：学习率 3e-5 那一块的清单 +
-**回合末强度奖励**（`--turn-strength-coef 0.1`：每局每个回合的最后一条决策加 λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的
-同批局均值)，进回报与 GAE）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
+现行试跑是 `data/baseline_ratchet_f30_lr30_turnr.json`（D-20261124-17，`runs/turnr_30m`）：学习率 3e-5 那一块的清单 +
+**回合末强度项的残差口径**（`--turn-strength-mode residual --turn-strength-coef 1.0`：同一回合上回归掉回合开始时的战团，
+残差平均记给该回合的每一条决策，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）；世界固定在 `s = 0.30`。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
-**评测 `runs/turn_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
+**评测 `runs/turnr_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
 面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。
@@ -129,10 +129,12 @@ D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/bas
 `shaping_direct_reward_leak_max`（回报里漏进塑形项的最大值，应为 0）。两种口径：`--shaping-mode sigma` 只算战团，
 `owned` 算战团 + 手牌里随从。两种记分方式都试过、都不采纳（D-20261124-15 的结果）：默认口径下塑形项经 GAE 累加后几乎是纯噪声
 （优势标准差 0.21 → 0.44），直接记分把零信用的升本和信用被推迟的法术挤掉了。
-**回合末强度奖励**（`--turn-strength-coef`，D-20261124-16）不走塑形器：建批时在每局每个回合的最后一条决策上加
-λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值）。进程池里各 worker 建批时不加这一项，父进程在合并后的整批上加
-（同批局的均值要用整批算，各 worker 只有几十局）。采集 meta 带 `turn_strength`（各回合的局数、强度中位、对数标准差）
-与 `turn_strength_pairs`（被标记为回合末的记录数，必须等于 (局, 回合) 的组合数，否则训练直接报错）。
+**回合末强度项**（`--turn-strength-coef`、`--turn-strength-mode`，D-20261124-16/-17）不走塑形器。`residual`（默认）：
+同一回合上用整批的 (局, 回合) 段回归掉回合开始时的战团，残差 × λ 记给该回合的每一条决策、直接加到优势上；
+`level`（D-20261124-16 的第一次启动，只占优势方差的 3%，太弱）：回合最后一条决策加 λ ×（对数强度 − 同回合的同批局均值)，
+进回报与 GAE。进程池里各 worker 建批时不加这一项，父进程在合并后的整批上加（回归要用整批算，各 worker 只有几十局）。
+采集 meta 带 `turn_strength`（口径、段数、各回合的局数 / 回合开始与回合末的强度中位 / 回归斜率 / 残差标准差）
+与 `turn_strength_pairs`（必须等于段数，否则训练直接报错）。
 训练里开着 `--human-board-resolve-pending 3` 时，采集 meta 在有席位被清过待定选择之后多一个键 `human_board_resolve_pending`。
 
 ## 2. 判定是否刷新 SOTA

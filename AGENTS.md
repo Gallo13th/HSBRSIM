@@ -19,14 +19,16 @@
 > 人类形状的世界（D-20261124-14）更差（L50 0.542 → 0.479，升本塌到每局 0.52 次），不采纳。
 > what-if（D-20261124-15）：learner 的战团 ×1.55 就能和人类中位的对手打平，差的是随从本身的质量。
 > 把强度变化直接记给每个决策（D-20261124-15）不采纳：行为被改了、方向是坏的（升本被挤掉、法术被挤掉），L50 0.542 → 0.483。
-> **现行试跑**（D-20261124-16）：升本按曲线走规则（`HSBRSIM_FORCE_UPGRADE=1 HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6
-> HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），回合末战团强度的结果奖励管买什么（`--turn-strength-coef 0.1`）。
-> 清单 `data/baseline_ratchet_f30_lr30_turn.json`，`runs/turn_30m`，世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；
-> 对照是学习率 3e-5 那一块（`runs/lr30_30m`）。**评这一臂的权重必须带 `--manifest data/baseline_ratchet_f30_lr30_turn.json`**
+> **现行试跑**（D-20261124-17）：升本按曲线走规则（`HSBRSIM_FORCE_UPGRADE=1 HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6
+> HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），回合末强度的残差口径管买什么（`--turn-strength-mode residual --turn-strength-coef 1.0`：
+> 同一回合上回归掉回合开始时的战团，残差记给该回合的每条决策）。清单 `data/baseline_ratchet_f30_lr30_turnr.json`，`runs/turnr_30m`，
+> 世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；对照是学习率 3e-5 那一块（`runs/lr30_30m`）。
+> 第一次启动（level 口径、λ=0.1，`runs/turn_30m`）10M 处停了：强度项只占优势方差的 3%，强度没有动。
+> **评这一臂的权重必须带 `--manifest data/baseline_ratchet_f30_lr30_turnr.json`**
 > （`eval_ladder.py` 透传给分片评测；分片评测会清掉继承的 `HSBRSIM_*` 再套清单白名单，只在 shell 里 export 没用），
 > 否则评的是另一个策略。比较输出与阶梯报告里有一行「行为改写」，没有就是没带上。
 > 这一臂同时改了奖励口径、给策略加了一条规则，是否作为默认由项目所有者定；两条改动默认都关。
-> 逐决策的塑形（`baseline_ratchet_f30_lr30_shape.json`、`…_direct.json`）都已停用，不要再拿它们起训。
+> 逐决策的塑形（`baseline_ratchet_f30_lr30_shape.json`、`…_direct.json`）与 level 口径的 `…_turn.json` 都已停用，不要再拿它们起训。
 
 ## 1. 目录
 
