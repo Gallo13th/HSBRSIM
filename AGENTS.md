@@ -19,18 +19,22 @@
 > 人类形状的世界（D-20261124-14）更差（L50 0.542 → 0.479，升本塌到每局 0.52 次），不采纳。
 > what-if（D-20261124-15）：learner 的战团 ×1.55 就能和人类中位的对手打平，差的是随从本身的质量。
 > 把强度变化直接记给每个决策（D-20261124-15）不采纳：行为被改了、方向是坏的（升本被挤掉、法术被挤掉），L50 0.542 → 0.483。
-> **现行试跑**（D-20261124-18）：升本按曲线走规则（`HSBRSIM_FORCE_UPGRADE=1 HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6
-> HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），直接记分第三版管买什么（`--shaping-mode owned --shaping-credit direct --shaping-coef 5e-4
-> --shaping-hand-spell-value 10 --shaping-gold-value 1 --shaping-hand-factor 0.5`：Φ = 战团 + 0.5 ×（手牌随从 + 10 × 手牌法术）+ 金币，
-> 一个决策的信用 = λ × 它在同一回合内造成的 Φ 变化）。清单 `data/baseline_ratchet_f30_lr30_owned3.json`，`runs/owned3_30m`，
-> 世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；对照是学习率 3e-5 那一块（`runs/lr30_30m`）。
-> 回合层的两种信用（`runs/turn_30m` 的 level、`runs/turnr_30m` 的残差）各跑 10M 都在原地：太噪。
-> **评这一臂的权重必须带 `--manifest data/baseline_ratchet_f30_lr30_owned3.json`**
-> （`eval_ladder.py` 透传给分片评测；分片评测会清掉继承的 `HSBRSIM_*` 再套清单白名单，只在 shell 里 export 没用），
-> 否则评的是另一个策略。比较输出与阶梯报告里有一行「行为改写」，没有就是没带上。
-> 这一臂同时改了奖励口径、给策略加了一条规则，是否作为默认由项目所有者定；两条改动默认都关。
-> `baseline_ratchet_f30_lr30_shape.json`（塑形进回报）、`…_direct.json`（直接记分第二版，不升本）、`…_turn.json` 与 `…_turnr.json`
-> （回合层的两种信用）都已停用，不要再拿它们起训。
+> **Σ(攻+血) 的强度信用四种记法全部停用**（D-20261124-15 到 -18）：`baseline_ratchet_f30_lr30_shape.json`（塑形进回报）、
+> `…_direct.json`（直接记分第二版）、`…_turn.json` 与 `…_turnr.json`（回合层的两种）、`…_owned3.json`（直接记分第三版），
+> 都不要再拿它们起训——要么把行为改坏（L50 0.542 → 0.483），要么 10M 处强度不动（第三版还把熵从 0.40 推到 0.65）。
+> **差距的形状**（D-20261124-19，`scripts/human_curve_profile.py`）：人类 10k+ 玩家 t8 五本、t9–t10 六本，强度集中在几张
+> 五、六本的引擎随从上，t8→t14 每回合翻一倍；learner 停在三本，t10–t12 战团上八成是 1–3 本随从，每回合 ×1.4。
+> 六本随从的基础属性只有 24——只看一个回合之内 Σ(攻+血) 的信用量不出这件事。
+> **现行试跑**（D-20261124-20）：人类节奏第一阶段——升本按人类的节奏走规则（`HSBRSIM_FORCE_UPGRADE=1
+> HSBRSIM_FORCE_UPGRADE_CURVE=2:2,4:3,6:4,8:5,10:6 HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），对手表换成 `data/pace_stage1_base.json`
+> （起点权重在这条曲线下的强度剖面 × 0.8（t9 及以前）/ 1.15（t10 起），固定、不带棘轮），奖励只有终局名次。
+> 清单 `data/baseline_ratchet_pace1_lr30.json`，`runs/pace1_30m`，学习率 3e-5、fresh optimizer。它问的是：大多数的局都能在
+> 五六本上打到 t12–t14 时，终局名次能不能教会它在高本上买牌。
+> **评这一臂的权重必须带 `--manifest data/baseline_ratchet_pace1_lr30.json`**（`eval_ladder.py` 透传给分片评测；分片评测会清掉
+> 继承的 `HSBRSIM_*` 再套清单白名单，只在 shell 里 export 没用），否则评的是另一个策略。
+> 这一阶段的尺子是 late 阶梯（`--reference-table data/human_late_from10.json`：t9 及以前不筛人、t10 起是人类强度）；
+> 修正口径的 7 席阶梯只作回归核对（这条曲线下 learner 在 L1 的 t8–t9 就被筛掉）。
+> 这一臂给策略加了一条规则、换了一张对手表，是否作为默认由项目所有者定；默认都关。
 
 ## 1. 目录
 

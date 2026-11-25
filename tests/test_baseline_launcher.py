@@ -544,8 +544,8 @@ def test_turn_manifest_differs_from_lr30_by_strength_reward_and_forced_curve(man
 
 
 def test_owned3_manifest_is_direct_credit_plus_forced_curve_and_pricing(manifest):
-    """ratchet_f30_lr30_owned3（D-20261124-18，现行试跑）= 直接记分第二版 + 按曲线强制升本
-    + owned 口径的计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）。"""
+    """ratchet_f30_lr30_owned3（D-20261124-18）= 直接记分第二版 + 按曲线强制升本
+    + owned 口径的计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）。10M 处停了，已停用。"""
     from scripts import build_relative_manifest as BRM
     names = ("ratchet_f30_lr30", "ratchet_f30_lr30_direct", "ratchet_f30_lr30_owned3")
     paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
@@ -574,14 +574,56 @@ def test_owned3_manifest_is_direct_credit_plus_forced_curve_and_pricing(manifest
     lad = doc["eval"]["ladder"]
     assert "--human-board-resolve-pending 3" in lad["args"]
     assert lad["manifest"] == "data/baseline_ratchet_f30_lr30_owned3.json"
+    assert "已停用" in doc["status"]
     if _relative_files_present(doc):
         assert baseline.check(doc, {}, hashes=True) == []
+
+
+def test_pace1_manifest_is_fixed_pace_world_with_human_curve_forced(manifest):
+    """ratchet_pace1_lr30（D-20261124-20）：固定参考 × 倍率的世界，基准表换成人类节奏第一阶段的表，
+    按人类节奏强制升本，没有棘轮、没有塑形（奖励只有终局名次），学习率 3e-5；评测带本清单、参照是 late 表。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("fixed", "ratchet_f30_lr30", "ratchet_pace1_lr30")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v in names:
+        assert BRM.build(variant=v) == docs[v]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    # 与对照（棘轮 s 固定 0.30）的差别：基准表、去掉棘轮的六个参数
+    assert set(baseline.diff_flags(rc["ratchet_f30_lr30"], rc["ratchet_pace1_lr30"])) == {
+        "--human-board-strength-table", "--human-board-ratchet-table", "--human-board-ratchet-every",
+        "--human-board-ratchet-rank", "--human-board-ratchet-step", "--human-board-ratchet-max-s",
+        "--human-board-ratchet-min-s"}
+    # 与 fixed 的差别：基准表、学习率、退火长度、强制升级的两个参数（其余逐项相同）
+    assert set(baseline.diff_flags(rc["fixed"], rc["ratchet_pace1_lr30"])) == {
+        "--human-board-strength-table", "--lr", "--max-updates", "--forced-upgrade", "--forced-upgrade-max-tier"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    t = rc["ratchet_pace1_lr30"]
+    assert get(t, "--human-board-strength-table") == ["data/pace_stage1_base.json"]
+    assert get(t, "--human-board-strength-halflife") == ["0"]                 # 表固定
+    assert get(t, "--human-board-seat-multipliers") == ["0.7,0.9,1.1,1.3,1.5"]
+    assert get(t, "--lr") == ["3e-5"] and get(t, "--max-updates") == ["180"]
+    assert get(t, "--forced-upgrade") == ["1"] and get(t, "--forced-upgrade-max-tier") == ["6"]
+    for flag in ("--shaping-coef", "--tier-target-coef", "--terminal-strength-coef", "--upgrade-reward"):
+        assert get(t, flag) == ["0.0"], flag
+    assert get(t, "--turn-strength-coef") is None
+    doc = docs["ratchet_pace1_lr30"]
+    assert doc["recipe"]["env"]["HSBRSIM_FORCE_UPGRADE_CURVE"]["value"] == "2:2,4:3,6:4,8:5,10:6"
+    assert doc["recipe"]["env"]["HSBRSIM_FORCE_UPGRADE"]["value"] == "1"
+    lad = doc["eval"]["ladder"]
+    assert "--human-board-resolve-pending 3" in lad["args"]
+    assert "--reference-table data/human_late_from10.json" in lad["args"]
+    assert lad["manifest"] == "data/baseline_ratchet_pace1_lr30.json"
+    assert lad["env"]["HSBRSIM_FORCE_UPGRADE_CURVE"] == "2:2,4:3,6:4,8:5,10:6"
+    assert any("--manifest" in n for n in doc["notes"])
     if _relative_files_present(doc):
         assert baseline.check(doc, {}, hashes=True) == []
 
 
 def test_turnr_manifest_differs_from_turn_by_the_strength_term_only(manifest):
-    """ratchet_f30_lr30_turnr（D-20261124-17，现行试跑）= 第一次启动的清单只换强度项：残差口径、λ=1.0。
+    """ratchet_f30_lr30_turnr（D-20261124-17，已停用）= 第一次启动的清单只换强度项：残差口径、λ=1.0。
     强制升本的曲线、世界、学习率都不变；评测带本清单。"""
     from scripts import build_relative_manifest as BRM
     names = ("ratchet_f30_lr30", "ratchet_f30_lr30_turn", "ratchet_f30_lr30_turnr")

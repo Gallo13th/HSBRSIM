@@ -31,8 +31,12 @@
   （``HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6``）。跑了 10M 强度没有动，已停用（D-20261124-16）。
 - ``ratchet_f30_lr30_turnr``（``data/baseline_ratchet_f30_lr30_turnr.json``）：残差口径——同一回合上回归掉
   回合开始时的战团，残差（λ=1.0）平均记给该回合的每条决策、直接加到优势上；强制升本同上。10M 处停了，强度没动（D-20261124-17）。
-- ``ratchet_f30_lr30_owned3``（``data/baseline_ratchet_f30_lr30_owned3.json``，现行试跑）：直接记分第三版——
-  owned 口径加计价（法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）+ 按曲线强制升本（D-20261124-18）。
+- ``ratchet_f30_lr30_owned3``（``data/baseline_ratchet_f30_lr30_owned3.json``）：直接记分第三版——owned 口径加计价
+  （法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）+ 按曲线强制升本（D-20261124-18）。10M 处按预注册规则停了：
+  训练世界里的强度没有动、熵从 0.40 涨到 0.65（D-20261124-18 的结果）。
+- ``ratchet_pace1_lr30``（``data/baseline_ratchet_pace1_lr30.json``，现行试跑）：人类节奏第一阶段——按人类节奏强制升本
+  （``2:2,4:3,6:4,8:5,10:6``），对手表换成 ``data/pace_stage1_base.json``（起点权重在这条曲线下的回合末强度中位数 ×
+  0.8 / 1.15，固定、不随 learner 更新、不带棘轮），奖励只有终局名次，学习率 3e-5（D-20261124-20）。
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``）：人类形状的世界。跑满 30M，不采纳（D-20261124-14 的结果）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
@@ -338,6 +342,31 @@ DIFF_RATCHET_F30_LR30_OWNED3: Dict[str, Dict[str, Any]] = {
                "打出是 0、卖出是负——策略会囤在手里、不换牌"},
 }
 
+
+#: 人类节奏的升本曲线（D-20261124-19 / -20）：人类 10k+ 玩家众数是 t2 二本、t4 三本、t6 四本、t8 五本、t10 六本。
+PACE_CURVE = "2:2,4:3,6:4,8:5,10:6"
+
+#: ``ratchet_pace1_lr30``（D-20261124-20）：人类节奏第一阶段。固定参考 × 倍率的世界（DIFF_FIXED，不带棘轮），
+#: 基准表换成起点权重在人类节奏曲线下的剖面 × (0.8, 1.15)，升本按人类节奏走规则，奖励只有终局名次，学习率 3e-5。
+DIFF_PACE1_LR30: Dict[str, Dict[str, Any]] = {
+    **DIFF_FIXED,
+    "--lr": dict(DIFF_RATCHET_F30_LR30["--lr"]),
+    "--max-updates": dict(DIFF_RATCHET_F30_LR30["--max-updates"]),
+    "--human-board-strength-table": {
+        "new": ["data/pace_stage1_base.json"],
+        "why": "基准表换成人类节奏第一阶段的表（scripts/build_pace_table.py）：起点权重 step_000461 在人类节奏曲线下、"
+               "现行对手表的世界里 768 局的回合末强度中位数，t9 及以前 × 0.8（大多能活到 t10：活到 t10 / t12 的局 76% / 44%，"
+               "现行表下是 39% / 14%），t10 起 × 1.15（晚期的战斗有争夺）。表固定、不随 learner 更新，也不带棘轮——"
+               "棘轮的下限 0.30 × 人类表在 t13 以后是 2,800 / 6,300，比 learner 的 1,050 / 1,400 高好几倍，一上来就把晚期筛没了",
+    },
+    "--forced-upgrade": {
+        "new": ["1"],
+        "why": "按人类节奏曲线强制升本（D-20261124-16 的守卫，换一条曲线）：人类 10k+ 的强度集中在五、六本的随从上"
+               "（t10–t14 出场最多的 10 张里 9 张是五、六本；D-20261124-19），learner 停在三本，这些牌根本不在它的商店里。"
+               "之前那条曲线（6:3,8:4,10:5,12:6）比人类慢两回合，六本要到 t12 才上、那时只剩两三成的局活着",
+    },
+    "--forced-upgrade-max-tier": {"new": ["6"], "why": "曲线的最高一档是 6 本（t10 起）；到了之后交给策略"},
+}
 
 #: ``ratchet_f30_lr30_turn``（D-20261124-16）：回合末强度奖励 + 按曲线强制升本。直接记分那一块（D-20261124-15）
 # 的结论是逐决策的即时信用不行：零信用的升本被排挤、法术的信用被推迟、战斗损失不计。这一版把强度信号放到回合这一层
@@ -660,7 +689,9 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "升本走规则、买什么走 RL。对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
         "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分第二版的结果）、"
                      "D-20261124-16/-17（回合层的两次启动）、D-20261124-18（本清单与预注册）"),
-        "status": "现行试跑：逐决策的即时信用 + 升本走规则 + 法术与金币计价，看强度会不会上去",
+        "status": ("已停用：10M 处按预注册规则停（训练世界里 t10 / t12 / t14 的强度 −2.0% / −3.7% / −5.1%；"
+                   "L50 0.487，对自己的起点 ΔL50 −0.064、对对照的终点 −0.154；熵 0.40 → 0.65）。"
+                   "逐决策的 Σ(攻+血) 信用这一线到此停用（D-20261124-18 的结果、D-20261124-19）"),
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
@@ -680,6 +711,57 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "manifest": "data/baseline_ratchet_f30_lr30_owned3.json",
             "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
+    "ratchet_pace1_lr30": {
+        "out": "data/baseline_ratchet_pace1_lr30.json", "diff": DIFF_PACE1_LR30,
+        "name": "ratchet_pace1_lr30",
+        "new_inputs": {
+            "pace_base": (
+                "data/pace_stage1_base.json",
+                "人类节奏第一阶段的基准表：起点权重在人类节奏曲线下的回合末强度中位数 × (0.8, 1.15)"
+                "（scripts/build_pace_table.py 生成）；训练对手的目标"),
+            "human_reference": (
+                "data/human_reference_p50.json",
+                "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
+                "评测参照 late 表的来源"),
+            "late_reference": (
+                "data/human_late_from10.json",
+                "这一阶段的评测参照：t9 及以前取第一阶段的表，t10 起取人类中位数（scripts/build_pace_table.py 生成）"),
+        },
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (PACE_CURVE, "升本曲线（回合:酒馆等级）：t2 起 2 本、t4 起 3 本、t6 起 4 本、t8 起 5 本、t10 起 6 本（人类的节奏）"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("人类节奏第一阶段：按人类节奏强制升本（2:2,4:3,6:4,8:5,10:6）+ 固定对手表 data/pace_stage1_base.json"
+                    "（起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/ 1.15（t10 起），席位 0.7–1.5 倍，不随 learner 更新、"
+                    "不带棘轮）+ 大批量 + 学习率 3e-5；奖励只有终局名次。从一个快照以 fresh optimizer 起新块，30M decisions"),
+        "decision": ("docs/DECISIONS.md D-20261124-19（人类强度从哪里来）、D-20261124-20（本清单与预注册）；"
+                     "D-20261124-12（学习率）、D-20261124-16（强制升本的守卫）"),
+        "status": "现行试跑：让 learner 在五、六本上打到晚期的回合，看终局名次能不能教会它在高本上买牌",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度先看训练世界里逐回合的「活着的局 × 回合开始时的强度中位数」（history 的 relative_world.turns），"
+            "评测看这一阶段自己的阶梯（参照 data/human_late_from10.json：t9 及以前不筛人、t10 起是人类强度），"
+            "修正口径的 7 席人类阶梯只作回归核对（这条曲线下 learner 在 t8–t9 就被筛掉，那个尺子量不到晚期的进步）",
+            "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_lr30.json（eval_ladder 透传给分片评测；"
+            "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）。比较输出里有一行「行为改写」",
+            "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
+            "10M 处的早停：训练世界里 t10 / t12 / t14 的「活着的局 × 强度中位数」（回合开始时；iters 40–59 对 0–19）"
+            "没有一路涨 10% 以上 → 停（D-20261124-20）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": ("--reference-table data/human_late_from10.json --reference-factor 1.0 "
+                     "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 "
+                     "--compare runs/eval_v2/pace1_start_latehuman_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": PACE_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
+            "manifest": "data/baseline_ratchet_pace1_lr30.json",
+            "reference": ("人类节奏第一阶段的阶梯：参照 data/human_late_from10.json（t9 及以前是第一阶段的表、t10 起是人类中位数）；"
+                          "7 席全部注入、修正口径（注入前清待定选择）；比较的参照是这一臂自己的起点 "
+                          "runs/eval_v2/pace1_start_latehuman_rp3/"),
         },
     },
     "human_shape_lr30": {

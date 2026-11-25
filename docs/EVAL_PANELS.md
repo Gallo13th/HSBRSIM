@@ -141,6 +141,23 @@ t13 / t14 只剩 73 / 9 局，曾把那几十局的 50% 读成「对手再强也
 新口径的参照：SOTA `runs/eval_v2/d0_human7_rp3/`、棘轮 stage 的终点 `runs/eval_v2/fr_75m_human7_rp3/`（L50 0.550 [0.541, 0.560]）。
 从 D-20261124-13 起**主尺子用新口径**；上面 `d0_human7/` 那组参照只留给 D-20261124-11/12 的读法。
 
+**人类节奏第一阶段的尺子：late 阶梯**（D-20261124-20）。带人类节奏曲线强制的策略在 L1 阶梯的 t8–t9 就被筛掉
+（起点权重活到 t10 的局只有 24%），那把尺子量不到晚期的进步。late 阶梯的参照是 `data/human_late_from10.json`
+（`scripts/build_pace_table.py`）：t9 及以前取第一阶段的对手表 `data/pace_stage1_base.json`、t10 起取人类中位数。
+
+```bash
+python scripts/eval_ladder.py --checkpoint runs/pace1_30m/model.pt --games 2560 --seed-base 520000 \
+  --shards 64 --devices cuda:0,cuda:1,cuda:2,cuda:3 --manifest data/baseline_ratchet_pace1_lr30.json \
+  --reference-table data/human_late_from10.json --reference-factor 1.0 \
+  --levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 \
+  --out-dir runs/eval_v2/pace1_final_latehuman_rp3 --compare runs/eval_v2/pace1_start_latehuman_rp3/ladder.json
+```
+
+它量的是「活到晚期的 learner 在人类强度的对手面前能撑多久、强度差多少」；在它上面的进步不等于在 L1 阶梯上的进步
+（早期的买法没有被这个世界逼出来），修正口径的 L1 阶梯仍然要跑，作回归核对。参照是这一臂自己的起点
+`runs/eval_v2/pace1_start_latehuman_rp3/`。late 表与 L1 表从 t10 起逐项相同，所以两把尺子的 `level_1/` 都可以用
+`human_gap.py` 读 t10–t14 的强度比值。
+
 ---
 
 以下是与旧协议同时期的说明，保留作背景：`human_panel_eval.py`（512 局、board-only 库）的协议。

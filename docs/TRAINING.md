@@ -54,14 +54,14 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_f30_lr30_owned3.json`（D-20261124-18，`runs/owned3_30m`）：学习率 3e-5 那一块的清单 +
-**直接记分第三版**（`--shaping-mode owned --shaping-credit direct --shaping-coef 5e-4 --shaping-w-tier 0
---shaping-hand-spell-value 10 --shaping-gold-value 1 --shaping-hand-factor 0.5`：Φ = 战团 + 0.5 ×（手牌随从的属性和
-+ 10 × 手牌法术）+ 金币，一个决策的信用 = λ × 它在同一回合内造成的 Φ 变化，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
-`HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）；世界固定在 `s = 0.30`。
+现行试跑是 `data/baseline_ratchet_pace1_lr30.json`（D-20261124-20，`runs/pace1_30m`）：下面的固定参考 × 倍率配方（不带棘轮）+
+**按人类的节奏强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=2:2,4:3,6:4,8:5,10:6`、
+`HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）+ **对手表换成
+`data/pace_stage1_base.json`**（`scripts/build_pace_table.py`：起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/
+1.15（t10 起），固定、不随 learner 更新）；奖励只有终局名次，学习率 3e-5。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
-三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
-**评测 `runs/owned3_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
+带曲线强制的另外三块（`…_turn.json`、`…_turnr.json`、`…_owned3.json`）都已停用：Σ(攻+血) 的强度信用四种记法全部停用（D-20261124-15 到 -18）。
+**评测 `runs/pace1_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
 面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。
@@ -132,6 +132,8 @@ D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/bas
 直接记分（D-20261124-15）会动策略，但有偏袒：零信用的升本被排挤、法术的信用晚一步、刷新不花钱、买进手牌就拿满信用。
 `owned` 口径的三项计价（D-20261124-18）补这些偏袒：`--shaping-hand-spell-value`（手牌法术的记分价值）、
 `--shaping-gold-value`（每金币折多少强度）、`--shaping-hand-factor`（手牌折扣，打出时记剩下的部分）。
+**以上塑形与下面的回合末强度项都已停用**（D-20261124-15 到 -18：四种记法要么把行为改坏、要么 10M 处强度不动；
+D-20261124-19 说明 Σ(攻+血) 量不出人类强度从哪里来）。代码与开关保留，默认全关，不要再拿它们起训。
 **回合末强度项**（`--turn-strength-coef`、`--turn-strength-mode`，D-20261124-16/-17）不走塑形器。`residual`（默认）：
 同一回合上用整批的 (局, 回合) 段回归掉回合开始时的战团，残差拉到标准差 `--turn-strength-target-std`（默认 0.25，0 = 不拉平）
 后 × λ 记给该回合的每一条决策、直接加到优势上；

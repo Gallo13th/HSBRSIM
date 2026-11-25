@@ -12,7 +12,7 @@
   "10M 处除了阶梯的早停规则，还有一条：训练世界里 t10 / t12 / t14 的强度中位数（回合开始时；iters 40–59 对 0–19）没有一路涨 5% 以上 → 停（D-20261124-18）"
  ],
  "variant": "ratchet_f30_lr30_owned3",
- "status": "现行试跑：逐决策的即时信用 + 升本走规则 + 法术与金币计价，看强度会不会上去",
+ "status": "已停用：10M 处按预注册规则停（训练世界里 t10 / t12 / t14 的强度 −2.0% / −3.7% / −5.1%；L50 0.487，对自己的起点 ΔL50 −0.064、对对照的终点 −0.154；熵 0.40 → 0.65）。逐决策的 Σ(攻+血) 信用这一线到此停用（D-20261124-18 的结果、D-20261124-19）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",
