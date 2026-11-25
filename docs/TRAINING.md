@@ -54,13 +54,14 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_f30_lr30_turnr.json`（D-20261124-17，`runs/turnr_30m`）：学习率 3e-5 那一块的清单 +
-**回合末强度项的残差口径**（`--turn-strength-mode residual --turn-strength-coef 1.0 --turn-strength-target-std 0.25`：
-同一回合上回归掉回合开始时的战团，残差拉到标准差 0.25 后平均记给该回合的每一条决策，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
+现行试跑是 `data/baseline_ratchet_f30_lr30_owned3.json`（D-20261124-18，`runs/owned3_30m`）：学习率 3e-5 那一块的清单 +
+**直接记分第三版**（`--shaping-mode owned --shaping-credit direct --shaping-coef 5e-4 --shaping-w-tier 0
+--shaping-hand-spell-value 10 --shaping-gold-value 1 --shaping-hand-factor 0.5`：Φ = 战团 + 0.5 ×（手牌随从的属性和
++ 10 × 手牌法术）+ 金币，一个决策的信用 = λ × 它在同一回合内造成的 Φ 变化，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）；世界固定在 `s = 0.30`。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
-**评测 `runs/turnr_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
+**评测 `runs/owned3_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
 面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。
@@ -127,8 +128,10 @@ D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/bas
 两种记分方式：`--shaping-credit return`（默认）把塑形项放进回报、由 GAE 累加，局末 Φ=0；`--shaping-credit direct`（D-20261124-15 修订）
 只把同一回合内相邻两次决策之间的 Φ 变化记给前一条决策，不进 GAE，建批时逐决策加到名次优势上，采集 meta 带
 `shaping_direct_reward_leak_max`（回报里漏进塑形项的最大值，应为 0）。两种口径：`--shaping-mode sigma` 只算战团，
-`owned` 算战团 + 手牌里随从。两种记分方式都试过、都不采纳（D-20261124-15 的结果）：默认口径下塑形项经 GAE 累加后几乎是纯噪声
-（优势标准差 0.21 → 0.44），直接记分把零信用的升本和信用被推迟的法术挤掉了。
+`owned` 算战团 + 手牌里随从。默认口径（塑形进回报、由 GAE 累加）不采纳：塑形项经 GAE 累加后几乎是纯噪声（优势标准差 0.21 → 0.44）。
+直接记分（D-20261124-15）会动策略，但有偏袒：零信用的升本被排挤、法术的信用晚一步、刷新不花钱、买进手牌就拿满信用。
+`owned` 口径的三项计价（D-20261124-18）补这些偏袒：`--shaping-hand-spell-value`（手牌法术的记分价值）、
+`--shaping-gold-value`（每金币折多少强度）、`--shaping-hand-factor`（手牌折扣，打出时记剩下的部分）。
 **回合末强度项**（`--turn-strength-coef`、`--turn-strength-mode`，D-20261124-16/-17）不走塑形器。`residual`（默认）：
 同一回合上用整批的 (局, 回合) 段回归掉回合开始时的战团，残差拉到标准差 `--turn-strength-target-std`（默认 0.25，0 = 不拉平）
 后 × λ 记给该回合的每一条决策、直接加到优势上；

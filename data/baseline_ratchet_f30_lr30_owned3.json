@@ -9,7 +9,7 @@
   "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/；这一臂自己的起点是 runs/eval_v2/turn_start_human7_rp3/（step_000461 + 曲线强制）",
   "评测这一臂的权重要带 --manifest data/baseline_ratchet_f30_lr30_owned3.json（eval_ladder 透传给分片评测；分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）。比较输出里有一行「行为改写」",
   "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
-  "10M 处除了阶梯的早停规则，还有一条：训练世界里 t10–t13 的回合末强度中位数（iters 40–59 对 0–19）没有一路涨 5% 以上 → 停（D-20261124-18）"
+  "10M 处除了阶梯的早停规则，还有一条：训练世界里 t10 / t12 / t14 的强度中位数（回合开始时；iters 40–59 对 0–19）没有一路涨 5% 以上 → 停（D-20261124-18）"
  ],
  "variant": "ratchet_f30_lr30_owned3",
  "status": "现行试跑：逐决策的即时信用 + 升本走规则 + 法术与金币计价，看强度会不会上去",
