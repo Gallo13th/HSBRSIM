@@ -12,7 +12,7 @@
   "10M 处的早停：训练世界里 t10 / t12 / t14 的「活着的局 × 强度中位数」（回合开始时；iters 40–59 对 0–19）没有一路涨 10% 以上 → 停（D-20261124-20）"
  ],
  "variant": "ratchet_pace1_lr30",
- "status": "现行试跑：让 learner 在五、六本上打到晚期的回合，看终局名次能不能教会它在高本上买牌",
+ "status": "D-20261124-20 的 30M 块在 9M 处按预注册规则停（买牌没有变：+4.0% / +2.3% / −0.7）；现行由同一份清单跑满 100M（D-20261124-21，runs/pace1_100m）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",

@@ -25,11 +25,12 @@
 > **差距的形状**（D-20261124-19，`scripts/human_curve_profile.py`）：人类 10k+ 玩家 t8 五本、t9–t10 六本，强度集中在几张
 > 五、六本的引擎随从上，t8→t14 每回合翻一倍；learner 停在三本，t10–t12 战团上八成是 1–3 本随从，每回合 ×1.4。
 > 六本随从的基础属性只有 24——只看一个回合之内 Σ(攻+血) 的信用量不出这件事。
-> **现行试跑**（D-20261124-20）：人类节奏第一阶段——升本按人类的节奏走规则（`HSBRSIM_FORCE_UPGRADE=1
+> **人类节奏第一阶段**（D-20261124-20，9M 处按规则停，不采纳）：升本按人类的节奏走规则（`HSBRSIM_FORCE_UPGRADE=1
 > HSBRSIM_FORCE_UPGRADE_CURVE=2:2,4:3,6:4,8:5,10:6 HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），对手表换成 `data/pace_stage1_base.json`
 > （起点权重在这条曲线下的强度剖面 × 0.8（t9 及以前）/ 1.15（t10 起），固定、不带棘轮），奖励只有终局名次。
-> 清单 `data/baseline_ratchet_pace1_lr30.json`，`runs/pace1_30m`，学习率 3e-5、fresh optimizer。它问的是：大多数的局都能在
-> 五六本上打到 t12–t14 时，终局名次能不能教会它在高本上买牌。
+> 世界摆正了（t11 起 99% 六本、一半的局活到 t12），买牌没有变（+4.0% / +2.3% / −0.7%）。
+> **现行试跑**（D-20261124-21）：同一份清单跑满 100M decisions，清单 `data/baseline_ratchet_pace1_lr30.json`，`runs/pace1_100m`。
+> 今晚的块都在 30M 以内，没有一块拿到过一个 stage 的预算；30M / 60M / 100M 三个点读数（30M 处没有一路涨 5% 就停）。
 > **评这一臂的权重必须带 `--manifest data/baseline_ratchet_pace1_lr30.json`**（`eval_ladder.py` 透传给分片评测；分片评测会清掉
 > 继承的 `HSBRSIM_*` 再套清单白名单，只在 shell 里 export 没用），否则评的是另一个策略。
 > 这一阶段的尺子是 late 阶梯（`--reference-table data/human_late_from10.json`：t9 及以前不筛人、t10 起是人类强度）；
