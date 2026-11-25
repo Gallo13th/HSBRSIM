@@ -11,7 +11,7 @@
   "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）"
  ],
  "variant": "ratchet_f30_lr30_turn",
- "status": "现行试跑：升本按人类的节奏走规则，回合末的强度奖励管买什么——看强度比值会不会上去",
+ "status": "已停用：跑了 10M（runs/turn_30m）就停了——训练世界里逐回合的强度 73 轮没有动；强度项只占优势方差的 3%（D-20261124-16 的结果）；由 ratchet_f30_lr30_turnr 接替（D-20261124-17）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",
@@ -291,6 +291,15 @@
       "0.30"
      ],
      "why": "s 的下限 0.30：续训时落盘的 s（0.15）低于它就抬上去。名次门槛对对手强度不敏感（对手参考表从基准表抬到人类中位数，训练世界里的平均名次只差 0.18），棘轮停在 0.15——那里 3 级战团打磨一下就够。0.30 时最弱的注入席位（0.7 倍）在 t12 / t14 比 learner 当时的强度中位数高约 9% / 19%，次弱席位（0.9 倍）高约 40% / 53%：再往上要升本才够得着；而 s ≥ 0.35 之后胜率 ≤ 1.3%、活过 t15 ≤ 12%，奖励对「更强一点」的区分度开始消失",
+     "kind": "added"
+    },
+    {
+     "flag": "--turn-strength-mode",
+     "old": null,
+     "new": [
+      "level"
+     ],
+     "why": "level = D-20261124-16 第一次启动的口径：回合最后一条决策加 λ×(对数强度 − 同回合的同批局均值)，进回报与 GAE。跑了 10M 就停了（强度没有动，见 D-20261124-16 的结果）；写在这里是为了那份配方可复现",
      "kind": "added"
     },
     {
@@ -1055,6 +1064,8 @@
    "0.30",
    "--human-board-ratchet-min-s",
    "0.30",
+   "--turn-strength-mode",
+   "level",
    "--turn-strength-coef",
    "0.1"
   ],
@@ -1361,6 +1372,7 @@
    "human_board_ratchet_step": 0.05,
    "human_board_ratchet_max_s": 0.3,
    "human_board_ratchet_min_s": 0.3,
+   "turn_strength_mode": "level",
    "turn_strength_coef": 0.1
   },
   "allowed_overrides": [

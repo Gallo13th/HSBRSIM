@@ -26,9 +26,11 @@
 - ``ratchet_f30_lr30_direct``（``data/baseline_ratchet_f30_lr30_direct.json``）：塑形臂的第二版——「直接记分」：
   Φ = 战团 + 手牌里随从的 Σ(攻+血)，只把同一回合内相邻两次决策之间的变化记给前一条决策，不进 GAE，
   逐决策加到名次优势上（D-20261124-15 修订）。跑满 30M，不采纳：零信用的升本被排挤，强度比值 0.128 → 0.109。
-- ``ratchet_f30_lr30_turn``（``data/baseline_ratchet_f30_lr30_turn.json``，现行试跑）：回合末强度奖励（每局每个回合的
-  最后一条决策加 λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE）+ 按曲线强制升本
-  （``HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6``）。其余与 ratchet_f30_lr30 相同（D-20261124-16）。
+- ``ratchet_f30_lr30_turn``（``data/baseline_ratchet_f30_lr30_turn.json``）：回合末强度奖励的 level 口径（每局每个回合的
+  最后一条决策加 λ ×（log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE，λ=0.1）+ 按曲线强制升本
+  （``HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6``）。跑了 10M 强度没有动，已停用（D-20261124-16）。
+- ``ratchet_f30_lr30_turnr``（``data/baseline_ratchet_f30_lr30_turnr.json``，现行试跑）：残差口径——同一回合上回归掉
+  回合开始时的战团，残差（λ=1.0）平均记给该回合的每条决策、直接加到优势上；强制升本同上（D-20261124-17）。
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``）：人类形状的世界。跑满 30M，不采纳（D-20261124-14 的结果）。
 
 派生规则是**机械的**：拿 SOTA 清单的 ``recipe.command``，按变体的 :data:`DIFF_TREADMILL` / :data:`DIFF_FIXED`
@@ -303,12 +305,17 @@ DIFF_RATCHET_F30_LR30_DIRECT: Dict[str, Dict[str, Any]] = {
 #: 升本曲线（D-20261124-16）：到了这一回合、酒馆还没到这一本，就按曲线强制升本。
 TURN_CURVE = "6:3,8:4,10:5,12:6"
 
+
 #: ``ratchet_f30_lr30_turn``（D-20261124-16）：回合末强度奖励 + 按曲线强制升本。直接记分那一块（D-20261124-15）
 # 的结论是逐决策的即时信用不行：零信用的升本被排挤、法术的信用被推迟、战斗损失不计。这一版把强度信号放到回合这一层
 #' （只看回合结束时战团有多强，按同回合的同批局中心化，进 GAE），升本这件「回报延迟、现行的买法下又不划算」的事
 #' 交给一条与人类节奏相同的硬规则。
 DIFF_RATCHET_F30_LR30_TURN: Dict[str, Dict[str, Any]] = {
     **DIFF_RATCHET_F30_LR30,
+    "--turn-strength-mode": {
+        "new": ["level"],
+        "why": "level = D-20261124-16 第一次启动的口径：回合最后一条决策加 λ×(对数强度 − 同回合的同批局均值)，"
+               "进回报与 GAE。跑了 10M 就停了（强度没有动，见 D-20261124-16 的结果）；写在这里是为了那份配方可复现"},
     "--turn-strength-coef": {
         "new": ["0.1"],
         "why": "回合末强度奖励的 λ：每局每个回合的最后一条决策加 λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，"
@@ -327,6 +334,28 @@ DIFF_RATCHET_F30_LR30_TURN: Dict[str, Dict[str, Any]] = {
     "--forced-upgrade-max-tier": {
         "new": ["6"],
         "why": "曲线的最高一档是 6 本（t12 起）；到了之后交给策略"},
+}
+
+#: 回合末强度项的残差口径的 λ（D-20261124-17）。
+TURNR_COEF = "1.0"
+
+#: ``ratchet_f30_lr30_turnr``（D-20261124-17）：残差口径。第一次启动（level、λ=0.1）跑了 10M 强度没有动：
+#: 强度项只占优势方差的 3%，而且同回合的强度差大部分是「回合开始时就已经很强」的延续（相邻回合的相关 0.7–0.96）。
+#: 这一版在同一回合上回归掉回合开始时的战团，只把残差（这一回合比同龄局多做了多少）记给该回合的每一条决策，
+#: 直接加到优势上；λ 提到 1.0：残差的标准差是 0.25（t6–t9）到 0.10（t12 以后），强度项与名次项的优势同量级。
+DIFF_RATCHET_F30_LR30_TURNR: Dict[str, Dict[str, Any]] = {
+    **{k: v for k, v in DIFF_RATCHET_F30_LR30_TURN.items() if k != "--turn-strength-coef"},
+    "--turn-strength-mode": {
+        "new": ["residual"],
+        "why": "残差口径：同一回合上用整批的 (局, 回合) 段做最小二乘 x_end ~ a + b·x_start，残差乘 λ 之后平均记给"
+               "该回合的每一条决策，直接加到优势上（不进回报 / GAE）。回合开始时的战团是给定的，残差里只剩"
+               "「这一回合做了什么」和商店的运气；每条决策拿到的信用相同，刷新 / 英雄技能 / 站位不会被零信用排挤；"
+               "买进手牌不算、卖出不扣、法术在打出时体现"},
+    "--turn-strength-coef": {
+        "new": [TURNR_COEF],
+        "why": "λ：对照的 L1 面板里，回归掉回合开始时的战团之后残差的标准差是 0.25（t6–t9）到 0.10（t12 以后）；"
+               "λ=1.0 时强度项的标准差是 0.25 到 0.10，名次项的优势标准差是 0.21——强度项占优势方差的 "
+               "两成到六成（按回合），第一次启动是 3%。比同龄局多做出 30% 的强度 = 每条决策 +0.26"},
 }
 
 #: 修正口径的评测阶梯（注入前清掉待定选择）：D-20261124-13 起的主尺子。参照由变体自己给。
@@ -520,7 +549,8 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "升本走规则、回合内怎么买走 RL。对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
         "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分的结果）、"
                      "D-20261124-16（本清单与预注册）、D-20261123-05（历史上强制升本的 B08）"),
-        "status": "现行试跑：升本按人类的节奏走规则，回合末的强度奖励管买什么——看强度比值会不会上去",
+        "status": "已停用：跑了 10M（runs/turn_30m）就停了——训练世界里逐回合的强度 73 轮没有动；"
+                  "强度项只占优势方差的 3%（D-20261124-16 的结果）；由 ratchet_f30_lr30_turnr 接替（D-20261124-17）",
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
@@ -537,6 +567,42 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": TURN_CURVE,
                     "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
             "manifest": "data/baseline_ratchet_f30_lr30_turn.json",
+            "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
+                          "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
+        },
+    },
+    "ratchet_f30_lr30_turnr": {
+        "out": "data/baseline_ratchet_f30_lr30_turnr.json", "diff": DIFF_RATCHET_F30_LR30_TURNR,
+        "name": "ratchet_f30_lr30_turnr",
+        "new_inputs": dict(_RATCHET_INPUTS),
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (TURN_CURVE, "升本曲线（回合:酒馆等级）：t6 起 3 本、t8 起 4 本、t10 起 5 本、t12 起 6 本"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("D-20261124-12 的块（棘轮世界 s 固定 0.30、学习率 3e-5、fresh optimizer、30M）+ 回合末强度项的残差口径"
+                    "（λ = 见清单：同一回合上回归掉回合开始时的战团，残差平均记给该回合的每条决策，直接加到优势上）"
+                    "+ 按曲线强制升本（6:3,8:4,10:5,12:6，训练与评测同源）。升本走规则、回合内怎么买走 RL。"
+                    "对照是 D-20261124-12 那一块的终点（同起点 step_000461、同世界、同学习率）"),
+        "decision": ("docs/DECISIONS.md D-20261124-12（对照）、D-20261124-15（直接记分的结果）、"
+                     "D-20261124-16（第一次启动的结果）、D-20261124-17（本清单与预注册）"),
+        "status": "现行试跑：只把「这一回合比同龄局多做了多少」记给这一回合的决策，看强度会不会上去",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度看修正口径的 7 席人类阶梯（--human-board-resolve-pending 3）与 scripts/human_gap.py；"
+            "对照是 lr30 那一块的终点 runs/eval_v2/lr30_final_human7_rp3/；这一臂自己的起点是 "
+            "runs/eval_v2/turn_start_human7_rp3/（step_000461 + 曲线强制）",
+            "评测这一臂的权重要带 --manifest data/baseline_ratchet_f30_lr30_turnr.json（eval_ladder 透传给分片评测；"
+            "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单，只在 shell 里 export 是没用的）。"
+            "面板的 panel_free 会是 false、free_config.force_upgrade_curve 记着曲线，比较输出里有一行「行为改写」",
+            "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": (HUMAN_LADDER_RP3_ARGS + " --compare runs/eval_v2/lr30_final_human7_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": TURN_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
+            "manifest": "data/baseline_ratchet_f30_lr30_turnr.json",
             "reference": ("修正口径的 7 席人类阶梯：参照是对照臂（D-20261124-12 的块）的终点；"
                           "SOTA 在同一口径下是 runs/eval_v2/d0_human7_rp3/（L50 0.536）"),
         },

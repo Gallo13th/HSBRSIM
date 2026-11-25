@@ -2078,6 +2078,10 @@ def main() -> int:
                     help="塑形项怎么记分：return（默认）= 进回报、由 GAE 累加，局末 Φ=0；"
                          "direct = 只记同一回合内相邻两次决策之间的变化，不进 GAE，"
                          "逐决策加到名次优势上（D-20261124-15）")
+    ap.add_argument("--turn-strength-mode", default="residual", choices=["residual", "level"],
+                    help="回合末强度项的口径：residual（默认，D-20261124-17）= 同回合上回归掉回合开始时的战团，"
+                         "残差 × λ 平均记给该回合的每条决策、直接加到优势上；level（D-20261124-16 的第一次启动）"
+                         "= 回合最后一条决策加 λ×(对数强度 − 同回合均值)，进回报与 GAE")
     ap.add_argument("--turn-strength-coef", type=float, default=0.0,
                     help="回合末强度奖励的 λ（默认 0=关闭，D-20261124-16）：每局每个回合的最后一条决策加 "
                          "λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，进回报与 GAE。"
@@ -2935,6 +2939,9 @@ def main() -> int:
     if float(args.turn_strength_coef) < 0.0:
         print("[error] --turn-strength-coef 必须 >= 0", file=sys.stderr)
         return 2
+    if float(args.turn_strength_coef) > 0.0 and str(args.turn_strength_mode) not in ("residual", "level"):
+        print("[error] --turn-strength-mode 只能是 residual|level", file=sys.stderr)
+        return 2
     if float(args.turn_strength_coef) > 0.0:
         if str(args.opponent) == "self":
             print("[error] 回合末强度奖励只支持 --opponent bot|weak（单 learner seat）",
@@ -2945,10 +2952,11 @@ def main() -> int:
                   "或 --rust-collector 0", file=sys.stderr)
             return 2
         from hsbg.az.train.forced_upgrade import _env_curve      # noqa: PLC0415
-        print(f"[turn-strength] 回合末强度奖励开启: λ={float(args.turn_strength_coef):g} "
-              f"（每局每个回合的最后一条决策加 λ×(log(1+回合末战团 Σ(攻+血)) − 同回合的同批局均值)，"
-              f"进回报与 GAE）强制升本: flag={int(args.forced_upgrade)} "
-              f"curve={_env_curve() or '无'}", flush=True)
+        print(f"[turn-strength] 回合末强度项开启: λ={float(args.turn_strength_coef):g} 口径={args.turn_strength_mode}"
+              + ("（同回合上回归掉回合开始时的战团，残差×λ 平均记给该回合的每条决策，直接加到优势上）"
+                 if str(args.turn_strength_mode) == "residual" else
+                 "（回合最后一条决策加 λ×(对数强度 − 同回合的同批局均值)，进回报与 GAE）")
+              + f" 强制升本: flag={int(args.forced_upgrade)} curve={_env_curve() or '无'}", flush=True)
     if float(args.shaping_coef) > 0.0:
         if str(args.opponent) == "self":
             print("[error] 奖励塑形只支持 --opponent bot|weak（单 learner seat）",
@@ -4336,6 +4344,7 @@ def main() -> int:
             shaping_mode=str(args.shaping_mode),
             shaping_credit=str(args.shaping_credit),
             turn_strength_coef=float(args.turn_strength_coef),
+            turn_strength_mode=str(args.turn_strength_mode),
             shaping_tier_bonus=str(args.shaping_tier_bonus),
             # 等级进度奖励（默认 coef=0 -> 零影响）
             forced_upgrade=bool(int(args.forced_upgrade)),

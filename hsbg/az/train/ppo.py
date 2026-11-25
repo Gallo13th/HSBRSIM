@@ -488,6 +488,9 @@ class CollectConfig:
     #: 回合末强度奖励的 λ（D-20261124-16）：每局每个回合的最后一条决策加
     #: λ ×（log(1 + 回合末战团 Σ(攻+血)) − 同回合的同批局均值），进回报与 GAE。0 = 关闭。
     turn_strength_coef: float = 0.0
+    #: 回合末强度项的口径：``residual``（默认，D-20261124-17：回归掉回合开始时的战团，残差平均记给该回合的
+    #: 每条决策，直接加到优势上）/ ``level``（D-20261124-16 的第一次启动：进回报、由 GAE 累加）。
+    turn_strength_mode: str = "residual"
     #: ── 等级进度奖励（tier-target，默认关闭；见 docs/_history/TIER_TARGET.md）──
     #: 系数：**0 = 关闭**（不读状态、不写 record、不新增 meta 键，旧路径逐位一致）。
     #: 非 0 时在 learner 每个新回合起点按 ``tier_target_table`` 检查 tier：
@@ -1941,21 +1944,38 @@ def _episode_advantage_weights(game_ids: Any, seats: Any, turns: Any,
 #: 回合末强度奖励：观测里 minion 的 atk/hp 是 ``raw / 10``。
 _MINION_STAT_SCALE = 10.0
 
+TURN_STRENGTH_MODES = ("residual", "level")
+
 
 def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
-                        coef: float, shrink: float = 20.0) -> Tuple[np.ndarray, Dict[str, Any]]:
-    """回合末强度奖励（D-20261124-16）：每局每个回合的**最后一条决策**加
-    ``λ ×（log(1 + 回合末战团 Σ(攻+血)) − 同回合的同批局均值）``。
+                        coef: float, mode: str = "residual",
+                        shrink: float = 20.0) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """回合末强度项（D-20261124-16 / -17）。每局每个回合取两条记录：回合的**第一条决策**（回合开始时的战团）
+    与**最后一条决策**（即将进入战斗的战团）；强度 = 战团 Σ(攻+血)，取 ``log(1 + 强度)``。
 
-    - 只看回合结束时战团有多强（最后一条决策时的战团），不区分回合内是买、是升本还是施法；
-      没有「买进手牌就算」「阵亡不扣」这类逐决策信用的问题（D-20261124-15 的读法）；
-    - 按回合中心化：同一回合里所有局的对数强度取均值；局数少于 ``shrink`` 的回合按 ``n / (n + shrink)`` 收缩；
-    - 加到回报上、由 GAE 累加：一个决策拿到的是它之后各回合（折扣后）的强度差之和，
-      一个行为的延迟收益由此回到发生它的那个回合；
-    - 输入须按 ``(game_id, seat)`` 连续、局内按时间（两个建批函数都满足）。
+    ``mode="residual"``（默认，D-20261124-17）——**这一回合比同龄局多做了多少**：
+    同一回合上用整批的 (局, 回合) 段做最小二乘 ``x_end ~ a + b · x_start``，残差 ``e = x_end − (a + b·x_start)``
+    乘 λ 之后**平均记给该回合的每一条决策**（直接加到优势上，不进回报 / GAE）。
 
-    返回 ``(加到 rewards 上的数组, 统计)``；``coef = 0`` 时是全零与空统计（旧路径逐位不变）。
+    - 回合开始时的战团是给定的，残差里只剩「这一回合做了什么」和商店的运气。对照的 L1 面板里，
+      同回合对数强度的标准差是 0.38，其中大部分是「上一回合就已经很强」的延续（相邻回合的相关 0.7–0.96）；
+      回归掉之后残差的标准差是 0.25（t6–t9）到 0.10（t12 以后）；
+    - 这一回合的每条决策拿到的信用相同：刷新、英雄技能、站位不会被「零信用」排挤（D-20261124-15 的教训）；
+    - 买进手牌不算（回合末还没打出来就不在战团上）、卖出不扣（只看回合末）、法术在打出时自然体现；
+    - 只记当回合：之后回合的残差相对它们自己的回合开始算，耐用随从的价值只在买它的那个回合记一次。
+
+    ``mode="level"``（D-20261124-16 的第一次启动）：只在回合的最后一条决策上加
+    ``λ × (x_end − 同回合的同批局均值)``，进回报、由 GAE 累加。强度项只占优势方差的 3%，而且大部分是回合开始
+    之前的延续——10M decisions 里强度没有动；保留这个口径是为了那一次启动的配方可复现。
+
+    局数少于 ``shrink`` 的回合按 ``n / (n + shrink)`` 收缩；回归至少要 8 段，不够时退回按均值中心化（``b = 0``）。
+    输入须按 ``(game_id, seat)`` 连续、局内按时间（两个建批函数与进程池合并后的批次都满足）。
+
+    返回 ``(加到优势（residual）或回报（level）上的数组, 统计)``；``coef = 0`` 时是全零与空统计（旧路径逐位不变）。
     """
+    mode = str(mode or "residual").strip().lower()
+    if mode not in TURN_STRENGTH_MODES:
+        raise ValueError(f"turn_strength_mode 只能是 residual|level，得到 {mode!r}")
     n = int(len(np.asarray(game_ids)))
     add = np.zeros(n, dtype=np.float32)
     if float(coef) == 0.0 or n == 0:
@@ -1971,54 +1991,93 @@ def turn_strength_terms(features: Any, game_ids: Any, seats: Any, turns: Any, *,
     sid = np.asarray(seats).astype(np.int64)
     tn = np.asarray(turns).astype(np.int64)
     key = gid * 256 + sid
-    last = np.ones(n, dtype=bool)
+    # 段 = 同一局同一回合的连续记录
+    new_seg = np.ones(n, dtype=bool)
     if n > 1:
-        last[:-1] = (key[1:] != key[:-1]) | (tn[1:] != tn[:-1])
-    idx = np.flatnonzero(last)
-    out = np.zeros(n, dtype=np.float64)
+        new_seg[1:] = (key[1:] != key[:-1]) | (tn[1:] != tn[:-1])
+    first = np.flatnonzero(new_seg)
+    last = np.append(first[1:] - 1, n - 1)
+    seg_turn = tn[first]
+    x_start = np.log1p(strength[first].astype(np.float64))
+    x_end = np.log1p(strength[last].astype(np.float64))
     by_turn: Dict[str, List[Any]] = {}
-    x_all = np.log1p(strength[idx].astype(np.float64))
-    for t in np.unique(tn[idx]):
-        sel = idx[tn[idx] == t]
-        xs = np.log1p(strength[sel].astype(np.float64))
-        cnt = int(sel.size)
-        w = cnt / (cnt + float(shrink))
-        out[sel] = float(coef) * (xs - float(xs.mean())) * w
-        by_turn[str(int(t))] = [cnt, int(np.median(strength[sel])), round(float(xs.std()), 4)]
+    out = np.zeros(n, dtype=np.float64)
+    if mode == "level":
+        for t in np.unique(seg_turn):
+            sel = np.flatnonzero(seg_turn == t)
+            xs = x_end[sel]
+            cnt = int(sel.size)
+            w = cnt / (cnt + float(shrink))
+            out[last[sel]] = float(coef) * (xs - float(xs.mean())) * w
+            by_turn[str(int(t))] = [cnt, int(np.median(strength[last[sel]])), round(float(xs.std()), 4)]
+        vals = out[last]
+    else:
+        seg_r = np.zeros(int(first.size), dtype=np.float64)
+        for t in np.unique(seg_turn):
+            sel = np.flatnonzero(seg_turn == t)
+            x0, x1 = x_start[sel], x_end[sel]
+            cnt = int(sel.size)
+            w = cnt / (cnt + float(shrink))
+            b = 0.0
+            if cnt >= 8:
+                mx = float(x0.mean())
+                sxx = float(((x0 - mx) ** 2).sum())
+                if sxx > 1e-12:
+                    b = float(((x0 - mx) * (x1 - x1.mean())).sum() / sxx)
+            a = float(x1.mean()) - b * float(x0.mean())
+            e = x1 - (a + b * x0)
+            seg_r[sel] = float(coef) * e * w
+            by_turn[str(int(t))] = [cnt, int(np.median(strength[first[sel]])), int(np.median(strength[last[sel]])),
+                                    round(b, 3), round(float(e.std()), 4)]
+        out = np.repeat(seg_r, (last - first + 1).astype(np.int64))
+        vals = seg_r
     add = out.astype(np.float32)
     stats: Dict[str, Any] = {
-        "coef": float(coef), "n": int(idx.size),
-        "reward_std": float(out[idx].std()) if idx.size else 0.0,
-        "log_std": float(x_all.std()) if idx.size else 0.0,
-        "strength_median": int(np.median(strength[idx])) if idx.size else 0,
+        "coef": float(coef), "mode": mode, "n": int(first.size),
+        "reward_std": float(vals.std()) if vals.size else 0.0,
+        "log_std": float(x_end.std()) if x_end.size else 0.0,
+        "strength_median": int(np.median(strength[last])) if last.size else 0,
         "by_turn": by_turn,
     }
     return add, stats
 
 
 def apply_turn_strength(rewards: Any, values: Any, dones: Any, features: Any, game_ids: Any,
-                        seats: Any, turns: Any, *, coef: float, gamma: float = 1.0, lam: float = 0.95,
+                        seats: Any, turns: Any, *, coef: float, mode: str = "residual",
+                        gamma: float = 1.0, lam: float = 0.95,
                         adv_estimator: str = "gae", power_alpha: float = 0.5, power_kappa: float = 3.0,
                         power_normalize: bool = True, power_cutoff: int = 0,
                         credit_timebase: str = "decision"
                         ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
-    """把回合末强度项加到回报上、重算优势。``rewards`` 里已经有名次项（局末）。
+    """把回合末强度项并进优势。``rewards`` / ``advantages`` 的名次部分已经算好（局末的名次项）。
 
-    返回 ``(回报, 优势, 回报目标, 统计)``。建批函数与进程池的父进程共用这一条路：强度项要在**整批**上
-    按同回合的同批局中心化，所以进程池里不由各 worker 各算各的（各 worker 只有几十局，晚回合的均值很噪），
+    - ``mode="level"``：强度项进回报、重算优势（GAE 累加）；
+    - ``mode="residual"``：回报不动，强度项直接加到优势上。
+
+    返回 ``(回报, 优势, 回报目标, 统计)``。建批函数与进程池的父进程共用这一条路：强度项的「同批局」统计必须用
+    **整批**算，所以进程池里不由各 worker 各算各的（各 worker 只有几十局，晚回合的回归很噪），
     而是 worker 不加、父进程在合并后的批次上加（D-20261124-16）。
     """
-    add, stats = turn_strength_terms(features, game_ids, seats, turns, coef=coef)
-    out = (np.asarray(rewards, dtype=np.float64) + add.astype(np.float64)).astype(np.float32)
-    adv, ret = compute_gae(out, values, dones, gamma=gamma, lam=lam)
-    mode = str(adv_estimator).strip().lower()
-    if mode not in ("gae", ""):
-        m = "geom" if mode == "geom" else "power"
+    mode = str(mode or "residual").strip().lower()
+    add, stats = turn_strength_terms(features, game_ids, seats, turns, coef=coef, mode=mode)
+    rew = np.asarray(rewards, dtype=np.float32)
+    est = str(adv_estimator).strip().lower()
+    if mode == "level":
+        out = (rew.astype(np.float64) + add.astype(np.float64)).astype(np.float32)
+        adv, ret = compute_gae(out, values, dones, gamma=gamma, lam=lam)
+        if est not in ("gae", ""):
+            adv, ret, _diag = compute_credit(
+                out, values, dones, mode=("geom" if est == "geom" else "power"), gamma=float(gamma),
+                lam=float(lam), alpha=float(power_alpha), kappa=float(power_kappa), cutoff=int(power_cutoff),
+                normalize=bool(power_normalize), timebase=str(credit_timebase), turns=np.asarray(turns))
+        return out, adv, ret, stats
+    adv, ret = compute_gae(rew, values, dones, gamma=gamma, lam=lam)
+    if est not in ("gae", ""):
         adv, ret, _diag = compute_credit(
-            out, values, dones, mode=m, gamma=float(gamma), lam=float(lam), alpha=float(power_alpha),
-            kappa=float(power_kappa), cutoff=int(power_cutoff), normalize=bool(power_normalize),
-            timebase=str(credit_timebase), turns=np.asarray(turns))
-    return out, adv, ret, stats
+            rew, values, dones, mode=("geom" if est == "geom" else "power"), gamma=float(gamma),
+            lam=float(lam), alpha=float(power_alpha), kappa=float(power_kappa), cutoff=int(power_cutoff),
+            normalize=bool(power_normalize), timebase=str(credit_timebase), turns=np.asarray(turns))
+    return rew, np.asarray(adv, dtype=np.float64) + add.astype(np.float64), ret, stats
 
 
 def build_batch_from_records(records: List[Dict[str, Any]], *,
@@ -2040,7 +2099,8 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
                              game_weight_floor: float = 0.5,
                              game_weight_cap: float = 2.0,
                              shaping_direct: bool = False,
-                             turn_strength_coef: float = 0.0) -> PPOBatch:
+                             turn_strength_coef: float = 0.0,
+                             turn_strength_mode: str = "residual") -> PPOBatch:
     """把决策记录列表整理成 ``PPOBatch``（奖励/GAE 均已计算）。
 
     ``records`` 每条至少包含::
@@ -2140,7 +2200,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
     if float(turn_strength_coef) != 0.0:
         rewards, advantages, returns, _ts_stats = apply_turn_strength(
             rewards, values, dones, features, game_ids, seats, turns, coef=float(turn_strength_coef),
-            gamma=gamma, lam=lam)
+            mode=str(turn_strength_mode), gamma=gamma, lam=lam)
     else:
         advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if direct is not None and shaping_direct:
@@ -5073,7 +5133,8 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
                             game_weight_floor: float = 0.5,
                             game_weight_cap: float = 2.0,
                             shaping_direct: bool = False,
-                            turn_strength_coef: float = 0.0) -> "PPOBatch":
+                            turn_strength_coef: float = 0.0,
+                            turn_strength_mode: str = "residual") -> "PPOBatch":
     """SoA 数组 → PPOBatch（与 ``build_batch_from_records`` 等价，但零 dict）。
 
     可选字段 ``seq_target``（动作序列辅助标签）存在且形状正确时透传给批次；
@@ -5145,7 +5206,7 @@ def build_batch_from_arrays(packed: Dict[str, np.ndarray], *, gamma: float = 1.0
     if float(turn_strength_coef) != 0.0:
         rewards, advantages, returns, _ts_stats = apply_turn_strength(
             rewards, values, dones, t["features"], game_ids, seats, turns, coef=float(turn_strength_coef),
-            gamma=gamma, lam=lam)
+            mode=str(turn_strength_mode), gamma=gamma, lam=lam)
     else:
         advantages, returns = compute_gae(rewards, values, dones, gamma=gamma, lam=lam)
     if base_reward is not None and shaping_direct:

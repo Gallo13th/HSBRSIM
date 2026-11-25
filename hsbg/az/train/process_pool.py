@@ -466,6 +466,14 @@ def _turn_strength_coef(cfg: Any) -> float:
     """回合末强度奖励的 λ（``cfg.turn_strength_coef``，D-20261124-16）；默认 0 = 关闭。"""
     return float(getattr(cfg, "turn_strength_coef", 0.0) or 0.0)
 
+
+def _turn_strength_mode(cfg: Any) -> str:
+    """回合末强度项的口径（``cfg.turn_strength_mode``）：residual（D-20261124-17）/ level（D-20261124-16 的第一次启动）。"""
+    mode = str(getattr(cfg, "turn_strength_mode", "residual") or "residual").strip().lower()
+    if mode not in ("residual", "level"):
+        raise ValueError(f"turn_strength_mode 只能是 residual|level，得到 {mode!r}")
+    return mode
+
 def _human_board_new_options_on(cfg: CollectConfig) -> bool:
     """相对对手世界的新选项（目标强度表 / split 筛选）是否有任何一个被设置。"""
     return (getattr(cfg, "human_board_strength_table", None) is not None
@@ -1699,18 +1707,26 @@ class ProcessActorPool:
             # 「同回合的同批局均值」必须是整批的均值（各 worker 只有几十局，晚回合的均值很噪）。
             # 运行期核对：被标记为回合末的记录数必须等于 (局, 回合) 的组合数——episodes 不连续或回合的「最后一条」
             # 认错了都会在这里报错，不带着错的回报往下训。
-            from .ppo import apply_turn_strength
+            from .ppo import apply_turn_strength, turn_strength_terms
             _ts_coef = _turn_strength_coef(cfg)
+            _ts_mode = _turn_strength_mode(cfg)
             _gid = np.asarray(batch.game_ids).astype(np.int64)
             _trn = np.asarray(batch.turns).astype(np.int64)
             _sid = np.asarray(batch.seats).astype(np.int64)
             _pairs = int(np.unique((_gid * 256 + _sid) * 4096 + (_trn + 1)).size)
-            _rew, _adv, _ret, _ts_stats = apply_turn_strength(
-                batch.rewards, batch.values, batch.dones, batch.features, batch.game_ids, batch.seats, batch.turns,
-                coef=_ts_coef, gamma=float(gamma), lam=float(lam), adv_estimator=str(adv_estimator),
-                power_alpha=float(power_alpha), power_kappa=float(power_kappa), power_normalize=bool(power_normalize),
-                power_cutoff=int(power_cutoff), credit_timebase=str(credit_timebase))
-            batch.rewards, batch.advantages, batch.returns = _rew, _adv, _ret
+            if _ts_mode == "residual":
+                # 残差口径：回报不动，强度项直接加到 worker 算好的优势上
+                _ts_add, _ts_stats = turn_strength_terms(
+                    batch.features, batch.game_ids, batch.seats, batch.turns, coef=_ts_coef, mode=_ts_mode)
+                batch.advantages = np.asarray(batch.advantages, dtype=np.float64) + _ts_add.astype(np.float64)
+            else:
+                _rew, _adv, _ret, _ts_stats = apply_turn_strength(
+                    batch.rewards, batch.values, batch.dones, batch.features, batch.game_ids, batch.seats, batch.turns,
+                    coef=_ts_coef, mode=_ts_mode, gamma=float(gamma), lam=float(lam), adv_estimator=str(adv_estimator),
+                    power_alpha=float(power_alpha), power_kappa=float(power_kappa),
+                    power_normalize=bool(power_normalize), power_cutoff=int(power_cutoff),
+                    credit_timebase=str(credit_timebase))
+                batch.rewards, batch.advantages, batch.returns = _rew, _adv, _ret
             meta["turn_strength"] = _ts_stats
             meta["turn_strength_pairs"] = int(_pairs)
             if int(_ts_stats.get("n") or 0) != int(_pairs):
