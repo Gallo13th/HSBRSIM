@@ -55,8 +55,8 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
 现行试跑是 `data/baseline_ratchet_f30_lr30_turnr.json`（D-20261124-17，`runs/turnr_30m`）：学习率 3e-5 那一块的清单 +
-**回合末强度项的残差口径**（`--turn-strength-mode residual --turn-strength-coef 1.0`：同一回合上回归掉回合开始时的战团，
-残差平均记给该回合的每一条决策，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
+**回合末强度项的残差口径**（`--turn-strength-mode residual --turn-strength-coef 1.0 --turn-strength-target-std 0.25`：
+同一回合上回归掉回合开始时的战团，残差拉到标准差 0.25 后平均记给该回合的每一条决策，直接加到优势上）+ **按曲线强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6`、
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）；世界固定在 `s = 0.30`。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）。
@@ -130,7 +130,8 @@ D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/bas
 `owned` 算战团 + 手牌里随从。两种记分方式都试过、都不采纳（D-20261124-15 的结果）：默认口径下塑形项经 GAE 累加后几乎是纯噪声
 （优势标准差 0.21 → 0.44），直接记分把零信用的升本和信用被推迟的法术挤掉了。
 **回合末强度项**（`--turn-strength-coef`、`--turn-strength-mode`，D-20261124-16/-17）不走塑形器。`residual`（默认）：
-同一回合上用整批的 (局, 回合) 段回归掉回合开始时的战团，残差 × λ 记给该回合的每一条决策、直接加到优势上；
+同一回合上用整批的 (局, 回合) 段回归掉回合开始时的战团，残差拉到标准差 `--turn-strength-target-std`（默认 0.25，0 = 不拉平）
+后 × λ 记给该回合的每一条决策、直接加到优势上；
 `level`（D-20261124-16 的第一次启动，只占优势方差的 3%，太弱）：回合最后一条决策加 λ ×（对数强度 − 同回合的同批局均值)，
 进回报与 GAE。进程池里各 worker 建批时不加这一项，父进程在合并后的整批上加（回归要用整批算，各 worker 只有几十局）。
 采集 meta 带 `turn_strength`（口径、段数、各回合的局数 / 回合开始与回合末的强度中位 / 回归斜率 / 残差标准差）

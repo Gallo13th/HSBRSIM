@@ -21,7 +21,7 @@
 > 把强度变化直接记给每个决策（D-20261124-15）不采纳：行为被改了、方向是坏的（升本被挤掉、法术被挤掉），L50 0.542 → 0.483。
 > **现行试跑**（D-20261124-17）：升本按曲线走规则（`HSBRSIM_FORCE_UPGRADE=1 HSBRSIM_FORCE_UPGRADE_CURVE=6:3,8:4,10:5,12:6
 > HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`），回合末强度的残差口径管买什么（`--turn-strength-mode residual --turn-strength-coef 1.0`：
-> 同一回合上回归掉回合开始时的战团，残差记给该回合的每条决策）。清单 `data/baseline_ratchet_f30_lr30_turnr.json`，`runs/turnr_30m`，
+> 同一回合上回归掉回合开始时的战团，残差拉到标准差 0.25 后记给该回合的每条决策）。清单 `data/baseline_ratchet_f30_lr30_turnr.json`，`runs/turnr_30m`，
 > 世界固定在 `s = 0.30`、学习率 3e-5、fresh optimizer；对照是学习率 3e-5 那一块（`runs/lr30_30m`）。
 > 第一次启动（level 口径、λ=0.1，`runs/turn_30m`）10M 处停了：强度项只占优势方差的 3%，强度没有动。
 > **评这一臂的权重必须带 `--manifest data/baseline_ratchet_f30_lr30_turnr.json`**
