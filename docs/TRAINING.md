@@ -54,7 +54,8 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）；学习率 3e-5 的前一块用的是
+现行试跑是 `data/baseline_human_shape_lr30.json`（D-20261124-14，`runs/hs_30m`）；待启动的塑形 A/B 用
+`data/baseline_ratchet_f30_lr30_shape.json`（D-20261124-15：学习率 3e-5 那一块的清单 + 战团强度的势函数塑形，世界固定在 `s = 0.30`）；学习率 3e-5 的前一块用的是
 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 三者 = 下面的固定参考配方 + 棘轮（[DECISIONS.md](DECISIONS.md) D-20261124-11）；现行清单另有两处不同：基准表是
 `data/human_shape_base_l60.json`（人类表 × 0.6，棘轮的上端是同一张人类表）、席位倍率 0.5–1.3、`--human-board-resolve-pending 3`。
@@ -112,6 +113,8 @@ MANIFEST=data/baseline_ratchet10_floor30.json OUT=runs/fr_stage_100m SEED=220002
 D-20261124-05 的结果），保留作记录，不要再拿它起训。`data/baseline_ratchet.json` 是棘轮的第一段
 （判定窗口 20 轮，只跑了 iteration 361–380），`data/baseline_ratchet10.json` 是第二段（窗口 10 轮，381–440），
 再由 `ratchet_f30_lr30` 接替；`data/baseline_fixed_reference.json` 是 20M pilot 与前 59M 用的配方。
+开着 `--shaping-coef` 时，history 的 `ppo` 段带 `reward_shaping_mean` / `reward_shaping_bias_sum`，采集 meta 带 `reward_shaping_abs_max`
+（每局 |F| 最大值的平均，量级参考：名次效用全距的 5%–25%）。本配方的 critic 是名次交叉熵，塑形项不会被抵消。
 训练里开着 `--human-board-resolve-pending 3` 时，采集 meta 在有席位被清过待定选择之后多一个键 `human_board_resolve_pending`。
 
 ## 2. 判定是否刷新 SOTA
