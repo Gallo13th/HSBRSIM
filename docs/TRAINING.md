@@ -54,14 +54,14 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_pace1_lr30.json`（D-20261124-20 的 30M 块在 9M 处按规则停；D-20261124-21 用同一份清单跑满 100M，`runs/pace1_100m`）：下面的固定参考 × 倍率配方（不带棘轮）+
+现行试跑是 `data/baseline_ratchet_pace1_lr30_e4.json`（D-20261124-22，`runs/pace1e4_100m`）：与 `data/baseline_ratchet_pace1_lr30.json`（D-20261124-20 的 30M 块、D-20261124-21 的 100M 长块 `runs/pace1_100m`——30M → 60M 变好、60M 之后熵的漂移把策略散掉）只差 `--entropy-coef 1e-4`。下面是那份清单的内容：固定的参考 × 倍率配方（不带棘轮）+
 **按人类的节奏强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=2:2,4:3,6:4,8:5,10:6`、
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）+ **对手表换成
 `data/pace_stage1_base.json`**（`scripts/build_pace_table.py`：起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/
 1.15（t10 起），固定、不随 learner 更新）；奖励只有终局名次，学习率 3e-5。
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 带曲线强制的另外三块（`…_turn.json`、`…_turnr.json`、`…_owned3.json`）都已停用：Σ(攻+血) 的强度信用四种记法全部停用（D-20261124-15 到 -18）。这份清单的默认预算就是 100M decisions / 兜底 1080 分钟；30M 的块是 launcher 的覆盖。
-**评测 `runs/pace1_30m`、`runs/pace1_100m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
+**评测 `runs/pace1_30m`、`runs/pace1_100m`、`runs/pace1e4_100m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
 面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。

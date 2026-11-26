@@ -622,6 +622,33 @@ def test_pace1_manifest_is_fixed_pace_world_with_human_curve_forced(manifest):
         assert baseline.check(doc, {}, hashes=True) == []
 
 
+def test_pace1_e4_manifest_differs_from_pace1_by_the_entropy_coef_only(manifest):
+    """ratchet_pace1_lr30_e4（D-20261124-22，现行试跑）：与 ratchet_pace1_lr30 只差 --entropy-coef（1e-3 → 1e-4）。
+    世界、曲线、学习率、预算都相同；评测带本清单，参照与起点阶梯相同。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_pace1_lr30", "ratchet_pace1_lr30_e4")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v in names:
+        assert BRM.build(variant=v) == docs[v]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_pace1_lr30"], rc["ratchet_pace1_lr30_e4"])) == {"--entropy-coef"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    assert get(rc["ratchet_pace1_lr30_e4"], "--entropy-coef") == ["1e-4"]
+    assert get(rc["ratchet_pace1_lr30"], "--entropy-coef") == ["0.001"]
+    doc = docs["ratchet_pace1_lr30_e4"]
+    assert doc["recipe"]["env"]["HSBRSIM_FORCE_UPGRADE_CURVE"]["value"] == "2:2,4:3,6:4,8:5,10:6"
+    assert get(rc["ratchet_pace1_lr30_e4"], "--human-board-strength-table") == ["data/pace_stage1_base.json"]
+    lad = doc["eval"]["ladder"]
+    assert lad["manifest"] == "data/baseline_ratchet_pace1_lr30_e4.json"
+    assert "--reference-table data/human_late_from10.json" in lad["args"]
+    assert any("--manifest" in n for n in doc["notes"])
+    if _relative_files_present(doc):
+        assert baseline.check(doc, {}, hashes=True) == []
+
+
 def test_turnr_manifest_differs_from_turn_by_the_strength_term_only(manifest):
     """ratchet_f30_lr30_turnr（D-20261124-17，已停用）= 第一次启动的清单只换强度项：残差口径、λ=1.0。
     强制升本的曲线、世界、学习率都不变；评测带本清单。"""
