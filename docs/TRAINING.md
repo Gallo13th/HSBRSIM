@@ -72,7 +72,9 @@ ladder.json / history.jsonl 试一次。第四处：`pkill -f` 的模式会匹�
 部分约 1%）。`--value-trunk-grad s` 让价值头看 trunk 输出的一个「梯度按比例」的视图：前向逐位不变，价值项流回 trunk 的梯度乘 `s`。
 它不是参数，不进 model.pt / trainer.pt：**从带这个参数的快照续训时要重新给**，否则回到 1（现状）。D-20261124-26 取 1.5e-5
 （策略占 trunk 梯度的 74%）并把学习率降到 1e-5（策略拿到 trunk 之后同样一个学习率的步子大两个数量级；冒烟按第 5 轮起的步后 KL 读，
-头两轮有编译后的数值地板）。清单 `data/baseline_ratchet_pace1_vtg.json`。
+头两轮有编译后的数值地板），并且不许换位（`--move-guard 1 --move-cap 0`：D-20261124-24 在 30M 处熵系数 0 之下每局换位还是
+3.12 → 17.6，同一个快照不许换位名次 6.166 对 6.220）。清单 `data/baseline_ratchet_pace1_vtg.json`。
+**评测这一臂的权重除了 `--manifest` 还要透传 `--move-guard 1 --move-cap 0`**，参照用带守卫的阶梯（`*_mg0/`）。
 
 **换位去抖守卫（`--move-guard 1`）在 2026-11-27 之前于主训练路径里不生效**（lockstep / 逐局采集不向守卫报「执行了哪个动作」，
 只计数不拦截；只有串行采集与 `quality_monitor` 是对的）。D-20261124-23 的冒烟里查出来并修掉

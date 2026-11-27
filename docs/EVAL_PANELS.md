@@ -155,6 +155,12 @@ python scripts/eval_ladder.py --checkpoint runs/pace1_30m/model.pt --games 2560 
 
 **人类节奏第二阶段**（D-20261124-23）把训练世界的早期也换成人类中位数，late 表与 L1 表逐项重合，尺子回到修正口径的 7 席人类阶梯；候选带曲线强制与换位守卫：命令里多一组透传参数`--move-guard 1 --move-cap 3 --move-repeat-limit 2`（`eval_ladder.py` 原样透传给分片评测；面板记 `move_guard`，「行为改写」一行里写着「换位守卫 cap=3」）。两个长块（D-20261124-21 / -22）在 late 阶梯上的读数见 DECISIONS。
 
+**不许换位的阶梯**（D-20261124-26）：透传 `--move-guard 1 --move-cap 0`（面板记 `move_cap=0`，「行为改写」一行里写「换位守卫 cap=0」）。
+守卫在面板口径（`panel_signature` 的 `move_guard`）里：带守卫的候选对不带守卫的参照是「不可比」，所以这一臂的参照都要带守卫重评一遍——
+起点 `runs/eval_v2/pace1_start_latehuman_rp3_mg0/` 与 `pace1_start_human7_rp3_mg0/`，D-20261124-24 的 30M 与块末
+（`pace1e0_30m_latehuman_rp3_mg0/`、`pace1e0_final_latehuman_rp3_mg0/`），D-20261124-22 的 30M（`pace1e4_30m_latehuman_rp3_mg0/`）。
+「不可比」的时候两边的平均名次仍然可以读（同一个 seed-base），但不作判定（D-20261124-24 的换位 what-if 就是这么读的）。
+
 late 阶梯量的是「活到晚期的 learner 在人类强度的对手面前能撑多久、强度差多少」；在它上面的进步不等于在 L1 阶梯上的进步
 （早期的买法没有被这个世界逼出来），修正口径的 L1 阶梯仍然要跑，作回归核对。参照是这一臂自己的起点
 `runs/eval_v2/pace1_start_latehuman_rp3/`。late 表与 L1 表从 t10 起逐项相同，所以两把尺子的 `level_1/` 都可以用

@@ -40,7 +40,7 @@
   熵奖励是策略往换位漂的来源，拿掉之后看 30M 处的进步能不能守到 60M（D-20261124-24）。
 - ``ratchet_pace1_vtg``（``data/baseline_ratchet_pace1_vtg.json``，待启动）：同上，把 trunk 让给策略——
   ``--value-trunk-grad 1.5e-5``（价值项流回 trunk 的梯度乘 1.5e-5，策略占 trunk 梯度的 74%）+ 学习率 1e-5
-  （策略拿到 trunk 之后同样一个 lr 的步子大两个数量级）（D-20261124-25 的事实、D-20261124-26 的预注册）。
+  （策略拿到 trunk 之后同样一个 lr 的步子大两个数量级）+ 不许换位（D-20261124-25 的事实、D-20261124-26 的预注册）。
 - ``ratchet_pace1_lr30``（``data/baseline_ratchet_pace1_lr30.json``）：人类节奏第一阶段——按人类节奏强制升本
   （``2:2,4:3,6:4,8:5,10:6``），对手表换成 ``data/pace_stage1_base.json``（起点权重在这条曲线下的回合末强度中位数 ×
   0.8 / 1.15，固定、不随 learner 更新、不带棘轮），奖励只有终局名次，学习率 3e-5（D-20261124-20）。
@@ -428,7 +428,8 @@ DIFF_PACE1_LR30_E0: Dict[str, Dict[str, Any]] = {
     },
 }
 
-#: ``ratchet_pace1_vtg``（D-20261124-26）：``ratchet_pace1_lr30_e0`` + ``--value-trunk-grad 1.5e-5`` + ``--lr 1e-5``。
+#: ``ratchet_pace1_vtg``（D-20261124-26）：``ratchet_pace1_lr30_e0`` + ``--value-trunk-grad 1.5e-5`` + ``--lr 1e-5``
+#: + 换位守卫（上限 0 = 不许换位）。
 #: 依据（D-20261124-25）：trunk 上价值项的梯度是策略项的 2.4e4–4.6e4 倍，0.0% 的 trunk 参数由策略主导（D-20261124-07
 #: 在 SOTA 起点量到 765 倍，之后没有处理）：策略只能通过最后的线性头学习，100M 之后头动了 1–2%、trunk 0.3%。
 #: 起点的策略梯度在 trunk 上两半可复现的份额是 0.77（头上只有 0.33）；到 D-20261124-22 的 30M 处两边都 ≈ 0。
@@ -442,6 +443,20 @@ DIFF_PACE1_VTG: Dict[str, Dict[str, Any]] = {
                "0.0% 的 trunk 参数由策略主导（D-20261124-25）：策略只能通过最后的线性头学习。乘 1.5e-5 之后策略占 trunk "
                "梯度的 74%（逐参数 77.5% 由策略主导），critic 仍占约四分之一。前向逐位不变；critic 的头每个 iteration "
                "仍由 value warmup 单独拟合。trainer.pt 不存这个值，续训时要重新给",
+    },
+    "--move-guard": {
+        "new": ["1"],
+        "why": "换位守卫、上限 0（见 --move-cap）：训练与评测都不许换位。D-20261124-24 在 30M 处熵系数已经是 0，"
+               "每局换位还是 3.12 → 17.6（熵奖励不是来源）；同一个 30M 的快照不许换位再评一次，名次 6.166 对 6.220"
+               "（n=2560，未配对的标准误约 0.06）——learner 的换位没有可测的价值。Move 段 49 个动作没有任何后果："
+               "它的样本是策略梯度里的纯噪声（30M 处约占样本的 11%），也是漂移的出口。策略拿到 trunk 之后步子大两个数量级，"
+               "这个出口先关上。评测这一臂的权重要透传 --move-guard 1 --move-cap 0（清单的 ladder.args 里带着）；"
+               "与不带守卫的阶梯不可比",
+    },
+    "--move-cap": {
+        "new": ["0"],
+        "why": "每回合换位的上限取 0：任何回合都不许换位（守卫在采样前把 49 个换位位清 0；只剩 EndTurn 时由守卫结束回合，"
+               "记 forced、不进策略损失）",
     },
     "--lr": {
         "new": ["1e-5"],
@@ -976,7 +991,9 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
         },
         "summary": ("D-20261124-24 的世界（人类节奏的强制升本 + 第一阶段的对手表 + 大批量，奖励只有终局名次，熵系数 0）"
-                    "把 trunk 让给策略：价值项流回 trunk 的梯度乘 1.5e-5（策略占 trunk 梯度的 74%），学习率 3e-5 → 1e-5。"
+                    "把 trunk 让给策略：价值项流回 trunk 的梯度乘 1.5e-5（策略占 trunk 梯度的 74%），学习率 3e-5 → 1e-5，"
+                    "并且不许换位（换位守卫的上限 0：D-24 在 30M 处熵系数 0 之下每局换位还是 3.12 → 17.6，"
+                    "同一个快照不许换位名次 6.166 对 6.220）。"
                     "世界：人类节奏第一阶段：按人类节奏强制升本（2:2,4:3,6:4,8:5,10:6）+ 固定对手表 data/pace_stage1_base.json"
                     "（起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/ 1.15（t10 起），席位 0.7–1.5 倍，不随 learner 更新、"
                     "不带棘轮）+ 大批量；奖励只有终局名次。从 step_000461 以 fresh optimizer 起新块，60M decisions"),
@@ -992,19 +1009,23 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "修正口径的 7 席人类阶梯只作回归核对",
             "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_vtg.json（eval_ladder 透传给分片评测；"
             "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）",
-            "与 ratchet_pace1_lr30_e0 只差 --value-trunk-grad（1 → 1.5e-5）与 --lr（3e-5 → 1e-5）；尺子与参照同 D-20261124-24",
+            "与 ratchet_pace1_lr30_e0 差三项：--value-trunk-grad（新增 1.5e-5）、--lr（3e-5 → 1e-5）、换位守卫（0 → 1，上限 0）；"
+            "尺子同 D-20261124-24，但参照都要是带守卫的阶梯（与不带守卫的阶梯不可比）：起点 runs/eval_v2/pace1_start_latehuman_rp3_mg0/",
+            "评测这一臂的权重除了 --manifest 还要透传 --move-guard 1 --move-cap 0（守卫是命令行参数，不在清单的环境变量白名单里；"
+            "清单的 ladder.args 里带着）",
         ],
         "ladder": {
             "script": "scripts/eval_ladder.py",
             "args": ("--reference-table data/human_late_from10.json --reference-factor 1.0 "
                      "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 "
-                     "--compare runs/eval_v2/pace1_start_latehuman_rp3/ladder.json"),
+                     "--move-guard 1 --move-cap 0 "
+                     "--compare runs/eval_v2/pace1_start_latehuman_rp3_mg0/ladder.json"),
             "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": PACE_CURVE,
                     "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
             "manifest": "data/baseline_ratchet_pace1_vtg.json",
             "reference": ("人类节奏第一阶段的阶梯：参照 data/human_late_from10.json（t9 及以前是第一阶段的表、t10 起是人类中位数）；"
-                          "7 席全部注入、修正口径（注入前清待定选择）；比较的参照是这一臂自己的起点 "
-                          "runs/eval_v2/pace1_start_latehuman_rp3/"),
+                          "7 席全部注入、修正口径（注入前清待定选择）、不许换位；比较的参照是这一臂自己的起点（同样不许换位）"
+                          "runs/eval_v2/pace1_start_latehuman_rp3_mg0/"),
         },
     },
     "ratchet_pace1e4_s2mg": {

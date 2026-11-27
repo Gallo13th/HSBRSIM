@@ -564,7 +564,8 @@ def rewrite_note(cand: Optional[dict], ref: Optional[dict] = None) -> Optional[s
         if str(fc.get("comp_plan_w") or "").strip() not in ("", "0"):
             bits.append("comp_plan_w=" + str(fc.get("comp_plan_w")))
         if bool(d.get("move_guard")):                 # 换位去抖守卫（D-20261124-23 起）：也是行为策略的一部分
-            bits.append("换位守卫 cap=" + str(int(d.get("move_cap") or 3)))
+            cap = d.get("move_cap")                   # 上限 0（不许换位，D-20261124-26）也是合法的值，不能当成「没给」
+            bits.append("换位守卫 cap=" + str(int(3 if cap is None else cap)))
         return name + " panel_free=False（" + ("，".join(bits) if bits else "硬行为改写开") + "）"
 
     parts = [x for x in (one("候选", cand), one("参照", ref)) if x]

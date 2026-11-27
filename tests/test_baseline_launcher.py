@@ -711,9 +711,10 @@ def test_pace1_e0_manifest_differs_from_pace1_by_the_entropy_coef_only(manifest)
         assert baseline.check(doc, {}, hashes=True) == []
 
 
-def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_and_lr_only(manifest):
-    """ratchet_pace1_vtg（D-20261124-26）：与 ratchet_pace1_lr30_e0 只差 --value-trunk-grad（新增 1.5e-5）与
-    --lr（3e-5 → 1e-5）；世界、曲线、熵系数 0、大批量都不变；评测带本清单，尺子与参照同 D-20261124-24。"""
+def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_lr_and_the_move_guard_only(manifest):
+    """ratchet_pace1_vtg（D-20261124-26）：与 ratchet_pace1_lr30_e0 差三项——--value-trunk-grad（新增 1.5e-5）、
+    --lr（3e-5 → 1e-5）、换位守卫（0 → 1、上限 0 = 不许换位）；世界、曲线、熵系数 0、大批量都不变；
+    评测带本清单并透传守卫，参照是带守卫的起点阶梯（与不带守卫的阶梯不可比）。"""
     from scripts import build_relative_manifest as BRM
     names = ("ratchet_pace1_lr30_e0", "ratchet_pace1_vtg")
     paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
@@ -723,18 +724,24 @@ def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_and_lr_only(manif
     for v in names:
         assert BRM.build(variant=v) == docs[v]
     rc = {v: d["recipe"]["command"] for v, d in docs.items()}
-    assert set(baseline.diff_flags(rc["ratchet_pace1_lr30_e0"], rc["ratchet_pace1_vtg"])) == {"--value-trunk-grad", "--lr"}
+    assert set(baseline.diff_flags(rc["ratchet_pace1_lr30_e0"], rc["ratchet_pace1_vtg"])) == {
+        "--value-trunk-grad", "--lr", "--move-guard", "--move-cap"}
     get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
     t = rc["ratchet_pace1_vtg"]
     assert get(t, "--value-trunk-grad") == ["1.5e-5"] and get(t, "--lr") == ["1e-5"]
     assert get(rc["ratchet_pace1_lr30_e0"], "--value-trunk-grad") is None          # 现状 = 默认的 1
-    assert get(t, "--entropy-coef") == ["0"] and get(t, "--move-guard") == ["0"]
+    assert get(t, "--move-guard") == ["1"] and get(t, "--move-cap") == ["0"]        # 不许换位
+    assert get(t, "--entropy-coef") == ["0"]
     assert get(t, "--human-board-strength-table") == ["data/pace_stage1_base.json"]
     assert get(t, "--forced-upgrade") == ["1"] and get(t, "--max-updates") == ["180"]
     doc = docs["ratchet_pace1_vtg"]
-    assert doc["eval"]["ladder"]["manifest"] == "data/baseline_ratchet_pace1_vtg.json"
-    assert doc["eval"]["ladder"]["args"] == docs["ratchet_pace1_lr30_e0"]["eval"]["ladder"]["args"]
-    assert any("--manifest" in n for n in doc["notes"]) and any("续训" in n for n in doc["notes"])
+    lad = doc["eval"]["ladder"]
+    assert lad["manifest"] == "data/baseline_ratchet_pace1_vtg.json"
+    assert "--move-guard 1 --move-cap 0" in lad["args"]                            # 守卫是命令行参数，要透传
+    assert "--compare runs/eval_v2/pace1_start_latehuman_rp3_mg0/ladder.json" in lad["args"]
+    assert lad["args"] != docs["ratchet_pace1_lr30_e0"]["eval"]["ladder"]["args"]
+    assert any("--manifest" in n and "--move-guard 1 --move-cap 0" in n for n in doc["notes"])
+    assert any("续训" in n for n in doc["notes"])
     if _relative_files_present(doc):
         assert baseline.check(doc, {}, hashes=True) == []
 

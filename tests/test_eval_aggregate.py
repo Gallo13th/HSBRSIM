@@ -594,3 +594,8 @@ def test_rewrite_note_names_the_move_guard():
     assert rewrite_note(off, off) is None
     assert rewrite_note(both, off) == rewrite_note(both)                      # 参照是自由策略时只说候选
     assert rewrite_note(off, both) == "行为改写：参照 panel_free=False（强制升本 curve=2:2,4:3,6:4,8:5,10:6，换位守卫 cap=3）"
+    # 上限 0（不许换位，D-20261124-26）是一个合法的值：不能被当成「没给」而写成 3；没有这个键时才写默认的 3
+    zero = {"panel_free": False, "free_config": {"force_upgrade": "0"}, "move_guard": True, "move_cap": 0}
+    assert rewrite_note(zero) == "行为改写：候选 panel_free=False（换位守卫 cap=0）"
+    no_key = {"panel_free": False, "free_config": {"force_upgrade": "0"}, "move_guard": True}
+    assert rewrite_note(no_key) == "行为改写：候选 panel_free=False（换位守卫 cap=3）"

@@ -53,9 +53,10 @@
 > 77% 能被另一半复现（D-22 的 12M 处 0.90；6M / 18M / 30M 处 ≈ 0——一阵一阵的；头上一直是噪声）；critic 给「t7–9 买四本随从」记了 +0.03（四本法术 ≈ 0）。同样一个学习率，只动 trunk 的一步在功能上是
 > 只动头的 200–400 倍。
 > **下一臂（D-20261124-26，等 D-20261124-24 的块结束、冒烟通过再起）**：`--value-trunk-grad 1.5e-5`（价值项流回 trunk 的梯度
-> 乘 1.5e-5，策略占 trunk 梯度的 74%；默认 1 = 逐位不变；不是参数，续训要重新给）+ 学习率 1e-5，其余与 D-20261124-24 相同
-> （`data/baseline_ratchet_pace1_vtg.json`，`runs/pace1vtg_60m`，10M / 30M / 60M 读数）。
-> 评这一臂的权重带 `--manifest data/baseline_ratchet_pace1_vtg.json`。
+> 乘 1.5e-5，策略占 trunk 梯度的 74%；默认 1 = 逐位不变；不是参数，续训要重新给）+ 学习率 1e-5 + **不许换位**
+> （`--move-guard 1 --move-cap 0`：D-20261124-24 在 30M 处熵系数 0 之下每局换位还是 3.12 → 17.6，同一个快照不许换位名次 6.166 对 6.220），
+> 其余与 D-20261124-24 相同（`data/baseline_ratchet_pace1_vtg.json`，`runs/pace1vtg_60m`，10M / 30M / 60M 读数）。
+> 评这一臂的权重带 `--manifest data/baseline_ratchet_pace1_vtg.json` 并透传 `--move-guard 1 --move-cap 0`；参照必须是带守卫的阶梯。
 > 带换位守卫的那一份（`…_pace1e4_s2mg.json`，已停用）评测时还要透传 `--move-guard 1 --move-cap 3 --move-repeat-limit 2`
 > （守卫是命令行参数，不在清单的环境变量白名单里）。
 > **换位守卫从 2026-11-27（`9218cbd`）起才在主训练路径里生效**：之前 lockstep / 进程池采集不向守卫报执行的动作，只计数不拦截。
