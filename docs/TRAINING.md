@@ -74,6 +74,12 @@ ladder.json / history.jsonl 试一次。第四处：`pkill -f` 的模式会匹�
 （策略占 trunk 梯度的 74%）并把学习率降到 1e-5（策略拿到 trunk 之后同样一个学习率的步子大两个数量级；冒烟按第 5 轮起的步后 KL 读，
 头两轮有编译后的数值地板），并且不许换位（`--move-guard 1 --move-cap 0`：D-20261124-24 在 30M 处熵系数 0 之下每局换位还是
 3.12 → 17.6，同一个快照不许换位名次 6.166 对 6.220）。清单 `data/baseline_ratchet_pace1_vtg.json`。
+**`--accum-iters K`**（D-20261124-26；默认 1 = 每个 iteration 一步、逐位不变）：K 个 iteration 的整批梯度取平均之后才走一步 Adam
+（`DeferredAdamStep`）；这些批次之间权重不更新，都是在同一个策略下采的。被推迟的 iteration 权重逐位不变、history 的
+`ppo.epochs[0]` 里没有 `post_step_kl`、`ppo.optimizer_stepped` 是 false；学习率按真实的 Adam 步数退火（`--max-updates` 数的是真实的步）。
+累加的缓冲不进 `trainer.pt`（半路崩了，这一组里已累加的梯度丢掉）。依据：不许换位时 768 局分成两半的可复现份额没有一致的方向
+（−0.66 / −0.53 / +0.54），3,072 局分成两半是 +0.80 / +0.63 / +0.75。D-20261124-26 取 K=4、`--max-updates 135`。
+读步后 KL 只看真的走了步的 iteration（`"post_step_kl" in epoch`）。
 **评测这一臂的权重除了 `--manifest` 还要透传 `--move-guard 1 --move-cap 0`**，参照用带守卫的阶梯（`*_mg0/`）。
 
 **换位去抖守卫（`--move-guard 1`）在 2026-11-27 之前于主训练路径里不生效**（lockstep / 逐局采集不向守卫报「执行了哪个动作」，

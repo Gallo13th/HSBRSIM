@@ -1892,6 +1892,11 @@ def main() -> int:
                     help="梯度裁剪范数（论文 1.0）")
     ap.add_argument("--grad-accum", type=int, default=1,
                     help="梯度累积步数：有效 minibatch = minibatch * grad_accum（论文 8192）")
+    # ── 跨 iteration 的梯度累积（D-20261124-26；默认 1 = 每个 iteration 一步，逐位不变）──
+    ap.add_argument("--accum-iters", type=int, default=1,
+                    help="多少个 iteration 的整批梯度取平均之后才走一步 Adam（默认 1）。这些批次之间权重不更新，"
+                         "都是在同一个策略下采的；学习率按真实的 Adam 步数退火（--max-updates 数的是真实的步）。"
+                         "被推迟的 iteration 不算步后 KL（history 里没有 post_step_kl 这个键）")
     ap.add_argument("--post-step-kl-samples", type=int, default=0,
                     help="步后 KL 诊断：每次 optimizer.step() 之后在本步的前 N 个样本上算 "
                          "mean(r − 1 − log r)（r = 新策略 / 采集策略），写进 history 的 ppo.epochs[].post_step_kl；"
@@ -3606,7 +3611,7 @@ def main() -> int:
         baseline_action_dependent=int(args.baseline_action_dependent),
         entropy_coef=float(args.entropy_coef), pi_coef=float(args.pi_coef),
         max_grad_norm=float(args.max_grad_norm),
-        grad_accum=int(args.grad_accum), amp=str(args.amp),
+        grad_accum=int(args.grad_accum), accum_iters=int(getattr(args, "accum_iters", 1)), amp=str(args.amp),
         post_step_kl_samples=int(args.post_step_kl_samples),
         device=str(args.device), seed=int(args.seed),
         log_every=int(args.log_every),

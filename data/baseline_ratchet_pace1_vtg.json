@@ -2,7 +2,7 @@
  "schema": "hsbg.baseline.v1",
  "created": "2026-11-24",
  "name": "ratchet_pace1_vtg",
- "summary": "D-20261124-24 的世界（人类节奏的强制升本 + 第一阶段的对手表 + 大批量，奖励只有终局名次，熵系数 0）把 trunk 让给策略：价值项流回 trunk 的梯度乘 1.5e-5（策略占 trunk 梯度的 74%），学习率 3e-5 → 1e-5，并且不许换位（换位守卫的上限 0：D-24 在 30M 处熵系数 0 之下每局换位还是 3.12 → 17.6，同一个快照不许换位名次 6.166 对 6.220）。世界：人类节奏第一阶段：按人类节奏强制升本（2:2,4:3,6:4,8:5,10:6）+ 固定对手表 data/pace_stage1_base.json（起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/ 1.15（t10 起），席位 0.7–1.5 倍，不随 learner 更新、不带棘轮）+ 大批量；奖励只有终局名次。从 step_000461 以 fresh optimizer 起新块，60M decisions",
+ "summary": "D-20261124-24 的世界（人类节奏的强制升本 + 第一阶段的对手表 + 大批量，奖励只有终局名次，熵系数 0）把 trunk 让给策略：价值项流回 trunk 的梯度乘 1.5e-5（策略占 trunk 梯度的 74%），学习率 3e-5 → 1e-5，并且不许换位（换位守卫的上限 0：D-24 在 30M 处熵系数 0 之下每局换位还是 3.12 → 17.6，同一个快照不许换位名次 6.166 对 6.220），4 个 iteration 的梯度平均之后才走一步 Adam（--accum-iters 4；不许换位时 768 局的一半没有一致的方向、3,072 局的一半有）。世界：人类节奏第一阶段：按人类节奏强制升本（2:2,4:3,6:4,8:5,10:6）+ 固定对手表 data/pace_stage1_base.json（起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/ 1.15（t10 起），席位 0.7–1.5 倍，不随 learner 更新、不带棘轮）+ 大批量；奖励只有终局名次。从 step_000461 以 fresh optimizer 起新块，60M decisions",
  "decision": "docs/DECISIONS.md D-20261124-25（事实：trunk 归 critic、策略头几乎不动、策略梯度在 trunk 上的可复现份额）、D-20261124-26（本清单与预注册）；D-20261124-07（第一次量到价值项主导 trunk）、D-20261124-24（熵系数 0）",
  "notes": [
   "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
@@ -10,7 +10,8 @@
   "前向逐位不变：评测这一臂的权重不需要这个参数（只需要 --manifest 带强制升本的曲线）",
   "进度先看训练世界里逐回合的「活着的局 × 回合开始时的强度中位数」（history 的 relative_world.turns）与买牌的构成，评测看这一阶段自己的阶梯（参照 data/human_late_from10.json：t9 及以前不筛人、t10 起是人类强度），修正口径的 7 席人类阶梯只作回归核对",
   "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_vtg.json（eval_ladder 透传给分片评测；分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）",
-  "与 ratchet_pace1_lr30_e0 差三项：--value-trunk-grad（新增 1.5e-5）、--lr（3e-5 → 1e-5）、换位守卫（0 → 1，上限 0）；尺子同 D-20261124-24，但参照都要是带守卫的阶梯（与不带守卫的阶梯不可比）：起点 runs/eval_v2/pace1_start_latehuman_rp3_mg0/",
+  "与 ratchet_pace1_lr30_e0 差五项：--value-trunk-grad（新增 1.5e-5）、--lr（3e-5 → 1e-5）、换位守卫（0 → 1，上限 0）、--accum-iters（新增 4：4 个 iteration 平均之后才走一步）、--max-updates（180 → 135：按真实的 Adam 步数退火）；被推迟的 iteration 权重不变、history 的 ppo.epochs[0] 里没有 post_step_kl，有 optimizer_stepped=false；读步后 KL 只看真的走了步的 iteration",
+  "尺子同 D-20261124-24，但参照都要是带守卫的阶梯（与不带守卫的阶梯不可比）：起点 runs/eval_v2/pace1_start_latehuman_rp3_mg0/",
   "评测这一臂的权重除了 --manifest 还要透传 --move-guard 1 --move-cap 0（守卫是命令行参数，不在清单的环境变量白名单里；清单的 ladder.args 里带着）"
  ],
  "variant": "ratchet_pace1_vtg",
@@ -52,7 +53,7 @@
      "new": [
       "1e-5"
      ],
-     "why": "学习率 3e-5 → 1e-5（按 iteration 退火到一半不变）。策略拿到 trunk 之后同样一个 lr 的步子在功能上大两个数量级（符号步的 KL：只动 trunk 0.10–0.17，只动头 3–4e-4），3e-5 会一步就越过 KL 阈值 0.012。冒烟时看第 5 轮起的步后 KL：中位在 1e-3–1.2e-2 之间才算接对了；任何一轮超过 3e-2 就把学习率降到 5e-6 重来（D-20261124-26 的冒烟规则）",
+     "why": "学习率 3e-5 → 1e-5（退火到一半不变）。策略拿到 trunk 之后同样一个 lr 的步子在功能上大两个数量级（符号步的 KL：只动 trunk 0.10–0.17，只动头 3–4e-4），3e-5 会一步就越过 KL 阈值 0.012。冒烟时看第 5 轮起的步后 KL：中位在 1e-3–1.2e-2 之间才算接对了；任何一轮超过 3e-2 就把学习率降到 5e-6 重来（D-20261124-26 的冒烟规则）",
      "kind": "changed"
     },
     {
@@ -125,9 +126,9 @@
       "20000"
      ],
      "new": [
-      "180"
+      "135"
      ],
-     "why": "学习率按 iteration 线性退火到 lr_min_ratio（0.5）：设成这个块的 iteration 数（30M decisions，约 18 万一个 iteration）",
+     "why": "学习率退火到一半所用的步数：accum-iters 4 时按真实的 Adam 步数数，60M 约 135 步（原来是按 iteration 数的 180）",
      "kind": "changed"
     },
     {
@@ -305,6 +306,15 @@
      ],
      "why": "每回合换位的上限取 0：任何回合都不许换位（守卫在采样前把 49 个换位位清 0；只剩 EndTurn 时由守卫结束回合，记 forced、不进策略损失）",
      "kind": "changed"
+    },
+    {
+     "flag": "--accum-iters",
+     "old": null,
+     "new": [
+      "4"
+     ],
+     "why": "跨 iteration 的梯度累积：4 个 iteration（约 3,000 局）的整批梯度取平均之后才走一步 Adam（60M 约 135 步）。依据（D-20261124-25）：两半各走一步的可复现份额——不许换位时 768 局分成两半是 −0.66 / −0.53 / +0.54（三个分法没有一个一致的方向；两半互补的时候纯噪声的读数约是 −0.5，不是 0），3,072 局分成两半是 +0.80 / +0.63 / +0.75（按回合段：t≤6 0.78–0.86、t7–9 0.63–0.83）。策略拿到 trunk 之后一步是 0.01 nats，方向得 mostly 是信号。这些批次之间权重不更新，都是在同一个策略下采的。学习率按真实的 Adam 步数退火，所以 --max-updates 相应改成 135",
+     "kind": "added"
     }
    ],
    "env_removed": [
@@ -508,7 +518,7 @@
    "--lr-min-ratio",
    "0.5",
    "--max-updates",
-   "180",
+   "135",
    "--clip",
    "0.2",
    "--target-kl",
@@ -1032,7 +1042,9 @@
    "--frozen-seats-use-checkpoint",
    "0",
    "--value-trunk-grad",
-   "1.5e-5"
+   "1.5e-5",
+   "--accum-iters",
+   "4"
   ],
   "args": {
    "checkpoint": "runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_020020446.pt",
@@ -1073,7 +1085,7 @@
    "minibatch": 512,
    "lr": 1e-05,
    "lr_min_ratio": 0.5,
-   "max_updates": 180,
+   "max_updates": 135,
    "clip": 0.2,
    "target_kl": 0.02,
    "lam": 0.995,
@@ -1331,7 +1343,8 @@
    "human_board_seat_multipliers": "0.7,0.9,1.1,1.3,1.5",
    "human_board_seat_mult_shuffle": 1,
    "frozen_seats_use_checkpoint": 0,
-   "value_trunk_grad": 1.5e-05
+   "value_trunk_grad": 1.5e-05,
+   "accum_iters": 4
   },
   "allowed_overrides": [
    "--checkpoint",

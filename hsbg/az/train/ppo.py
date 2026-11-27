@@ -1391,6 +1391,10 @@ class PPOConfig:
     #: 梯度累积：minibatch 是微批大小，grad_accum 个微批 = 一个有效 minibatch。
     #: 论文有效 minibatch = 8192；显存不够时用 e.g. minibatch=2048, grad_accum=4。
     grad_accum: int = 1
+    #: 跨 iteration 的梯度累积（D-20261124-26）：accum_iters 个 iteration 的整批梯度取平均之后才走一步 Adam。
+    #: 这些批次之间权重没有更新，都是在同一个策略下采的（ratio 的起点仍是 1）。默认 1 = 每个 iteration
+    #: 一步，路径逐位不变；> 1 时 PPOTrainer 把一个 DeferredAdamStep 交给 train_ppo。
+    accum_iters: int = 1
     #: 步后 KL 诊断：每个 optimizer.step() 之后，在本步用过的前 N 个样本上用**全精度 eager** 前向算
     #: k3 = mean(r − 1 − log r)（r = π_new/π_采集），写进 step_metrics["post_step_kl"]。
     #: 默认 0 = 不算（路径逐位不变）。大批量 + 无流水线时逐步的 approx_kl 恒是地板（ratio 起点 = 1），
@@ -3572,6 +3576,60 @@ def _post_step_kl(model: Any, batch: PPOBatch, indices: Any, *, use_amp: bool,
         return float(((d.exp() - 1.0) - d).mean())
 
 
+class DeferredAdamStep:
+    """``train_ppo`` 眼里的 optimizer：前 ``accum_iters − 1`` 次只把这一 iteration 的整批梯度累加起来，
+    第 ``accum_iters`` 次把平均之后的梯度放回去、裁剪、真的走一步（D-20261124-26）。
+
+    ``train_ppo`` 看到 ``defer_step`` 属性就不再自己裁剪 / 调 ``step()``，改调 :meth:`defer_step`。
+    被推迟的那些 iteration：权重逐位不变，不算步后 KL（``post_step_kl`` 这个键不出现）。
+    累加的缓冲不进 ``trainer.pt``：在半路上崩了，这一组里已累加的梯度丢掉，从下一个 iteration 重新数。
+    """
+
+    def __init__(self, optimizer: Any, accum_iters: int) -> None:
+        self.optimizer = optimizer
+        self.accum_iters = max(1, int(accum_iters))
+        self._buf: List[Optional[Any]] = []
+        self.n = 0
+
+    @property
+    def param_groups(self) -> Any:
+        return self.optimizer.param_groups
+
+    def zero_grad(self, set_to_none: bool = True) -> None:
+        self.optimizer.zero_grad(set_to_none=set_to_none)
+
+    def state_dict(self) -> Dict[str, Any]:
+        return self.optimizer.state_dict()
+
+    def defer_step(self, params: Sequence[Any], max_grad_norm: float) -> bool:
+        """累加这一 iteration 的梯度；凑够 ``accum_iters`` 个就裁剪并走一步。返回这一步有没有更新权重。"""
+        torch = _torch()
+        if self.accum_iters <= 1:
+            torch.nn.utils.clip_grad_norm_(list(params), float(max_grad_norm))
+            self.optimizer.step()
+            return True
+        params = list(params)
+        if not self._buf:
+            self._buf = [None] * len(params)
+        with torch.no_grad():
+            for i, p in enumerate(params):
+                if p.grad is not None:
+                    self._buf[i] = p.grad.detach().clone() if self._buf[i] is None else self._buf[i] + p.grad
+        self.n += 1
+        if self.n < self.accum_iters:
+            for p in params:
+                p.grad = None
+            return False
+        with torch.no_grad():
+            for i, p in enumerate(params):
+                p.grad = None if self._buf[i] is None else self._buf[i] / float(self.n)
+        self._buf = []
+        self.n = 0
+        torch.nn.utils.clip_grad_norm_(params, float(max_grad_norm))
+        self.optimizer.step()
+        return True
+
+
 def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
               *, on_step: Optional[Callable[[Dict[str, Any]], None]] = None,
               optimizer: Any = None, rng: Optional[np.random.Generator] = None,
@@ -3680,6 +3738,8 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
     updates = 0
     processed = 0
     stopped_early = False
+    deferred = 0                      # 被 DeferredAdamStep 推迟的有效 minibatch 数（默认 0）
+    epoch_stepped = False
     t0 = time.time()
     # 梯度累积：minibatch 是**微批**大小，grad_accum 个微批 = 一个有效 minibatch（论文 8192）
     accum = max(1, int(getattr(cfg, "grad_accum", 1)))
@@ -3776,7 +3836,10 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
             # 不能被跳过步稀释；其他键每个微批都有，结果与旧版逐位一致。
             step_metrics = {k: v / float(step_counts[k])
                             for k, v in step_metrics.items()}
-            torch.nn.utils.clip_grad_norm_(model.parameters(), float(cfg.max_grad_norm))
+            # 跨 iteration 的梯度累积（默认 _defer=None）：裁剪与 optimizer.step() 都交给 defer_step
+            _defer = getattr(opt, "defer_step", None)
+            if _defer is None:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), float(cfg.max_grad_norm))
             for k, v in step_metrics.items():
                 acc.setdefault(k, []).append(v)
             if on_step is not None:
@@ -3799,16 +3862,26 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
                 stopped_early = True
                 epoch_stopped = True
                 break
-            opt.step()
+            stepped = True
+            if _defer is None:
+                opt.step()
+            else:
+                stepped = bool(_defer(list(model.parameters()), float(cfg.max_grad_norm)))
+                if not stepped:
+                    deferred += 1
+            epoch_stepped = epoch_stepped or bool(stepped)
             updates += 1
             processed += int(served)
             nb += 1
-            if post_kl_n > 0:
+            if post_kl_n > 0 and stepped:
                 step_metrics["post_step_kl"] = _post_step_kl(
                     model, batch, np.concatenate(step_sel) if step_sel else [],
                     use_amp=use_amp, max_n=post_kl_n)
                 acc.setdefault("post_step_kl", []).append(step_metrics["post_step_kl"])   # 进 epoch 记录 / history
         rec: Dict[str, Any] = {"epoch": epoch + 1, "steps": nb}
+        if int(getattr(cfg, "accum_iters", 1) or 1) > 1:
+            rec["stepped"] = bool(epoch_stepped)        # 这个 epoch 里有没有真的更新权重（累积时才有这个键）
+        epoch_stepped = False
         rec.update({k: float(np.mean(v)) for k, v in acc.items()})
         # 当前 epoch 已用的有效系数与比率；调整只作用下一 epoch/update。
         _ratios, _scales = [], []
@@ -3906,6 +3979,15 @@ def train_ppo(model: Any, batch: PPOBatch, config: Optional[PPOConfig] = None,
                          if device.type == "cuda" else None),
         "config": to_jsonable(asdict(cfg)),
     }
+    # 跨 iteration 的梯度累积：accum_iters > 1 时才出这两个键；默认 1 时连 config 回显里的键也去掉，
+    # stats 的结构与旧版逐字节一致。
+    if int(getattr(cfg, "accum_iters", 1) or 1) > 1:
+        stats["optimizer_stepped"] = bool(logs and logs[-1].get("stepped", True))
+        stats["deferred_updates"] = int(deferred)
+    else:
+        cfg_echo = stats.get("config")
+        if isinstance(cfg_echo, dict):
+            cfg_echo.pop("accum_iters", None)
     # 提升 epoch 指标，供训练入口/history 使用；缺标签的 epoch 不以 0 稀释。
     for _key in ("policy_loss", "discover_bc_loss", "triple_bc_loss", "upgrade_bc_loss",
                  "ceiling_aux_loss", "ceiling_aux_coef", "ceiling_rows",

@@ -711,9 +711,10 @@ def test_pace1_e0_manifest_differs_from_pace1_by_the_entropy_coef_only(manifest)
         assert baseline.check(doc, {}, hashes=True) == []
 
 
-def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_lr_and_the_move_guard_only(manifest):
-    """ratchet_pace1_vtg（D-20261124-26）：与 ratchet_pace1_lr30_e0 差三项——--value-trunk-grad（新增 1.5e-5）、
-    --lr（3e-5 → 1e-5）、换位守卫（0 → 1、上限 0 = 不许换位）；世界、曲线、熵系数 0、大批量都不变；
+def test_pace1_vtg_manifest_differs_from_e0_by_trunk_share_lr_move_guard_and_accum(manifest):
+    """ratchet_pace1_vtg（D-20261124-26）：与 ratchet_pace1_lr30_e0 差五项——--value-trunk-grad（新增 1.5e-5）、
+    --lr（3e-5 → 1e-5）、换位守卫（0 → 1、上限 0 = 不许换位）、--accum-iters（新增 4）、--max-updates（180 → 135，
+    按真实的 Adam 步数退火）；世界、曲线、熵系数 0、768 局一个 iteration 都不变；
     评测带本清单并透传守卫，参照是带守卫的起点阶梯（与不带守卫的阶梯不可比）。"""
     from scripts import build_relative_manifest as BRM
     names = ("ratchet_pace1_lr30_e0", "ratchet_pace1_vtg")
@@ -725,7 +726,7 @@ def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_lr_and_the_move_g
         assert BRM.build(variant=v) == docs[v]
     rc = {v: d["recipe"]["command"] for v, d in docs.items()}
     assert set(baseline.diff_flags(rc["ratchet_pace1_lr30_e0"], rc["ratchet_pace1_vtg"])) == {
-        "--value-trunk-grad", "--lr", "--move-guard", "--move-cap"}
+        "--value-trunk-grad", "--lr", "--move-guard", "--move-cap", "--accum-iters", "--max-updates"}
     get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
     t = rc["ratchet_pace1_vtg"]
     assert get(t, "--value-trunk-grad") == ["1.5e-5"] and get(t, "--lr") == ["1e-5"]
@@ -733,7 +734,10 @@ def test_pace1_vtg_manifest_differs_from_e0_by_the_trunk_share_lr_and_the_move_g
     assert get(t, "--move-guard") == ["1"] and get(t, "--move-cap") == ["0"]        # 不许换位
     assert get(t, "--entropy-coef") == ["0"]
     assert get(t, "--human-board-strength-table") == ["data/pace_stage1_base.json"]
-    assert get(t, "--forced-upgrade") == ["1"] and get(t, "--max-updates") == ["180"]
+    assert get(t, "--forced-upgrade") == ["1"]
+    assert get(t, "--accum-iters") == ["4"] and get(t, "--max-updates") == ["135"]
+    assert get(rc["ratchet_pace1_lr30_e0"], "--accum-iters") is None and get(rc["ratchet_pace1_lr30_e0"], "--max-updates") == ["180"]
+    assert get(t, "--games") == get(rc["ratchet_pace1_lr30_e0"], "--games") == ["768"]        # 一个 iteration 还是 768 局
     doc = docs["ratchet_pace1_vtg"]
     lad = doc["eval"]["ladder"]
     assert lad["manifest"] == "data/baseline_ratchet_pace1_vtg.json"

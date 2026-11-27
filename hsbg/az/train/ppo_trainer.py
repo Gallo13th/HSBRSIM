@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from .ppo import (PPOConfig, PPOBatch, _torch, build_train_forward,
+from .ppo import (PPOConfig, PPOBatch, DeferredAdamStep, _torch, build_train_forward,
                   compile_train_mode, forward_model, masked_log_softmax_torch,
                   split_model_outputs, train_ppo)
 from .bc_aux import (DEFAULT_BC_SAMPLES_PATH, bc_pool_summary, load_bc_samples,
@@ -65,6 +65,11 @@ class PPOTrainer:
                 self.lr_min_ratio,
                 1.0 - (1.0 - self.lr_min_ratio) * float(step) / float(self.max_updates)),
         )
+        #: 跨 iteration 的梯度累积（``config.accum_iters > 1``，D-20261124-26）：train_ppo 拿到的是这个代理，
+        #: 前 K−1 个 iteration 只把整批梯度累加起来，第 K 个才裁剪并走一步。默认 1 = None，路径逐位不变。
+        self.accum_iters = max(1, int(getattr(self.config, "accum_iters", 1) or 1))
+        self._step_opt: Optional[DeferredAdamStep] = (
+            DeferredAdamStep(self.optimizer, self.accum_iters) if self.accum_iters > 1 else None)
         self.rng = np.random.default_rng(int(self.config.seed))
         #: BC 采样专用 RNG（与 PPO permutation/采样解耦；跨 iteration 持久）
         self.bc_rng = np.random.default_rng([int(self.config.seed), 0xBC])
@@ -362,7 +367,8 @@ class PPOTrainer:
         dpo_batch = self._dpo_batch()
         problem_batch, pbc_coef, saux_coef = self._problem_batch()
         stats = train_ppo(self.model, batch, self.config,
-                          optimizer=self.optimizer, rng=self.rng,
+                          optimizer=(self.optimizer if self._step_opt is None else self._step_opt),
+                          rng=self.rng,
                           anchor_logp=anchor_logp,
                           train_forward=self.train_forward,
                           bc_pool=self.bc_pool,
@@ -371,7 +377,9 @@ class PPOTrainer:
                           problem_batch=problem_batch,
                           problem_bc_coef=pbc_coef,
                           strength_aux_coef=saux_coef)
-        self.scheduler.step()
+        if stats.get("optimizer_stepped", True):
+            # 学习率按真实的 Adam 步数退火：跨 iteration 累积时被推迟的 iteration 不推进调度器
+            self.scheduler.step()
         self.updates += 1
         stats["trainer_updates"] = int(self.updates)
         stats["lr"] = float(self.optimizer.param_groups[0]["lr"])
