@@ -54,7 +54,7 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 
 ### 1.1 固定参考 × 倍率 + 大批量，加只升不降的棘轮（现行）
 
-现行试跑是 `data/baseline_ratchet_pace1e4_s2mg.json`（D-20261124-23，`runs/pace2_30m`）：与 `data/baseline_ratchet_pace1_lr30_e4.json`（D-20261124-22 的 100M 长块 `runs/pace1e4_100m`）只差 `--move-guard 1` 和对手表 `data/pace_stage2_base.json`（t ≤ 9 = 人类中位数，t ≥ 10 = 第一阶段的表）；从那一块 30M 处的快照续训（`CK` 与 `TS` 都取 `runs/pace1e4_100m/snapshots/step_000261`）。`data/baseline_ratchet_pace1_lr30_e4.json` 与 `data/baseline_ratchet_pace1_lr30.json`（D-20261124-20 的 30M 块、D-20261124-21 的 100M 长块 `runs/pace1_100m`——30M → 60M 变好、60M 之后熵的漂移把策略散掉）只差 `--entropy-coef 1e-4`。下面是那份清单的内容：固定的参考 × 倍率配方（不带棘轮）+
+现行试跑是 `data/baseline_ratchet_pace1_lr30_e0.json`（D-20261124-24，`runs/pace1e0_60m`）：与 `data/baseline_ratchet_pace1_lr30.json`（人类节奏第一阶段）只差 `--entropy-coef 0`——拿掉策略往换位漂的推力；从 `step_000461` 起 60M，不开换位守卫。已停用的两份：`data/baseline_ratchet_pace1e4_s2mg.json`（D-20261124-23，`runs/pace2_30m`；换位守卫 + 早期的对手换成人类中位数，不采纳）与 `data/baseline_ratchet_pace1_lr30_e4.json`（D-20261124-22 的 100M 长块 `runs/pace1e4_100m`）只差 `--move-guard 1` 和对手表 `data/pace_stage2_base.json`（t ≤ 9 = 人类中位数，t ≥ 10 = 第一阶段的表）；从那一块 30M 处的快照续训（`CK` 与 `TS` 都取 `runs/pace1e4_100m/snapshots/step_000261`）。`data/baseline_ratchet_pace1_lr30_e4.json` 与 `data/baseline_ratchet_pace1_lr30.json`（D-20261124-20 的 30M 块、D-20261124-21 的 100M 长块 `runs/pace1_100m`——30M → 60M 变好、60M 之后熵的漂移把策略散掉）只差 `--entropy-coef 1e-4`。下面是那份清单的内容：固定的参考 × 倍率配方（不带棘轮）+
 **按人类的节奏强制升本**（`HSBRSIM_FORCE_UPGRADE=1`、`HSBRSIM_FORCE_UPGRADE_CURVE=2:2,4:3,6:4,8:5,10:6`、
 `HSBRSIM_FORCE_UPGRADE_MAX_TIER=6`；到了曲线上的回合、酒馆还没到那一本，买得起就只许升本）+ **对手表换成
 `data/pace_stage1_base.json`**（`scripts/build_pace_table.py`：起点权重在这条曲线下的回合末强度中位数 × 0.8（t9 及以前）/
@@ -62,12 +62,14 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 它的对照是 `data/baseline_ratchet_f30_lr30.json`（D-20261124-12，已跑完），棘轮 stage 的续训用的是 `data/baseline_ratchet10_floor30.json`。
 带曲线强制的另外三块（`…_turn.json`、`…_turnr.json`、`…_owned3.json`）都已停用：Σ(攻+血) 的强度信用四种记法全部停用（D-20261124-15 到 -18）。那份清单的默认预算是 100M decisions / 兜底 1080 分钟；30M 的块是 launcher 的覆盖。
 
-**评测编排的一次性脚本**（`/tmp/hsbrsim_lead/`，不入库）在 2026-11-27 犯过两处错，写新的时候要避开：函数只定义一次（同名函数后定义的盖住先定义的）；输出会被 `$(…)` 捕获的函数（取设备、取快照）不能往 stdout 打说明，要打就打到 stderr。另外训练期间的停法（熵的看门狗）要独立于阶梯：阶梯要等空闲的 GPU，一等就是几个小时。
+**评测编排的一次性脚本**（`/tmp/hsbrsim_lead/`，不入库）在 2026-11-27 犯过两处错，写新的时候要避开：函数只定义一次（同名函数后定义的盖住先定义的）；输出会被 `$(…)` 捕获的函数（取设备、取快照）不能往 stdout 打说明，要打就打到 stderr。另外训练期间的停法（熵的看门狗）要独立于阶梯：阶梯要等空闲的 GPU，一等就是几个小时。第三处错在 2026-11-27 的第二阶段：
+取「到达某个决策数的快照」时，累计数要按快照序号过滤，否则取到的是第一个快照；函数的参数序号要在用之前对一个真实的
+ladder.json / history.jsonl 试一次。
 
 **换位去抖守卫（`--move-guard 1`）在 2026-11-27 之前于主训练路径里不生效**（lockstep / 逐局采集不向守卫报「执行了哪个动作」，
 只计数不拦截；只有串行采集与 `quality_monitor` 是对的）。D-20261124-23 的冒烟里查出来并修掉
 （`PPOSelfPlayPolicy.note_guard_execution`、`tests/test_move_guard_lockstep.py`）。此前没有哪份基线开着守卫，不受影响。
-**评测 `runs/pace1_30m`、`runs/pace1_100m`、`runs/pace1e4_100m`、`runs/pace2_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`；`runs/pace2_30m` 还要透传 `--move-guard 1 --move-cap 3 --move-repeat-limit 2`（换位守卫是命令行参数，不在清单的环境变量白名单里；`eval_ladder.py` 会把不认识的参数原样透传给分片评测，面板记 `move_guard`，「行为改写」一行里写着「换位守卫 cap=3」）**（`eval_ladder.py` 会把它透传给
+**评测 `runs/pace1_30m`、`runs/pace1_100m`、`runs/pace1e4_100m`、`runs/pace1e0_60m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`；`runs/pace2_30m` 还要透传 `--move-guard 1 --move-cap 3 --move-repeat-limit 2`（换位守卫是命令行参数，不在清单的环境变量白名单里；`eval_ladder.py` 会把不认识的参数原样透传给分片评测，面板记 `move_guard`，「行为改写」一行里写着「换位守卫 cap=3」）**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。
 面板的 `panel_free` 会是 false、`free_config.force_upgrade_curve` 记着曲线；比较输出与阶梯报告里有一行「行为改写」。

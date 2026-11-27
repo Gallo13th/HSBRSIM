@@ -48,9 +48,12 @@
 > **熵系数 1e-4 的长块**（D-20261124-22，100M，不采纳）：同一份清单只把熵系数降到 1e-4（`runs/pace1e4_100m`）。块末没有垮：
 > late 阶梯 L50 0.375 → 0.436，修正口径的主尺子 0.287 → 0.317；最好的点在 30M（late 阶梯 0.462、强度比值 ×1.254）。
 > 换位潮还是来了（60M、块末各一次）——降熵系数只把「一路散掉」变成「成波」。学到的是早期的战斗少掉血，买牌的构成没有变。
-> **现行试跑**（D-20261124-23，人类节奏第二阶段）：从那一块 30M 处的快照续训 30M（`runs/pace2_30m`），清单
-> `data/baseline_ratchet_pace1e4_s2mg.json` = 上面那份 + 换位去抖守卫 + t9 及以前的对手换成人类中位数（`data/pace_stage2_base.json`）。
-> 尺子回到修正口径的 7 席人类阶梯（候选带曲线强制与守卫）。
+> **人类节奏第二阶段**（D-20261124-23，30M，不采纳）：从那一块 30M 处的快照续训 30M（`runs/pace2_30m`），换位守卫 +
+> t9 及以前的对手换成人类中位数。守卫挡住了浪费、没挡住漂移：每局换位 2.4 → 17.0（上限 3 之内用满）；主尺子上
+> L50 0.340 → 0.319（ΔL50 −0.094 [−0.133, −0.056]），早期的买牌没有被逼出来。**策略往换位漂的来源是熵奖励**
+> （Move 段 49 个动作没有任何后果，唯一的净推力就是熵奖励）。
+> **现行试跑**（D-20261124-24）：熵系数取 0，其余与人类节奏第一阶段完全相同（`data/baseline_ratchet_pace1_lr30_e0.json`，
+> `runs/pace1e0_60m`，从 `step_000461` 起 60M，不开守卫）；尺子是 late 阶梯，30M / 60M 读数。
 
 ## 0. 一句话
 
@@ -68,7 +71,8 @@
   旧协议的 320 局面板是 4.4875 / 46.875%，那是 8 个块里挑出的最小值，只用于核对基线清单。
 - **基线**：配方固化在 `data/baseline_sota.json`（含 `eval_v2` 块）。训练入口 `scripts/train_baseline.sh`，
   判定面板 `scripts/eval_panel_sharded.py`，进度尺子 `scripts/eval_ladder.py`。操作见 [TRAINING.md](TRAINING.md)。
-- **门禁**：不是全绿。Rust 0 项失败、pytest 18 项失败，这 18 项都早于清理或与其无关（§7）。
+- **门禁**：不是全绿。Rust 0 项失败、pytest 17 项失败，这 17 项都早于清理或与其无关（§7；2026-11-27 换位守卫的修复
+  让其中一项转绿）。
 - **训练侧已经量到的事实**（2026-11-24，[DECISIONS.md](DECISIONS.md) D-20261124-07/08）：
   - 一个 Adam 步约 9.6 局，梯度噪声尺度的临界批量至少约 600 局（外推 1,400–6,200 局），一步的信噪比平方只有 0.004–0.009；
   - 价值项占 trunk 梯度的 1.000（范数是策略项的三千倍量级），策略参数往哪走基本由 critic 的拟合决定；
@@ -239,8 +243,15 @@
   `--move-guard 1`（换位去抖守卫：每回合最多 3 次换位）与对手表 `data/pace_stage2_base.json`（t ≤ 9 = 人类中位数 × 1.0，
   t ≥ 10 = 第一阶段的表；`scripts/build_pace_table.py --variant stage2`）。从 D-20261124-22 在 30M 处的快照续训（权重 + trainer 状态），
   块 `runs/pace2_30m`，30M decisions。起点在这个世界里（768 局的探针）：平均名次 5.28，活到 t10 / t12 的局 68% / 38%。
-  **评测带 `--manifest data/baseline_ratchet_pace1e4_s2mg.json` 并透传 `--move-guard 1 --move-cap 3 --move-repeat-limit 2`；
-  尺子是修正口径的 7 席人类阶梯，参照是这一臂自己的起点 `runs/eval_v2/pace2_start_human7_rp3/`。**
+  - **结果**（跑满 30M，303 个 iteration、30.06M decisions）：不采纳。主尺子上对自己的起点（L50 0.3405 [0.3332, 0.3481]）
+    块末 L50 **0.3190 [0.3121, 0.3259]**，ΔL50 **−0.094 [−0.133, −0.056]**；15M 处 0.3379（没有变化）。每局换位 1.55 → 19.9
+    （守卫上限 3 之内用满）；训练里熵 0.435 → 0.55、每局换位 2.4 → 17.0、累计步后 KL 0.102 nats。
+    编排把 15M 的核对取到了 2M 的快照（真正的 15M 是事后补的）。
+- **熵系数 0**（D-20261124-24，现行试跑）：`data/baseline_ratchet_pace1_lr30_e0.json`——与 `data/baseline_ratchet_pace1_lr30.json`
+  只差 `--entropy-coef 0`（不开守卫）。块 `runs/pace1e0_60m`，从 `step_000461` 起 60M，30M / 60M 读数。
+  「熵奖励是不是来源」：60M 处每局 Move ≤ 25 且熵 ≤ 0.55；「进步守不守得住」：对自己的起点 ΔL50 > 0 显著、ℓ=1 显著变好，
+  并且与 D-20261124-22 的 60M 配对不比它差。
+  **评测带 `--manifest data/baseline_ratchet_pace1_lr30_e0.json`；尺子是 late 阶梯（参照 `pace1_start_latehuman_rp3`）。**
 
 ## 1. SOTA 与评测口径
 
@@ -420,12 +431,12 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 - **实时代打**（`hsbg/live/`）：Windows 上的脚本式机器人，不加载模型，与训练栈没有代码连接。
   `live_pilot.py`、`live_bridge_pilot.py`、`hsbg/live/turn_search_live.py` 目前 import 会失败（依赖仓库里不存在的模块）。
 
-## 7. 门禁现状（2026-11-24 实测；pytest 为提交 `df2f554` 之后的全量运行）
+## 7. 门禁现状（2026-11-27 实测；pytest 为提交 `3a2b948` 之后的全量运行）
 
 | 项 | 清理前（`768c732`） | 清理后（11-23） | 现在（11-24） |
 |---|---|---|---|
 | `cargo test --release --no-fail-fast -p hsbg-engine` | 45 个目标：44 通过，1 失败 | 相同 | **0 项失败**（`f141946` 实测；此后引擎没有改动） |
-| `pytest tests -q` | 1 个收集错误 + 27 项失败 | 19 项失败 | **18 项失败**（都是下面登记过的），1395 通过，20 跳过 |
+| `pytest tests -q` | 1 个收集错误 + 27 项失败 | 19 项失败 | 11-24：18 项失败；**11-27：17 项失败**（都是 §7.2 登记过的） |
 | `run_tavernbench.py --check` | 26/26 | 26/26 | 26/26 |
 | `train_baseline.sh --check` | — | 通过 | 通过（`baseline.py check` 同） |
 
@@ -444,7 +455,7 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 而 `cancel()` 只处理买不起的饰品单，于是出现了「合法却不被接受」的动作。
 已把逃生口收窄到「付费饰品单且无可选项」（`f141946`），两条测试都通过。
 
-### 7.2 pytest：18 项
+### 7.2 pytest：17 项（11-27 起；原 18 项）
 
 | 数量 | 测试 | 原因 |
 |---:|---|---|
@@ -452,7 +463,10 @@ launcher 把环境变量写进 `BLOCK_INFO.txt`、`baseline.py check` 校验哈�
 | 6 | `test_human_arena_ui`、`test_human_arena_undo`、`test_human_arena_v2` | 断言的是旧的 HTML 文本 |
 | 1 | `test_az_ppo::test_ppo_trainer_state_roundtrip` | 仅凭 trainer 状态重建 `PPOConfig` 失败（`comp_match_schema` 是构造后加的属性） |
 | 1 | `test_ceiling_aux::test_attach_ceiling_head_zero_init` | 测试还按 1 维头写，实现已是 4 维 |
-| 1 | `test_move_guard::test_lockstep_meta_has_guard_stats` | `move_guard=0` 时的 meta 断言 |
+
+原第 18 项 `test_move_guard::test_lockstep_meta_has_guard_stats`（当时记的原因是「`move_guard=0` 时的 meta 断言」，记错了）
+在 2026-11-27 转绿：它失败在 `move_guard_moves > 0`（实际是 0）——lockstep 采集从来不向换位守卫报「执行了哪个动作」，
+`--move-guard 1` 在主训练路径里等于没开。修复见 D-20261124-23（`9218cbd`）；在修复前的提交 `d99c138` 上复跑仍失败。
 
 `test_fast_injection::test_fast_inject_stdlib_backend_identical` 原先记作「fast 注入路径与参考路径不一致」，
 11-24 查清了：两条路径的结果一致，失败是因为测试构造的局面带着待选饰品单，引擎拒绝注入（`pending_choice`）。

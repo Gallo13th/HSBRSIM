@@ -13,7 +13,7 @@
   "尺子是修正口径的 7 席人类阶梯（候选带曲线强制与换位守卫，必须带 --manifest 本清单；ladder.args 里有守卫的透传参数）；参照是这一臂自己的起点 runs/eval_v2/pace2_start_human7_rp3/（同一份权重 + 守卫）"
  ],
  "variant": "ratchet_pace1e4_s2mg",
- "status": "现行试跑：早期的对手换成人类中位数、换位守卫开着，从第一阶段的 30M 处续训 30M；尺子是修正口径的 7 席人类阶梯",
+ "status": "已停用：跑满 30M，不采纳——守卫挡住了浪费、没挡住漂移（每局换位 2.4 → 17.0），主尺子上块末比起点差 ΔL50 −0.094 [−0.133, −0.056]（D-20261124-23 的结果）；由 ratchet_pace1_lr30_e0 接替（D-20261124-24）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",
