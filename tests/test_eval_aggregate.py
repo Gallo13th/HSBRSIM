@@ -580,3 +580,17 @@ def test_rewrite_note_names_forced_upgrade_and_shows_in_compare_output():
                            "signature": {"candidate": None}, "metrics": {},
                            "rewrite": rewrite_note(forced, free)})
     assert "  " + want in text
+
+
+def test_rewrite_note_names_the_move_guard():
+    """换位去抖守卫也是行为策略的一部分（D-20261124-23）：面板里 move_guard 为真时写进口径说明，与曲线强制并列。"""
+    from scripts.eval_panel_sharded import rewrite_note
+    mg = {"panel_free": False, "free_config": {"force_upgrade": "0"}, "move_guard": True, "move_cap": 3}
+    assert rewrite_note(mg) == "行为改写：候选 panel_free=False（换位守卫 cap=3）"
+    both = {"panel_free": False, "free_config": {"force_upgrade": "1", "force_upgrade_curve": "2:2,4:3,6:4,8:5,10:6"},
+            "move_guard": True, "move_cap": 3}
+    assert rewrite_note(both) == "行为改写：候选 panel_free=False（强制升本 curve=2:2,4:3,6:4,8:5,10:6，换位守卫 cap=3）"
+    off = {"panel_free": True, "free_config": {"force_upgrade": "0"}, "move_guard": False, "move_cap": 3}
+    assert rewrite_note(off, off) is None
+    assert rewrite_note(both, off) == rewrite_note(both)                      # 参照是自由策略时只说候选
+    assert rewrite_note(off, both) == "行为改写：参照 panel_free=False（强制升本 curve=2:2,4:3,6:4,8:5,10:6，换位守卫 cap=3）"

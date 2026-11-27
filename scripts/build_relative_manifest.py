@@ -34,10 +34,12 @@
 - ``ratchet_f30_lr30_owned3``（``data/baseline_ratchet_f30_lr30_owned3.json``）：直接记分第三版——owned 口径加计价
   （法术记分价值 10、每金币折 1 强度、手牌折扣 0.5）+ 按曲线强制升本（D-20261124-18）。10M 处按预注册规则停了：
   训练世界里的强度没有动、熵从 0.40 涨到 0.65（D-20261124-18 的结果）。
+- ``ratchet_pace1e4_s2mg``（``data/baseline_ratchet_pace1e4_s2mg.json``，现行试跑）：人类节奏第二阶段——``ratchet_pace1_lr30_e4`` +
+  换位去抖守卫 + t9 及以前的对手换成人类中位数（``data/pace_stage2_base.json``）；从 D-20261124-22 在 30M 处的快照续训（D-20261124-23）。
 - ``ratchet_pace1_lr30``（``data/baseline_ratchet_pace1_lr30.json``）：人类节奏第一阶段——按人类节奏强制升本
   （``2:2,4:3,6:4,8:5,10:6``），对手表换成 ``data/pace_stage1_base.json``（起点权重在这条曲线下的回合末强度中位数 ×
   0.8 / 1.15，固定、不随 learner 更新、不带棘轮），奖励只有终局名次，学习率 3e-5（D-20261124-20）。
-- ``ratchet_pace1_lr30_e4``（``data/baseline_ratchet_pace1_lr30_e4.json``，现行试跑）：同上，只把熵系数从 1e-3 降到 1e-4——
+- ``ratchet_pace1_lr30_e4``（``data/baseline_ratchet_pace1_lr30_e4.json``）：同上，只把熵系数从 1e-3 降到 1e-4——
   100M 的长块（D-20261124-21）里熵 0.45 → 1.09，全是换位（D-20261124-22）。
 - ``human_shape_lr30``（``data/baseline_human_shape_lr30.json``）：人类形状的世界。跑满 30M，不采纳（D-20261124-14 的结果）。
 
@@ -381,6 +383,28 @@ DIFF_PACE1_LR30_E4: Dict[str, Dict[str, Any]] = {
         "new": ["1e-4"],
         "why": "原来的 1/10。100M 的长块（D-20261124-21）里熵 0.45 → 1.09、每局 Move 13.7 → 59.6 次（60M 处），"
                "预注册的「熵 > 0.80 就停」在 iteration 450 前后就该触发：Move 没有任何后果，熵奖励在它上面没有对手",
+    },
+}
+
+#: ``ratchet_pace1e4_s2mg``（D-20261124-23）：人类节奏第二阶段 = ``ratchet_pace1_lr30_e4`` 的清单 + 两处改动：
+#: (1) 换位去抖守卫（``--move-guard 1``）：Move 段是熵奖励的出口——100M 的两个长块（D-20261124-21 / -22）里每局 Move 13.7 → 232 / 312，
+#:   熵系数降到 1e-4 只把它延后、变成波；(2) t9 及以前的对手换成人类中位数（``data/pace_stage2_base.json``）：
+#:   第一阶段的块里 learner 在 t9–t12 多活了 8–12 个百分点，早期的对手却从没逼过它，按人类节奏升本的它在修正口径的 L1 阶梯上
+#:   t8–t9 就被筛掉（L50 0.24–0.29，对照 0.54）。t10 起不变。起点是 D-20261124-22 在 30M 处的快照（权重 + trainer 状态）。
+DIFF_PACE1E4_S2MG: Dict[str, Dict[str, Any]] = {
+    **DIFF_PACE1_LR30_E4,
+    "--human-board-strength-table": {
+        "new": ["data/pace_stage2_base.json"],
+        "why": "第二阶段的基准表（scripts/build_pace_table.py --variant stage2）：t9 及以前 = 人类中位数 × 1.0，t10 起 = 第一阶段的表。"
+               "D-20261124-22 在 30M 处的权重在这个世界里活到 t10 / t12 的局 68% / 38%（第一阶段的表里 86% / 57%）——"
+               "早期终于有了压力，晚期还留着可以学的回合。这样第二阶段的尺子就是修正口径的 7 席人类阶梯本身",
+    },
+    "--move-guard": {
+        "new": ["1"],
+        "why": "换位去抖守卫（每回合最多 3 次换位、不许撤销上一步、同一换位最多 2 次）：Move 段有 49 个没有任何后果的动作，"
+               "熵奖励在它上面没有对手——100M 的两个长块里每局 Move 13.7 → 232 / 312，回合的 40 个动作被换位吃光。"
+               "熵系数降到 1e-4 只把它延后、变成波（D-20261124-22 的结果）。评测这一臂的权重时要透传 "
+               "--move-guard 1 --move-cap 3 --move-repeat-limit 2（清单的 ladder.args 里带着）",
     },
 }
 
@@ -831,6 +855,59 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "reference": ("人类节奏第一阶段的阶梯：参照 data/human_late_from10.json（t9 及以前是第一阶段的表、t10 起是人类中位数）；"
                           "7 席全部注入、修正口径（注入前清待定选择）；比较的参照是这一臂自己的起点 "
                           "runs/eval_v2/pace1_start_latehuman_rp3/"),
+        },
+    },
+    "ratchet_pace1e4_s2mg": {
+        "out": "data/baseline_ratchet_pace1e4_s2mg.json", "diff": DIFF_PACE1E4_S2MG,
+        "name": "ratchet_pace1e4_s2mg",
+        "new_inputs": {
+            "pace_base": (
+                "data/pace_stage2_base.json",
+                "人类节奏第二阶段的基准表：t9 及以前 = 人类中位数 × 1.0，t10 起 = 第一阶段的表"
+                "（scripts/build_pace_table.py --variant stage2 生成）；训练对手的目标"),
+            "human_reference": (
+                "data/human_reference_p50.json",
+                "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
+                "评测参照 late 表的来源"),
+            "late_reference": (
+                "data/human_late_from10.json",
+                "这一阶段的评测参照：t9 及以前取第一阶段的表，t10 起取人类中位数（scripts/build_pace_table.py 生成）"),
+        },
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (PACE_CURVE, "升本曲线（回合:酒馆等级）：t2 起 2 本、t4 起 3 本、t6 起 4 本、t8 起 5 本、t10 起 6 本（人类的节奏）"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("人类节奏第二阶段：ratchet_pace1_lr30_e4（人类节奏的强制升本 + 熵系数 1e-4 + 大批量 + 学习率 3e-5，奖励只有终局名次）"
+                    "+ 换位去抖守卫 + t9 及以前的对手换成人类中位数（t10 起不变）。从 D-20261124-22 在 30M 处的快照续训"
+                    "（权重 + trainer 状态），30M decisions"),
+        "decision": ("docs/DECISIONS.md D-20261124-21 / -22（两个 100M 长块的结果）、D-20261124-23（本清单与预注册）；"
+                     "D-20261124-19、D-20261124-20（世界）"),
+        "status": "现行试跑：早期的对手换成人类中位数、换位守卫开着，从第一阶段的 30M 处续训 30M；尺子是修正口径的 7 席人类阶梯",
+        "notes": [
+            "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
+            "进度先看训练世界里逐回合的「活着的局 × 回合开始时的强度中位数」（history 的 relative_world.turns），"
+            "评测看这一阶段自己的阶梯（参照 data/human_late_from10.json：t9 及以前不筛人、t10 起是人类强度），"
+            "修正口径的 7 席人类阶梯只作回归核对（这条曲线下 learner 在 t8–t9 就被筛掉，那个尺子量不到晚期的进步）",
+            "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1e4_s2mg.json（eval_ladder 透传给分片评测；"
+            "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）。比较输出里有一行「行为改写」",
+            "强制升本的决策不进策略损失（升级是当时唯一合法的动作，logprob 恒为 0）",
+            "与 ratchet_pace1_lr30_e4 只差 --move-guard（0 → 1）和 --human-board-strength-table（第一阶段的表 → 第二阶段的表）；"
+            "曲线、熵系数、学习率不变。起点是 runs/pace1e4_100m/snapshots/step_000261（CK 与 TS 都取它，续训）",
+            "尺子是修正口径的 7 席人类阶梯（候选带曲线强制与换位守卫，必须带 --manifest 本清单；ladder.args 里有守卫的透传参数）；"
+            "参照是这一臂自己的起点 runs/eval_v2/pace2_start_human7_rp3/（同一份权重 + 守卫）",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": ("--reference-table data/human_reference_p50.json --reference-factor 1.0 "
+                     "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 "
+                     "--move-guard 1 --move-cap 3 --move-repeat-limit 2 "
+                     "--compare runs/eval_v2/pace2_start_human7_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": PACE_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
+            "manifest": "data/baseline_ratchet_pace1e4_s2mg.json",
+            "reference": ("修正口径的 7 席人类阶梯（参照 data/human_reference_p50.json），候选带曲线强制与换位守卫；"
+                          "比较的参照是这一臂自己的起点 runs/eval_v2/pace2_start_human7_rp3/（D-20261124-22 在 30M 处的权重 + 守卫）"),
         },
     },
     "human_shape_lr30": {

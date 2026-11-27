@@ -649,6 +649,38 @@ def test_pace1_e4_manifest_differs_from_pace1_by_the_entropy_coef_only(manifest)
         assert baseline.check(doc, {}, hashes=True) == []
 
 
+def test_pace2_manifest_is_pace1_e4_plus_move_guard_and_stage2_table(manifest):
+    """ratchet_pace1e4_s2mg（D-20261124-23，现行试跑）：与 ratchet_pace1_lr30_e4 只差 --move-guard（0 → 1）
+    和基准表（第一阶段 → 第二阶段：t9 及以前 = 人类中位数）；评测带本清单并透传换位守卫，尺子是修正口径的 7 席人类阶梯。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_pace1_lr30_e4", "ratchet_pace1e4_s2mg")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v in names:
+        assert BRM.build(variant=v) == docs[v]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_pace1_lr30_e4"], rc["ratchet_pace1e4_s2mg"])) == {
+        "--move-guard", "--human-board-strength-table"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    t = rc["ratchet_pace1e4_s2mg"]
+    assert get(t, "--move-guard") == ["1"] and get(t, "--move-cap") == ["3"] and get(t, "--move-repeat-limit") == ["2"]
+    assert get(t, "--human-board-strength-table") == ["data/pace_stage2_base.json"]
+    assert get(t, "--entropy-coef") == ["1e-4"] and get(t, "--human-board-strength-halflife") == ["0"]
+    assert get(t, "--forced-upgrade") == ["1"] and get(t, "--shaping-coef") == ["0.0"]
+    doc = docs["ratchet_pace1e4_s2mg"]
+    assert doc["recipe"]["env"]["HSBRSIM_FORCE_UPGRADE_CURVE"]["value"] == "2:2,4:3,6:4,8:5,10:6"
+    lad = doc["eval"]["ladder"]
+    assert "--move-guard 1 --move-cap 3 --move-repeat-limit 2" in lad["args"]
+    assert "--reference-table data/human_reference_p50.json --reference-factor 1.0" in lad["args"]
+    assert "--human-board-resolve-pending 3" in lad["args"]
+    assert lad["manifest"] == "data/baseline_ratchet_pace1e4_s2mg.json"
+    assert any("--manifest" in n for n in doc["notes"])
+    if _relative_files_present(doc):
+        assert baseline.check(doc, {}, hashes=True) == []
+
+
 def test_turnr_manifest_differs_from_turn_by_the_strength_term_only(manifest):
     """ratchet_f30_lr30_turnr（D-20261124-17，已停用）= 第一次启动的清单只换强度项：残差口径、λ=1.0。
     强制升本的曲线、世界、学习率都不变；评测带本清单。"""

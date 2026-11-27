@@ -153,7 +153,9 @@ python scripts/eval_ladder.py --checkpoint runs/pace1_30m/model.pt --games 2560 
   --out-dir runs/eval_v2/pace1_final_latehuman_rp3 --compare runs/eval_v2/pace1_start_latehuman_rp3/ladder.json
 ```
 
-它量的是「活到晚期的 learner 在人类强度的对手面前能撑多久、强度差多少」；在它上面的进步不等于在 L1 阶梯上的进步
+**人类节奏第二阶段**（D-20261124-23）把训练世界的早期也换成人类中位数，late 表与 L1 表逐项重合，尺子回到修正口径的 7 席人类阶梯；候选带曲线强制与换位守卫：命令里多一组透传参数`--move-guard 1 --move-cap 3 --move-repeat-limit 2`（`eval_ladder.py` 原样透传给分片评测；面板记 `move_guard`，「行为改写」一行里写着「换位守卫 cap=3」）。两个长块（D-20261124-21 / -22）在 late 阶梯上的读数见 DECISIONS。
+
+late 阶梯量的是「活到晚期的 learner 在人类强度的对手面前能撑多久、强度差多少」；在它上面的进步不等于在 L1 阶梯上的进步
 （早期的买法没有被这个世界逼出来），修正口径的 L1 阶梯仍然要跑，作回归核对。参照是这一臂自己的起点
 `runs/eval_v2/pace1_start_latehuman_rp3/`。late 表与 L1 表从 t10 起逐项相同，所以两把尺子的 `level_1/` 都可以用
 `human_gap.py` 读 t10–t14 的强度比值。

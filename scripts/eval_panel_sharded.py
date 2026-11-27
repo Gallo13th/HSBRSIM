@@ -563,6 +563,8 @@ def rewrite_note(cand: Optional[dict], ref: Optional[dict] = None) -> Optional[s
             bits.append("强制升本 curve=" + str(fc.get("force_upgrade_curve") or "旧规则"))
         if str(fc.get("comp_plan_w") or "").strip() not in ("", "0"):
             bits.append("comp_plan_w=" + str(fc.get("comp_plan_w")))
+        if bool(d.get("move_guard")):                 # 换位去抖守卫（D-20261124-23 起）：也是行为策略的一部分
+            bits.append("换位守卫 cap=" + str(int(d.get("move_cap") or 3)))
         return name + " panel_free=False（" + ("，".join(bits) if bits else "硬行为改写开") + "）"
 
     parts = [x for x in (one("候选", cand), one("参照", ref)) if x]

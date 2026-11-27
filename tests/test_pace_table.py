@@ -37,6 +37,25 @@ def test_late_reference_switches_to_human_at_turn_ten():
     assert late[10] == float(human[10]) and late[9] == float(base[9])
 
 
+def test_stage2_table_uses_human_median_early_and_stage1_late():
+    from hsbg.az.train.learner_strength import load_table
+    from scripts import build_pace_table as B
+    human, _ = load_table(os.path.join(ROOT, B.HUMAN_TABLE))
+    base = B.stage1_table()
+    t = B.stage2_table(1.0)
+    for k in range(0, B.SPLIT_TURN):
+        if k in human:
+            assert t[k] == pytest.approx(round(max(B.FLOOR, float(human[k])), 1))     # 早期 = 人类中位数
+        else:
+            assert t[k] == float(base[k])
+    for k in range(B.SPLIT_TURN, B.LAST_TURN + 1):
+        assert t[k] == float(base[k])                                                 # 晚期 = 第一阶段的表
+    half = B.stage2_table(0.5)
+    assert half[9] == pytest.approx(round(human[9] * 0.5, 1)) and half[12] == base[12]
+    with pytest.raises(SystemExit):
+        B.stage2_table(0.0)
+
+
 @pytest.mark.skipif(not os.path.isfile(os.path.join(ROOT, "data", B_OUT := "pace_stage1_base.json")),
                     reason="表还没有生成")
 def test_generated_tables_match_the_builder():
@@ -47,5 +66,19 @@ def test_generated_tables_match_the_builder():
     assert late["schema"] == "hsbg.human_board_reference"
     assert {int(k): float(v) for k, v in late["p90"].items()} == B.late_reference(B.HUMAN_TABLE)
     rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_pace_table.py"), "--check"],
+                        capture_output=True, text=True)
+    assert rc.returncode == 0, rc.stdout + rc.stderr
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(ROOT, "data", "pace_stage2_base.json")),
+                    reason="第二阶段的表还没有生成")
+def test_generated_stage2_table_matches_the_builder():
+    import subprocess
+    import sys
+    from scripts import build_pace_table as B
+    doc = json.load(open(os.path.join(ROOT, "data/pace_stage2_base.json"), encoding="utf-8"))
+    assert {int(k): float(v) for k, v in doc["turns"].items()} == B.stage2_table(B.STAGE2_EARLY_HUMAN)
+    assert doc["meta"]["early_human"] == B.STAGE2_EARLY_HUMAN
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_pace_table.py"), "--variant", "stage2", "--check"],
                         capture_output=True, text=True)
     assert rc.returncode == 0, rc.stdout + rc.stderr

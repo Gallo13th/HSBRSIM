@@ -11,10 +11,16 @@ learner 停在三本。按人类节奏强制升本（``2:2,4:3,6:4,8:5,10:6``）
 人类节奏曲线，在现行基准表（``data/relative_world_floor_cap115.json``）的世界里采 768 局（seed 771001；
 两个网络对手席换成引擎 bot），逐回合取活着的局的回合末强度中位数。
 
+**第二阶段**（D-20261124-23）：第一阶段的块里 learner 在 t9–t12 多活了 8–12 个百分点，早期的对手（自己强度的 0.8 倍）却从没逼过它——
+按人类节奏升本的 learner 在修正口径的 L1 阶梯上 t8–t9 就被筛掉。第二阶段把 t9 及以前的对手换成「人类中位数 × ``--early-human``」（默认 1.0），
+t10 起不变（还是第一阶段的表）；晚期的尺子（late 阶梯）也不变，读数与第一阶段逐项可比。
+
 用法::
 
-  python scripts/build_pace_table.py            # 写 data/pace_stage1_base.json 与 data/human_late_from10.json
-  python scripts/build_pace_table.py --check    # 重算，要求与已有文件逐项相等
+  python scripts/build_pace_table.py                     # 写 data/pace_stage1_base.json 与 data/human_late_from10.json
+  python scripts/build_pace_table.py --check             # 重算，要求与已有文件逐项相等
+  python scripts/build_pace_table.py --variant stage2                   # 写 data/pace_stage2_base.json（早期 = 人类中位数 × 1.0）
+  python scripts/build_pace_table.py --variant stage2 --check
 
 ``data/pace_stage1_base.json`` 是训练的基准表（``hsbg.az.train.learner_strength.save_table`` 的格式，
 给 ``train_entity_sync.py --human-board-strength-table``）；``data/human_late_from10.json`` 是这一阶段的评测参照
@@ -49,6 +55,11 @@ FLOOR = 5.0
 HUMAN_TABLE = "data/human_reference_p50.json"
 BASE_OUT = "data/pace_stage1_base.json"
 LATE_OUT = "data/human_late_from10.json"
+STAGE2_OUT = "data/pace_stage2_base.json"
+#: 第二阶段早期对手的倍数（人类中位数 × 它）：t9 及以前。1.0 = 与修正口径的 7 席人类阶梯的早期相同——
+#: 这样第二阶段的尺子就是那把阶梯本身（late 参照表与它逐项重合）。推理期探针（D-20261124-23）：D-20261124-22 在 30M 处的
+#: 权重在这个世界里活到 t10 / t12 的局 68% / 38%（第一阶段的表里 86% / 57%）。
+STAGE2_EARLY_HUMAN = 1.0
 STABLE_META_KEYS = ("kind", "generator", "definition", "profile", "split_turn", "early_factor", "late_factor",
                     "floor", "human_table", "human_table_sha256")
 
@@ -69,6 +80,19 @@ def stage1_table() -> Dict[int, float]:
         factor = EARLY_FACTOR if t < SPLIT_TURN else LATE_FACTOR
         out[t] = round(max(FLOOR, base * factor), 1)
     return out
+
+
+def stage2_table(early_human: float, human_path: str = HUMAN_TABLE) -> Dict[int, float]:
+    """第二阶段的基准表：t < 10 取人类中位数 × ``early_human``（下限 5），t ≥ 10 与第一阶段的表相同。
+    人类表里没有的早期回合（t0）沿用第一阶段的表。"""
+    path = os.path.join(ROOT, human_path) if not os.path.isabs(human_path) else human_path
+    human, _meta = load_table(path)
+    base = stage1_table()
+    if not (0.0 < float(early_human) <= 1.0):
+        raise SystemExit(f"[pace] early_human 需要在 (0, 1]，得到 {early_human!r}")
+    return {t: (round(max(FLOOR, float(human[t]) * float(early_human)), 1) if (t < SPLIT_TURN and t in human)
+                  else float(base[t]))
+            for t in sorted(base)}
 
 
 def late_reference(human_path: str = HUMAN_TABLE) -> Dict[int, float]:
@@ -93,14 +117,42 @@ def _meta(human_abs: str) -> Dict[str, Any]:
     }
 
 
+def main_stage2(a, human_abs: str) -> int:
+    turns = stage2_table(a.early_human, a.human_table)
+    meta = {**_meta(human_abs), "kind": "pace_stage2", "early_human": float(a.early_human),
+            "definition": (f"turns[t] = t < {SPLIT_TURN} ? 人类中位数[t] × {a.early_human:g}（下限 {FLOOR:g}）"
+                           f" : 第一阶段的表[t]：人类节奏第二阶段训练世界的基准表（D-20261124-23）")}
+    out = os.path.join(ROOT, STAGE2_OUT)
+    if a.check:
+        if not os.path.isfile(out):
+            print(f"[pace] 不存在: {os.path.relpath(out, ROOT)}", file=sys.stderr)
+            return 1
+        old = json.load(open(out, encoding="utf-8"))
+        old_turns = {int(k): float(v) for k, v in (old.get("turns") or {}).items()}
+        keys = STABLE_META_KEYS + ("early_human",)
+        ok = old_turns == turns and all(old.get("meta", {}).get(k) == meta[k] for k in keys)
+        print(("[pace] OK：" if ok else "[pace] 不一致：") + os.path.relpath(out, ROOT))
+        return 0 if ok else 1
+    save_table(out, turns, meta=meta)
+    print(f"[pace] 已写出 {os.path.relpath(out, ROOT)}（{len(turns)} 个回合）: "
+          + " ".join("t%d=%g" % (t, turns[t]) for t in (3, 6, 8, 9, 10, 11, 12, 13, 14, 16)))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--human-table", default=HUMAN_TABLE)
     ap.add_argument("--check", action="store_true", help="重算并与已有文件比较，不写文件")
+    ap.add_argument("--variant", default="stage1", choices=("stage1", "stage2"),
+                    help="stage1 = 第一阶段的表 + late 参照（默认）；stage2 = 早期的对手换成人类中位数 × --early-human")
+    ap.add_argument("--early-human", type=float, default=STAGE2_EARLY_HUMAN,
+                    help="第二阶段 t9 及以前对手的倍数（人类中位数 × 它；默认 1.0）")
     a = ap.parse_args(argv)
     human_abs = os.path.join(ROOT, a.human_table) if not os.path.isabs(a.human_table) else a.human_table
     if not os.path.isfile(human_abs):
         raise SystemExit(f"[pace] 文件不存在: {human_abs}")
+    if a.variant == "stage2":
+        return main_stage2(a, human_abs)
     base = stage1_table()
     late = late_reference(a.human_table)
     meta = _meta(human_abs)
