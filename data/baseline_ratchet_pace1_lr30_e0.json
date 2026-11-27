@@ -12,7 +12,7 @@
   "与 ratchet_pace1_lr30 只差 --entropy-coef（1e-3 → 0）；不开换位守卫。读数的点在 30M / 60M，尺子与参照同 D-20261124-21 / -22（late 阶梯对自己的起点 = step_000461 + 曲线强制）"
  ],
  "variant": "ratchet_pace1_lr30_e0",
- "status": "现行试跑：拿掉熵奖励，同一个世界、同一条曲线、同一个起点跑 60M，看 30M 处的进步守不守得住",
+ "status": "跑满 60M，两条预注册的读法都成立：late 阶梯 L50 0.3746 → 0.4748（ΔL50 +0.342 [+0.282, +0.403]），配 D-20261124-22 的 60M +0.085；每局换位 18.17、熵 0.508。作为人类节奏第一阶段这条线的配方保留，不刷新 SOTA（D-20261124-24 的结果）；由 ratchet_pace1_vtg 接着往下走（D-20261124-26）",
  "derived_from": {
   "path": "data/baseline_sota.json",
   "rule": "recipe.command 按 diff_from_sota 逐项改动，其余 token 原样保留（scripts/build_relative_manifest.py）",

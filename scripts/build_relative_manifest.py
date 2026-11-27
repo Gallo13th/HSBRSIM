@@ -36,8 +36,8 @@
   训练世界里的强度没有动、熵从 0.40 涨到 0.65（D-20261124-18 的结果）。
 - ``ratchet_pace1e4_s2mg``（``data/baseline_ratchet_pace1e4_s2mg.json``，已停用）：人类节奏第二阶段——``ratchet_pace1_lr30_e4`` +
   换位去抖守卫 + t9 及以前的对手换成人类中位数（``data/pace_stage2_base.json``）；从 D-20261124-22 在 30M 处的快照续训（D-20261124-23）。
-- ``ratchet_pace1_lr30_e0``（``data/baseline_ratchet_pace1_lr30_e0.json``，现行试跑）：同上，只把熵系数取 0——
-  熵奖励是策略往换位漂的来源，拿掉之后看 30M 处的进步能不能守到 60M（D-20261124-24）。
+- ``ratchet_pace1_lr30_e0``（``data/baseline_ratchet_pace1_lr30_e0.json``，跑满 60M，两条预注册的读法都成立）：同上，只把熵系数取 0——
+  late 阶梯 L50 0.3746 → 0.4748，每局换位 18.17、熵 0.508；拿掉熵奖励之后不再失控，但换位还是从 3 涨到 18（D-20261124-24）。
 - ``ratchet_pace1_vtg``（``data/baseline_ratchet_pace1_vtg.json``，待启动）：同上，把 trunk 让给策略——
   ``--value-trunk-grad 1.5e-5``（价值项流回 trunk 的梯度乘 1.5e-5，策略占 trunk 梯度的 74%）+ 学习率 1e-5
   （策略拿到 trunk 之后同样一个 lr 的步子大两个数量级）+ 不许换位 + ``--accum-iters 4``（D-20261124-25 的事实、
@@ -958,7 +958,9 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
                     "不带棘轮）+ 大批量 + 学习率 3e-5；奖励只有终局名次。从一个快照以 fresh optimizer 起新块，30M decisions"),
         "decision": ("docs/DECISIONS.md D-20261124-21 / -22 / -23（三个长块里策略往换位漂）、D-20261124-24（本清单与预注册）；"
                      "D-20261124-19、D-20261124-20（世界与尺子）"),
-        "status": "现行试跑：拿掉熵奖励，同一个世界、同一条曲线、同一个起点跑 60M，看 30M 处的进步守不守得住",
+        "status": ("跑满 60M，两条预注册的读法都成立：late 阶梯 L50 0.3746 → 0.4748（ΔL50 +0.342 [+0.282, +0.403]），"
+                   "配 D-20261124-22 的 60M +0.085；每局换位 18.17、熵 0.508。作为人类节奏第一阶段这条线的配方保留，"
+                   "不刷新 SOTA（D-20261124-24 的结果）；由 ratchet_pace1_vtg 接着往下走（D-20261124-26）"),
         "notes": [
             "从快照的权重起、TS 留空（fresh optimizer）：续训时改 --lr 不生效",
             "进度先看训练世界里逐回合的「活着的局 × 回合开始时的强度中位数」（history 的 relative_world.turns），"
