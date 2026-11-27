@@ -2224,6 +2224,11 @@ def main() -> int:
                     help="目标样本 batch 大小（受 50/30/20 与 ≤15%%/≤30%% 配额约束）")
     ap.add_argument("--forced-upgrade-max-tier", type=int, default=5,
                     help="强制升本的封顶本数：tier>=该值后不再强制（默认 5；<=0=不限）")
+    # ── 价值头流回 trunk 的梯度比例（D-20261124-26；默认 1.0 = 现状，逐位不变）──
+    ap.add_argument("--value-trunk-grad", type=float, default=1.0,
+                    help="价值项的梯度传回 trunk 时乘的这个比例（默认 1）。前向逐位不变；"
+                         "取小于 1 的值是把 trunk 的更新方向让给策略项（价值项在 trunk 上的梯度"
+                         "是策略项的两万倍以上）。续训时要重新给")
     # ── B15 升本 soft bias（默认 None=未显式设置，由 env/默认解析；0=显式关闭）──
     ap.add_argument("--upgrade-bias-w", type=float, default=None,
                     help="升本 soft bias 总强度；0=关闭（默认）。env: HSBRSIM_UPGRADE_BIAS_W")
@@ -3516,6 +3521,15 @@ def main() -> int:
               f"every={int(args.strength_aux_every)} "
               f"batch={int(args.problem_batch)} "
               f"tier_pos_weight={float(args.strength_tier_pos_weight):g}", flush=True)
+
+    # ── 价值头流回 trunk 的梯度比例（D-20261124-26；默认 1.0：什么都不做，训练路径逐位不变）──
+    _vtg = float(getattr(args, "value_trunk_grad", 1.0))
+    if _vtg != 1.0:
+        if not hasattr(model, "value_trunk_grad"):
+            raise SystemExit("--value-trunk-grad：这个模型没有 value_trunk_grad 属性（只支持 tiny / entity）")
+        model.value_trunk_grad = _vtg
+        print(f"[value-trunk-grad] {_vtg:g}（价值项的梯度传回 trunk 时乘的比例；前向不变，"
+              f"trainer.pt 里不存这个值，续训要重新给）", flush=True)
 
     # ---- upgrade 子集 DPO：预加载池 + 启动诊断（默认关闭 = 零影响）------------
     # 池 ~3050 条 / ~7s；只在 --dpo-coef>0 时加载。失败自动关闭（不中断训练）。

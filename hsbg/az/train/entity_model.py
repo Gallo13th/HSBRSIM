@@ -232,6 +232,9 @@ def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,
             self.pointer_scale = 1.0 / math.sqrt(float(d))
             self.rank_head = nn.Linear(d, N_PLAYERS)
             self.value_head = nn.Linear(d, 1)
+            # 价值头的梯度流回 trunk 的比例（D-20261124-26）。1.0 = 现状；< 1 把 trunk 的更新方向让给策略项。
+            # 只改反向：前向的 logits / rank / value 逐位不变。不是参数，不进 state_dict。
+            self.value_trunk_grad = 1.0
             # 动作序列辅助头（turn 内动作 multi-hot）：默认 None = 不构建、不计算
             self.seq_head = nn.Linear(d, N_ACTIONS) if seq_head else None
             # 卡牌身份头（分层 BC）：默认 None = 不构建、参数/checkpoint 不变
@@ -441,8 +444,12 @@ def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,
             logits[:, 196:245] = self.pointer_scale * mv.reshape(B, N_BOARD * N_BOARD) + self.move_bias.reshape(1, -1)
             if mask is not None:
                 logits = logits.masked_fill(~mask.bool(), -1e9)
-            rank = self.rank_head(g)
-            value = torch.tanh(self.value_head(g)).squeeze(-1)
+            # 价值头看的是 g 的一个「梯度按比例」的视图：数值上就是 g，反向传到 trunk 的梯度乘 value_trunk_grad。
+            # 默认 1.0 时直接用 g（与旧版逐位一致）。其余辅助头（seq / card / strength …）仍然接 g。
+            _vtg = float(self.value_trunk_grad)
+            g_v = g if _vtg == 1.0 else g.detach() + _vtg * (g - g.detach())
+            rank = self.rank_head(g_v)
+            value = torch.tanh(self.value_head(g_v)).squeeze(-1)
             return logits, rank, value, g
 
     return EntityAZNet()

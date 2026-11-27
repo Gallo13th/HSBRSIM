@@ -186,6 +186,8 @@ def build_net(hidden: int = 256, *, arch: str = "tiny", obs_floats: int = OBS_FL
             )
             self.policy_head = nn.Linear(int(hidden), self.n_actions)
             self.rank_head = nn.Linear(int(hidden), self.n_ranks)
+            # 价值头的梯度流回 trunk 的比例（同 entity，D-20261124-26）。只改反向；不是参数。
+            self.value_trunk_grad = 1.0
             # 动作序列辅助头（turn 内动作 multi-hot）：默认 None = 不构建、不计算
             self.seq_head = nn.Linear(int(hidden), self.n_actions) if seq_head else None
             # 卡牌身份头（分层 BC）：默认 None = 不构建、参数/checkpoint 不变
@@ -197,10 +199,15 @@ def build_net(hidden: int = 256, *, arch: str = "tiny", obs_floats: int = OBS_FL
                 nn.init.zeros_(self.card_head.bias)
             self.bc_card_dim = int(card_dim) if bc_card_head else 0
 
+        def _value_view(self, h):
+            """数值上就是 h；反向传回 trunk 的梯度乘 value_trunk_grad（默认 1.0：直接返回 h）。"""
+            vtg = float(self.value_trunk_grad)
+            return h if vtg == 1.0 else h.detach() + vtg * (h - h.detach())
+
         def forward(self, features, cards=None):  # cards 暂不编码（保留接口）
             x = self.norm(features)
             h = self.trunk(x)
-            return self.policy_head(h), self.rank_head(h)
+            return self.policy_head(h), self.rank_head(self._value_view(h))
 
         def forward_aux(self, features, cards=None, mask=None):
             """``(logits, rank_logits, None, seq_logits|None)``（tiny 无标量 value 头）。
@@ -211,7 +218,7 @@ def build_net(hidden: int = 256, *, arch: str = "tiny", obs_floats: int = OBS_FL
             x = self.norm(features)
             h = self.trunk(x)
             seq = None if self.seq_head is None else self.seq_head(h)
-            return self.policy_head(h), self.rank_head(h), None, seq
+            return self.policy_head(h), self.rank_head(self._value_view(h)), None, seq
 
         def forward_bc(self, features, cards=None, mask=None):
             """分层 BC 用的一次前向：``(policy_logits, card_logits|None)``。
