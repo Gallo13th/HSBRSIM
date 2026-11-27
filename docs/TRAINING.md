@@ -63,6 +63,10 @@ launcher 会先清掉 shell 里残留的 `HSBG_*` / `HSBRSIM_*`，再导出清�
 带曲线强制的另外三块（`…_turn.json`、`…_turnr.json`、`…_owned3.json`）都已停用：Σ(攻+血) 的强度信用四种记法全部停用（D-20261124-15 到 -18）。那份清单的默认预算是 100M decisions / 兜底 1080 分钟；30M 的块是 launcher 的覆盖。
 
 **评测编排的一次性脚本**（`/tmp/hsbrsim_lead/`，不入库）在 2026-11-27 犯过两处错，写新的时候要避开：函数只定义一次（同名函数后定义的盖住先定义的）；输出会被 `$(…)` 捕获的函数（取设备、取快照）不能往 stdout 打说明，要打就打到 stderr。另外训练期间的停法（熵的看门狗）要独立于阶梯：阶梯要等空闲的 GPU，一等就是几个小时。
+
+**换位去抖守卫（`--move-guard 1`）在 2026-11-27 之前于主训练路径里不生效**（lockstep / 逐局采集不向守卫报「执行了哪个动作」，
+只计数不拦截；只有串行采集与 `quality_monitor` 是对的）。D-20261124-23 的冒烟里查出来并修掉
+（`PPOSelfPlayPolicy.note_guard_execution`、`tests/test_move_guard_lockstep.py`）。此前没有哪份基线开着守卫，不受影响。
 **评测 `runs/pace1_30m`、`runs/pace1_100m`、`runs/pace1e4_100m`、`runs/pace2_30m` 这一类带硬行为改写的权重时必须带 `--manifest <那一臂的清单>`；`runs/pace2_30m` 还要透传 `--move-guard 1 --move-cap 3 --move-repeat-limit 2`（换位守卫是命令行参数，不在清单的环境变量白名单里；`eval_ladder.py` 会把不认识的参数原样透传给分片评测，面板记 `move_guard`，「行为改写」一行里写着「换位守卫 cap=3」）**（`eval_ladder.py` 会把它透传给
 分片评测；`eval_panel_sharded.py` 直接有这个参数）：分片评测会清掉继承的 `HSBG_*` / `HSBRSIM_*`，再套清单白名单
 （`child_env`），所以只在 shell 里 export 是没用的——2026-11-25 的第一次起点阶梯就是这样评成了不带强制的策略。

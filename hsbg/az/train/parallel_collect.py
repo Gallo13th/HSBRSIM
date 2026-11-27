@@ -123,7 +123,11 @@ def _one_game(model: Any, cfg: CollectConfig, gi: int, *, search_fn: Any,
                     if not (0 <= action < N_ACTIONS and bool(mask[action])):
                         illegal += 1
                         action = int(np.flatnonzero(mask)[0]) if mask.any() else 0
+                    _turn_pre = int(game.turn)
                     game.step(int(p), action)
+                    # 换位去抖守卫：靠「引擎真正执行了哪个动作」维护每回合的换位历史（守卫关着时是 no-op）
+                    policy.note_guard_execution(action, seat=int(p), turn=_turn_pre,
+                                                game_id=int(policy.game_id))
                     if shaper.enabled:
                         rec_prev = len(policy.records) - 1
                         phi_prev = phi_now
@@ -1002,7 +1006,12 @@ def collect_ppo_lockstep(model: Any, cfg: CollectConfig, *, eval_fn: Any,
             if not (0 <= a < N_ACTIONS and bool(mask[a])):
                 st["illegal"] += 1
                 a = int(np.flatnonzero(mask)[0]) if mask.any() else 0
+            _turn_pre = int(g.turn)
             g.step(seat, a)
+            # 换位去抖守卫：按本行自己的 game_id 报「引擎执行了这个动作」（守卫关着时是 no-op）。
+            # 这条主路径之前没有报，--move-guard 1 在训练里等于没开（D-20261124-23 的冒烟）。
+            policy.note_guard_execution(a, seat=seat, turn=_turn_pre,
+                                       game_id=int(st["gid"]))
             st["steps"] += 1
             st["decisions"] += 1
             if _curr_mult != 1.0:

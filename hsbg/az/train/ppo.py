@@ -4513,6 +4513,22 @@ class PPOSelfPlayPolicy(Policy):
             self._capture.post_step(game, int(seat), int(action), accepted=True,
                                     game_id=gid)
 
+    def note_guard_execution(self, action: Any, *, seat: int = 0,
+                             turn: Optional[int] = None,
+                             game_id: Optional[int] = None) -> None:
+        """只给换位去抖守卫报「引擎执行了这个动作」（lockstep / 逐局采集在 ``game.step`` 之后调用）。
+
+        守卫靠这份执行记录维护每回合的换位历史（撤销 / 重复 / 每回合上限）。串行采集与
+        ``quality_monitor`` 走 :meth:`note_execution`；主训练路径（lockstep、进程池）之前没有报，
+        ``--move-guard 1`` 在训练里等于没开——采集 meta 里 ``move_guard_decisions`` 等于全部决策、
+        其余计数全是 0（D-20261124-23 的冒烟里查出来的）。只通知守卫，不动流派 / 升本偏置的历史
+        （它们在 lockstep 下一直不记，默认路径逐位不变）。守卫关着时是 no-op。
+        """
+        if self._guard is None:
+            return
+        gid = int(self.game_id if game_id is None else game_id)
+        self._guard.note_action(action, game_id=gid, seat=int(seat), turn=turn)
+
     def finalize_capture(self, game: Any, seat: int, *, rank: int = 0,
                          terminated: bool = True, truncated: bool = False,
                          game_id: Optional[int] = None) -> None:
