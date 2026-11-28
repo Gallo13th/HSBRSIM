@@ -782,9 +782,10 @@ def test_pace1_vtg_cont_manifest_differs_from_vtg_by_the_anneal_length_only(mani
         assert baseline.check(doc, {}, hashes=True) == []
 
 
-def test_pace1_vtg_cont_lr30_manifest_differs_from_cont_by_lr_only(manifest):
-    """ratchet_pace1_vtg_cont_lr30（D-20261128-02）：与 ratchet_pace1_vtg_cont 只差 --lr（1e-5 → 3e-5）；同一个起点
-    （D-26 的 60M 权重 + trainer 状态）、退火长度（435）、世界、曲线、不许换位、累积都不变；参照同续跑。"""
+def test_pace1_vtg_cont_lr30_manifest_differs_from_cont_by_the_base_lr_only(manifest):
+    """ratchet_pace1_vtg_cont_lr30（D-20261128-02）：与 ratchet_pace1_vtg_cont 只差 --lr 与 --resume-lr（1e-5 → 3e-5；带着
+    trainer 状态时生效的是后者）；同一个起点（D-26 的 60M 权重 + trainer 状态）、退火长度（435）、世界、曲线、不许换位、累积都不变；
+    参照同续跑。"""
     from scripts import build_relative_manifest as BRM
     names = ("ratchet_pace1_vtg_cont", "ratchet_pace1_vtg_cont_lr30")
     paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
@@ -794,10 +795,11 @@ def test_pace1_vtg_cont_lr30_manifest_differs_from_cont_by_lr_only(manifest):
     for v in names:
         assert BRM.build(variant=v) == docs[v]
     rc = {v: d["recipe"]["command"] for v, d in docs.items()}
-    assert set(baseline.diff_flags(rc["ratchet_pace1_vtg_cont"], rc["ratchet_pace1_vtg_cont_lr30"])) == {"--lr"}
+    assert set(baseline.diff_flags(rc["ratchet_pace1_vtg_cont"], rc["ratchet_pace1_vtg_cont_lr30"])) == {"--lr", "--resume-lr"}
     get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
     t = rc["ratchet_pace1_vtg_cont_lr30"]
     assert get(t, "--lr") == ["3e-5"] and get(rc["ratchet_pace1_vtg_cont"], "--lr") == ["1e-5"]
+    assert get(t, "--resume-lr") == ["3e-5"] and get(rc["ratchet_pace1_vtg_cont"], "--resume-lr") is None
     for flag in ("--value-trunk-grad", "--accum-iters", "--max-updates", "--resume-schedule-updates", "--entropy-coef",
                  "--move-guard", "--move-cap", "--human-board-strength-table", "--forced-upgrade", "--games"):
         assert get(t, flag) == get(rc["ratchet_pace1_vtg_cont"], flag)
@@ -808,6 +810,7 @@ def test_pace1_vtg_cont_lr30_manifest_differs_from_cont_by_lr_only(manifest):
     assert "--move-guard 1 --move-cap 0" in lad["args"]
     assert "--compare runs/eval_v2/pace1vtg_final_latehuman_rp3/ladder.json" in lad["args"]
     assert any("TS" in n and "trainer 状态" in n for n in doc["notes"])
+    assert any("--resume-lr" in n and "不生效" in n for n in doc["notes"])            # 续训时 --lr 不生效：换基准的是 --resume-lr
     assert any("0.03" in n and "步后 KL" in n for n in doc["notes"])                    # 这一看门狗的 KL 阈值随学习率的平方放大
     if _relative_files_present(doc):
         assert baseline.check(doc, {}, hashes=True) == []

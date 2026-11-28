@@ -444,15 +444,27 @@ class PPOTrainer:
         self.updates = int(state.get("updates", 0))
         self.extra = dict(state.get("extra") or {})
 
-    def reschedule(self, max_updates: int) -> Dict[str, Any]:
-        """续训时把学习率退火所用的步数换成新的：基准学习率、已经走过的步数、Adam 的状态都不变，只换 ``max_updates``。
-        默认不调用——从 trainer.pt 恢复的块沿用它自己存的调度（旧块的 ``max_updates`` 走满后学习率停在
-        ``lr_min_ratio`` 上；要接着长跑就得把这一段拉长）。返回换前换后的学习率。"""
+    def reschedule(self, max_updates: Optional[int] = None,
+                   base_lr: Optional[float] = None) -> Dict[str, Any]:
+        """续训时换学习率的调度：``max_updates`` 换退火所用的步数、``base_lr`` 换基准学习率（都不给就没有变化）。
+        已经走过的步数、Adam 的状态不变。默认不调用——从 trainer.pt 恢复的块沿用它自己存的调度（旧块的
+        ``max_updates`` 走满后学习率停在 ``lr_min_ratio`` 上；要接着长跑就得把这一段拉长）。
+
+        **``--lr`` 在续训时不生效**：优化器里存着原来的基准学习率，这里的 ``base_lr`` 才是换它的入口
+        （D-20261128-02：第一次起学习率 ×3 的臂时 ``--lr 3e-5`` 被静默忽略，起出来的是续跑的副本）。
+        返回换前换后的学习率与基准。"""
         torch = _torch()
         last = int(self.scheduler.last_epoch)
+        if base_lr is not None:
+            base_lr = float(base_lr)
+            if not (base_lr > 0.0):
+                raise ValueError(f"base_lr 必须为正，得到 {base_lr}")
+            for group in self.optimizer.param_groups:
+                group["initial_lr"] = base_lr
         base = [float(g.get("initial_lr", g["lr"])) for g in self.optimizer.param_groups]
         before = float(self.optimizer.param_groups[0]["lr"])
-        self.max_updates = max(1, int(max_updates))
+        if max_updates is not None:
+            self.max_updates = max(1, int(max_updates))
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(
             self.optimizer,
             lr_lambda=lambda step: max(
@@ -465,7 +477,7 @@ class PPOTrainer:
         self.scheduler._last_lr = list(lrs)
         for group, lr in zip(self.optimizer.param_groups, lrs):
             group["lr"] = float(lr)
-        return {"max_updates": int(self.max_updates), "last_epoch": last,
+        return {"max_updates": int(self.max_updates), "last_epoch": last, "base_lr": base[0],
                 "lr_before": before, "lr_after": float(lrs[0])}
 
     def save(self, path: str) -> str:

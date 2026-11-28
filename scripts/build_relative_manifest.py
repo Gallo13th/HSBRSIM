@@ -504,16 +504,24 @@ DIFF_PACE1_VTG_CONT: Dict[str, Dict[str, Any]] = {
 
 #: ``ratchet_pace1_vtg_cont_lr30``（D-20261128-02）：与 ``ratchet_pace1_vtg_cont`` 同一个起点（D-20261124-26 的 60M 权重 + trainer 状态）、
 #: 同一份配方，只把基准学习率从 1e-5 提到 3e-5（退火的形状不变：435 步退到一半，已走 138 步 → 起点 2.52e-5、块末 1.5e-5）。
-#: 问的是慢的这一段是不是「位移限速」：策略拿到 trunk 之后慢的阶段每个真实的步的步后 KL 只有 2e-4–1e-3（D-26 的 30M 处：
-#: 75 步、中位 6.8e-4、累计 0.124 nats），10M → 30M 的 L50 涨了 0.027（头 5 步拿到约八成的进步）；如果进步跟着位移走，
-#: 学习率 ×3 就是速度 ×3。
+#: 问的是慢的这一段是不是「位移限速」：慢的阶段每个真实的步的步后 KL 只有 2e-4–1e-3（D-26 的 30M 处：
+#: 75 步、中位 6.8e-4、累计 0.124 nats），而进步与累计的步后 KL 成比例（10M → 30M 是 ΔL50 +0.078 / ΔKL 0.055，
+#: 30M → 60M 是 +0.059 / 0.041：log2 每 nat 约 1.4）。KL 与学习率的平方成正比：学习率 ×3 就是每一步的 KL ×9。
 DIFF_PACE1_VTG_CONT_LR30: Dict[str, Dict[str, Any]] = {
     **DIFF_PACE1_VTG_CONT,
     "--lr": {
         "new": ["3e-5"],
         "why": "基准学习率 1e-5 → 3e-5，其余与续跑逐项相同（退火：435 步退到一半，已走 138 步 → 起点 2.52e-5、块末 1.5e-5）。"
                "慢的阶段每个真实的步的步后 KL 只有 2e-4–1e-3：同样的方向、3 倍的步子。D-20261124-26 起块时把 3e-5 降到 1e-5 "
-               "是因为头几步在 3e-5 下一步就会越过 0.012；那几步已经走完，这一臂是从 138 步之后起",
+               "是因为头几步在 3e-5 下一步就会越过 0.012；那几步已经走完，这一臂是从 138 步之后起。"
+               "带着 trainer 状态续训时这一个参数本身不生效（见 --resume-lr），带着它只是让回显与真实的学习率一致",
+    },
+    "--resume-lr": {
+        "new": ["3e-5"],
+        "why": "只在 --trainer-state 非空时有意义：读入 trainer.pt 之后把基准学习率换成 3e-5（已走的步数、退火的形状、Adam 的状态不变；"
+               "scripts/train_entity_sync.py、PPOTrainer.reschedule(base_lr=…)）。续训时优化器里存着原来的基准学习率，"
+               "--lr 会被静默忽略——2026-11-28 14:31 第一次起这一臂时就是这样：日志里是 lr 5e-06 → 8.41e-06，起出来的是续跑的副本，"
+               "两分钟后停掉（runs/_aborted_contlr30_lr_ignored）",
     },
 }
 
@@ -1169,7 +1177,9 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
         "status": "待启动：D-20261128-01 的续跑让出 trainer 之后起；读数的点在 +20M / +60M / +120M，+20M 与续跑的 +20M 配对",
         "notes": [
             "**必须带 TS 起**（launcher 的 TS=runs/pace1vtg_60m/trainer.pt、CK=runs/pace1vtg_60m/model.pt）：不带 trainer 状态的话 "
-            "--resume-schedule-updates 会报错退出",
+            "--resume-schedule-updates 与 --resume-lr 会报错退出",
+            "**续训时 --lr 不生效**（优化器里存着原来的基准学习率）：换基准的是 --resume-lr 3e-5；起块后核对 [trainer] 这一行必须是 "
+            "「基准学习率改为 3e-05 … lr 5e-06 → 2.52e-05」——14:31 第一次起的时候只有 --lr，日志里是 lr → 8.41e-06（续跑的副本）",
             "退火：基准学习率 3e-5、已走 138 步不变，换成 435 步退到一半——续跑起点 lr 2.52e-5，块末 1.5e-5"
             "（对照臂 ratchet_pace1_vtg_cont 是 8.41e-6 → 5e-6；两臂只差这一个数）",
             "步后 KL 与学习率的平方成正比：这一臂的看门狗里步后 KL 的阈值取 0.03（对照臂是 0.012）；头几步在 1e-2 上下是预期的",
@@ -1178,7 +1188,8 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_vtg_cont_lr30.json（eval_ladder 透传给分片评测；"
             "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）并透传 --move-guard 1 --move-cap 0（守卫是命令行参数，"
             "不在清单的环境变量白名单里；清单的 ladder.args 里带着）",
-            "与 ratchet_pace1_vtg_cont 只差 --lr（1e-5 → 3e-5）；被推迟的 iteration 没有步后 KL，读 KL 只看真的走了步的 iteration",
+            "与 ratchet_pace1_vtg_cont 只差 --lr 与 --resume-lr（都是 1e-5 → 3e-5；带着 trainer 状态时生效的是后者）；"
+            "被推迟的 iteration 没有步后 KL，读 KL 只看真的走了步的 iteration",
         ],
         "ladder": {
             "script": "scripts/eval_ladder.py",

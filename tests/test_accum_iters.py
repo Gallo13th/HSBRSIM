@@ -160,7 +160,7 @@ def test_training_entry_exposes_the_flag():
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "train_entity_sync.py"), "--help"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-2000:]
-    assert "--accum-iters" in r.stdout and "--resume-schedule-updates" in r.stdout
+    assert "--accum-iters" in r.stdout and "--resume-schedule-updates" in r.stdout and "--resume-lr" in r.stdout
 
 
 def test_reschedule_changes_only_the_anneal_length():
@@ -182,8 +182,8 @@ def test_reschedule_changes_only_the_anneal_length():
     opt_state = {k: {kk: (vv.clone() if hasattr(vv, "clone") else vv) for kk, vv in v.items()}
                  for k, v in tr.optimizer.state_dict()["state"].items()}
     info = tr.reschedule(435)
-    assert info == {"max_updates": 435, "last_epoch": 3, "lr_before": lr0,
-                   "lr_after": 1e-5 * (1.0 - 0.5 * 3.0 / 435.0)}
+    assert info == {"max_updates": 435, "last_epoch": 3, "base_lr": 1e-5, "lr_before": lr0,
+                    "lr_after": 1e-5 * (1.0 - 0.5 * 3.0 / 435.0)}
     assert float(tr.optimizer.param_groups[0]["lr"]) == info["lr_after"]
     assert tr.scheduler.base_lrs == [1e-5] and int(tr.scheduler.last_epoch) == 3
     for k, v in tr.optimizer.state_dict()["state"].items():                            # Adam 的状态没动
@@ -200,4 +200,48 @@ def test_reschedule_changes_only_the_anneal_length():
         assert tr3.max_updates == 435 and int(tr3.scheduler.last_epoch) == 4
         assert float(tr3.optimizer.param_groups[0]["lr"]) == float(tr.optimizer.param_groups[0]["lr"])
         assert PPOTrainer.load(_model(), path, config=cfg, device="cpu").reschedule(870)["lr_after"] > st["lr"]
+
+
+def test_reschedule_can_override_the_base_lr_on_resume():
+    """续训时换基准学习率（``--resume-lr``，D-20261128-02）：``--lr`` 在带着 trainer 状态续训时不生效——优化器里存着
+    原来的基准（第一次起学习率 ×3 的臂时 ``--lr 3e-5`` 被静默忽略，起出来的是续跑的副本）。``reschedule(base_lr=…)``
+    换掉基准，已走的步数、退火的形状、Adam 的状态不变；不带 ``max_updates`` 时沿用存下来的调度。"""
+    import tempfile
+    from hsbg.az.train.ppo_trainer import PPOTrainer
+    model = _model()
+    cfg = PPOConfig(lr=1e-5, epochs=1, minibatch=64, entropy_coef=0.0, log_every=0, device="cpu",
+                    post_step_kl_samples=16, accum_iters=3)
+    tr = PPOTrainer(model, cfg, lr_min_ratio=0.5, max_updates=135)
+    batches = _batches(model, seeds=tuple(range(1, 15)))
+    for i in range(0, 9, 3):                             # 3 个真实的步（D-26 跑满 60M 时的样子：138 步、lr 退到一半）
+        tr.update(batches[i]); tr.update(batches[i + 1]); tr.update(batches[i + 2])
+    before_state = copy.deepcopy(tr.optimizer.state_dict()["state"])
+    with tempfile.TemporaryDirectory() as d:
+        path = tr.save(os.path.join(d, "trainer.pt"))
+        fresh = PPOTrainer(model, cfg, lr_min_ratio=0.5, max_updates=135)               # 模拟 --lr 3e-5 的新进程：
+        fresh.optimizer.param_groups[0]["lr"] = 3e-5                                    # optimizer.load_state_dict 会把
+        fresh.load_state_dict(tr.state_dict())                                          # 存下来的 lr 与 initial_lr 盖回去
+        assert float(fresh.optimizer.param_groups[0]["lr"]) == float(tr.optimizer.param_groups[0]["lr"]) < 1e-5
+        info = fresh.reschedule(435, base_lr=3e-5)                                      # --resume-schedule-updates 435 --resume-lr 3e-5
+        want = 3e-5 * (1.0 - 0.5 * 3.0 / 435.0)
+        assert info["base_lr"] == 3e-5 and info["max_updates"] == 435 and info["last_epoch"] == 3
+        assert abs(info["lr_after"] - want) < 1e-15 and info["lr_before"] == float(tr.optimizer.param_groups[0]["lr"])
+        assert fresh.scheduler.base_lrs == [3e-5] and float(fresh.optimizer.param_groups[0]["initial_lr"]) == 3e-5
+        assert int(fresh.scheduler.last_epoch) == 3
+        for k, v in fresh.optimizer.state_dict()["state"].items():                       # Adam 的状态没动
+            for kk, vv in v.items():
+                assert torch.equal(vv, before_state[k][kk]) if hasattr(vv, "clone") else vv == before_state[k][kk]
+        path2 = fresh.save(os.path.join(d, "trainer2.pt"))
+        again = PPOTrainer.load(_model(), path2, config=cfg, device="cpu")               # 存下来再读回：新基准跟着走
+        assert abs(float(again.optimizer.param_groups[0]["lr"]) - want) < 1e-15 and again.scheduler.base_lrs == [3e-5]
+        info2 = again.reschedule(base_lr=3e-5)                                          # 只给 base_lr：调度沿用 435
+        assert info2["max_updates"] == 435 and abs(info2["lr_after"] - want) < 1e-15
+        again.update(batches[9]); again.update(batches[10])
+        st = again.update(batches[11])
+        assert st["optimizer_stepped"] is True and abs(st["lr"] - 3e-5 * (1.0 - 0.5 * 4.0 / 435.0)) < 1e-15
+        with pytest.raises(ValueError):
+            again.reschedule(base_lr=0.0)
+        # 只换基准、不换退火长度：沿用存下来的 135
+        only_lr = PPOTrainer.load(_model(), path, config=cfg, device="cpu").reschedule(base_lr=3e-5)
+        assert only_lr["max_updates"] == 135 and abs(only_lr["lr_after"] - 3e-5 * (1.0 - 0.5 * 3.0 / 135.0)) < 1e-15
 

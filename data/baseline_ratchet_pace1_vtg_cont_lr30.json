@@ -5,13 +5,14 @@
  "summary": "与 ratchet_pace1_vtg_cont 同一个起点（D-20261124-26 跑满 60M 的权重 + trainer 状态）、同一份配方，从那里再跑 120M，只把基准学习率从 1e-5 提到 3e-5（退火的形状不变：435 步退到一半 → 起点 2.52e-5、块末 1.5e-5）。问的是慢的这一段是不是位移限速：是的话学习率 ×3 就是速度 ×3（D-20261128-02）",
  "decision": "docs/DECISIONS.md D-20261128-02（本清单与预注册）、D-20261128-01（同起点的续跑 = 对照臂）、D-20261124-26（配方与 10M / 30M / 60M 的读数）",
  "notes": [
-  "**必须带 TS 起**（launcher 的 TS=runs/pace1vtg_60m/trainer.pt、CK=runs/pace1vtg_60m/model.pt）：不带 trainer 状态的话 --resume-schedule-updates 会报错退出",
+  "**必须带 TS 起**（launcher 的 TS=runs/pace1vtg_60m/trainer.pt、CK=runs/pace1vtg_60m/model.pt）：不带 trainer 状态的话 --resume-schedule-updates 与 --resume-lr 会报错退出",
+  "**续训时 --lr 不生效**（优化器里存着原来的基准学习率）：换基准的是 --resume-lr 3e-5；起块后核对 [trainer] 这一行必须是 「基准学习率改为 3e-05 … lr 5e-06 → 2.52e-05」——14:31 第一次起的时候只有 --lr，日志里是 lr → 8.41e-06（续跑的副本）",
   "退火：基准学习率 3e-5、已走 138 步不变，换成 435 步退到一半——续跑起点 lr 2.52e-5，块末 1.5e-5（对照臂 ratchet_pace1_vtg_cont 是 8.41e-6 → 5e-6；两臂只差这一个数）",
   "步后 KL 与学习率的平方成正比：这一臂的看门狗里步后 KL 的阈值取 0.03（对照臂是 0.012）；头几步在 1e-2 上下是预期的",
   "--value-trunk-grad 不是参数、不进 model.pt / trainer.pt：续训时要重新给（清单里带着），否则回到默认的 1（现状）",
   "前向逐位不变：评测这一臂的权重不需要 --value-trunk-grad（只需要 --manifest 带强制升本的曲线）",
   "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_vtg_cont_lr30.json（eval_ladder 透传给分片评测；分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）并透传 --move-guard 1 --move-cap 0（守卫是命令行参数，不在清单的环境变量白名单里；清单的 ladder.args 里带着）",
-  "与 ratchet_pace1_vtg_cont 只差 --lr（1e-5 → 3e-5）；被推迟的 iteration 没有步后 KL，读 KL 只看真的走了步的 iteration"
+  "与 ratchet_pace1_vtg_cont 只差 --lr 与 --resume-lr（都是 1e-5 → 3e-5；带着 trainer 状态时生效的是后者）；被推迟的 iteration 没有步后 KL，读 KL 只看真的走了步的 iteration"
  ],
  "variant": "ratchet_pace1_vtg_cont_lr30",
  "status": "待启动：D-20261128-01 的续跑让出 trainer 之后起；读数的点在 +20M / +60M / +120M，+20M 与续跑的 +20M 配对",
@@ -52,7 +53,7 @@
      "new": [
       "3e-5"
      ],
-     "why": "基准学习率 1e-5 → 3e-5，其余与续跑逐项相同（退火：435 步退到一半，已走 138 步 → 起点 2.52e-5、块末 1.5e-5）。慢的阶段每个真实的步的步后 KL 只有 2e-4–1e-3：同样的方向、3 倍的步子。D-20261124-26 起块时把 3e-5 降到 1e-5 是因为头几步在 3e-5 下一步就会越过 0.012；那几步已经走完，这一臂是从 138 步之后起",
+     "why": "基准学习率 1e-5 → 3e-5，其余与续跑逐项相同（退火：435 步退到一半，已走 138 步 → 起点 2.52e-5、块末 1.5e-5）。慢的阶段每个真实的步的步后 KL 只有 2e-4–1e-3：同样的方向、3 倍的步子。D-20261124-26 起块时把 3e-5 降到 1e-5 是因为头几步在 3e-5 下一步就会越过 0.012；那几步已经走完，这一臂是从 138 步之后起。带着 trainer 状态续训时这一个参数本身不生效（见 --resume-lr），带着它只是让回显与真实的学习率一致",
      "kind": "changed"
     },
     {
@@ -322,6 +323,15 @@
       "435"
      ],
      "why": "只在 --trainer-state 非空时有意义：读入 trainer.pt 之后把退火所用的步数换成 435（scripts/train_entity_sync.py、PPOTrainer.reschedule；默认 0 = 沿用 trainer.pt 里存的调度）",
+     "kind": "added"
+    },
+    {
+     "flag": "--resume-lr",
+     "old": null,
+     "new": [
+      "3e-5"
+     ],
+     "why": "只在 --trainer-state 非空时有意义：读入 trainer.pt 之后把基准学习率换成 3e-5（已走的步数、退火的形状、Adam 的状态不变；scripts/train_entity_sync.py、PPOTrainer.reschedule(base_lr=…)）。续训时优化器里存着原来的基准学习率，--lr 会被静默忽略——2026-11-28 14:31 第一次起这一臂时就是这样：日志里是 lr 5e-06 → 8.41e-06，起出来的是续跑的副本，两分钟后停掉（runs/_aborted_contlr30_lr_ignored）",
      "kind": "added"
     }
    ],
@@ -1054,7 +1064,9 @@
    "--accum-iters",
    "4",
    "--resume-schedule-updates",
-   "435"
+   "435",
+   "--resume-lr",
+   "3e-5"
   ],
   "args": {
    "checkpoint": "runs/b15_16m_frozen_league_110_anchor0/eval/ckpt_020020446.pt",
@@ -1355,7 +1367,8 @@
    "frozen_seats_use_checkpoint": 0,
    "value_trunk_grad": 1.5e-05,
    "accum_iters": 4,
-   "resume_schedule_updates": 435
+   "resume_schedule_updates": 435,
+   "resume_lr": 3e-05
   },
   "allowed_overrides": [
    "--checkpoint",
