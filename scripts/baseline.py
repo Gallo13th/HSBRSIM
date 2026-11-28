@@ -8,13 +8,14 @@
 - ``check``：校验清单里各文件的 sha256，并确认渲染结果与清单命令只差允许的参数；
 - ``env``：输出训练期环境变量（launcher 直接 source 这份输出）。
 
-派生的清单（如 ``data/baseline_relative_world.json``）用 ``--manifest`` 指定，规则相同。
+另有一份清单时用 ``--manifest`` 指定，规则相同（2026-11-28 起仓库里只有 SOTA 这一份：试跑臂的派生清单已删，
+见 ``docs/DECISIONS.md``）。
 
 用法::
 
     python scripts/baseline.py check                 # 哈希 + 命令一致性
     python scripts/baseline.py check --no-hashes     # 只查命令一致性
-    python scripts/baseline.py check --manifest data/baseline_relative_world.json
+    python scripts/baseline.py check --manifest <另一份清单.json>
     python scripts/baseline.py render --json --out runs/x --seed 99993
     python scripts/baseline.py env
 """

@@ -1,4 +1,4 @@
-# docs 索引（2026-11-23 基线重置后）
+# docs 索引（2026-11-28 项目暂停时）
 
 > 规则：本目录只放**当前有效**的文档；已被新结论取代或一次性完成的报告在 [`_history/`](_history/README.md)，**不删除**。
 > 根级契约见 [`../AGENTS.md`](../AGENTS.md)、[`../README.md`](../README.md)。历史文档描述的是成文时的状态，
@@ -8,7 +8,8 @@
 
 1. [CURRENT_STATE.md](CURRENT_STATE.md) —— **唯一现状来源**：基线是什么、怎么来的、门禁状态、未决风险。
 2. [TRAINING.md](TRAINING.md) —— 训练一块、判定 SOTA 的操作指南。
-3. [DECISIONS.md](DECISIONS.md) —— 配方决策流水（最近一条是 D-20261123-06）。
+3. [DECISIONS.md](DECISIONS.md) —— 决定与结论：2026-11-28 的精简版（暂停时的状态、量到的事实、关掉的路、从哪里接）；
+   带预注册与逐步读数的全文在 [`_history/DECISIONS_full_2026-11-28.md`](_history/DECISIONS_full_2026-11-28.md)。
 4. [ROADMAP.md](ROADMAP.md) —— 工作顺序与判据。
 5. [RL_FORMALIZATION.md](RL_FORMALIZATION.md) —— **形式化定义与数学推导**：随机性的结构、策略梯度与方差、评测统计、
    GRPO 一族的适用性、候选训练方案及其判据。讨论训练方案前先读它。

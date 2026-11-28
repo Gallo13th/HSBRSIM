@@ -12,10 +12,13 @@ TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
 
 **当前基线是纯 PPO**（没有搜索，也不是 8 座自对弈）：单个 learner，对手是 2 席网络席位（名义上是冻结
 checkpoint，实际从第 2 个 iteration 起每回合只按 EndTurn，等于空壳）加 5 席人类盘面注入，奖励只有终局名次。
-每块 10M decisions；是否刷新 SOTA 由留出集上的同 seed 配对面板决定（协议 v2）。
+每块 10M decisions；是否刷新 SOTA 由留出集上的同 seed 配对面板决定（协议 v2），绝对进度看修正口径的 7 席人类阶梯。
+
+**项目于 2026-11-28 暂停。** 暂停时的结论、量到的事实与「从哪里接」见 [`docs/DECISIONS.md`](docs/DECISIONS.md)。
 
 - SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，留出集 7,680 局 rank 4.523 ± 0.023，
-  固定阶梯 `L50 = 0.97`（旧协议的 320 局面板是 4.4875，只用于核对基线清单）。
+  固定阶梯 `L50 = 0.97`；主尺子（修正口径的 7 席人类阶梯）上 `L50 = 0.536`。
+  （旧协议的 320 局面板是 4.4875，只用于核对基线清单。）
 - 配方固化在 `data/baseline_sota.json`，训练入口 `scripts/train_baseline.sh`，
   判定面板 `scripts/eval_panel_sharded.py`，进度尺子 `scripts/eval_ladder.py`。
 
@@ -85,7 +88,7 @@ python scripts/run_tavernbench.py --check
 python scripts/baseline.py check
 ```
 
-当前门禁不是全绿：Rust 0 项失败；有 18 项 pytest 失败早于 2026-11-23 的清理或与其无关，清单见
+当前门禁不是全绿：Rust 0 项失败；有 17 项 pytest 失败早于 2026-11-23 的清理或与其无关，清单见
 [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md)。`cargo test` 必须带 `--no-fail-fast`，否则看不到失败的套件之后的结果。
 
 ## 文档
@@ -94,7 +97,7 @@ python scripts/baseline.py check
 
 - [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md) —— **唯一现状来源**（基线、门禁、未决风险）
 - [`docs/TRAINING.md`](docs/TRAINING.md) —— 训练与评测的操作指南
-- [`docs/DECISIONS.md`](docs/DECISIONS.md) —— 配方决策流水
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) —— 决定与结论（2026-11-28 的精简版；全文与试跑臂的读数在 `docs/_history/`）
 
 其余：[`docs/README.md`](docs/README.md)（索引）、[`docs/ROADMAP.md`](docs/ROADMAP.md)（待办与判据）、
 [`AGENTS.md`](AGENTS.md)（协作契约）、[`docs/_history/`](docs/_history/README.md)（历史报告，含已否决线路的结论）。

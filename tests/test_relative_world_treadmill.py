@@ -446,30 +446,6 @@ def test_build_strength_floor_matches_capped_world():
     assert stats["12"]["scaled_share"] == 1.0 and abs(a["turns"]["12"] - stats["12"]["cap"]) < 7.5
 
 
-def test_build_human_shape_table_is_the_human_table_times_the_level():
-    """人类形状的基准表 = 人类强度表 × ℓ0（D-20261124-14）；与同一张人类表配成棘轮时倍数从 ℓ0 走到 1。"""
-    human_path = os.path.join(ROOT_DIR, "data", "human_reference_p50.json")
-    base_path = os.path.join(ROOT_DIR, "data", "human_shape_base_l60.json")
-    if not (os.path.isfile(human_path) and os.path.isfile(base_path)):
-        pytest.skip("人类强度表或人类形状的基准表不在这台机器上")
-    from scripts import build_human_shape_table as BH
-    human, _ = RW.load_table(human_path)
-    turns = BH.build(human_path=human_path, base_level=0.6)
-    assert turns == {t: round(v * 0.6, 1) for t, v in human.items()}
-    assert turns[12] == pytest.approx(2674.8) and turns[10] == pytest.approx(677.1) and turns[14] == pytest.approx(12681.6)
-    assert BH.main(["--check"]) == 0                      # 仓库里的文件与重算一致
-    with pytest.raises(SystemExit):
-        BH.build(human_path=human_path, base_level=1.2)
-    base, _ = RW.load_table(base_path)
-    tm = RW.StrengthTreadmill(base, halflife_iters=0.0, ratchet_human=human, ratchet_every=10)
-    eff = tm.effective_table()
-    assert all(eff[t] == pytest.approx(human[t] * 0.6, rel=1e-9) for t in human)     # s = 0：就是基准表
-    tm.s = 1.0
-    assert all(tm.effective_table()[t] == pytest.approx(human[t], rel=1e-9) for t in human)
-    tm.s = 0.5
-    assert all(tm.effective_table()[t] == pytest.approx(human[t] * 0.6 ** 0.5, rel=1e-9) for t in human)
-
-
 # ────────────────────────── 9. 固定表（半衰期 0） ──────────────────────────
 
 

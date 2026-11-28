@@ -1994,7 +1994,7 @@ def main() -> int:
                          "\"0:p75,20M:p90\"；取值 auto/p50/p75/p90/max；空=用固定 "
                          "--human-board-sample（默认不爬坡）")
     # ---- 相对对手世界（docs/DECISIONS.md D-20261124-05）：全部默认关闭 = 旧路径逐位不变 ----
-    #     清单：data/baseline_relative_world.json。库：hsbg/az/train/relative_world.py。
+    #     库：hsbg/az/train/relative_world.py；SOTA 的配方不打开这些参数。
     ap.add_argument("--human-board-split", default="",
                     help="人类盘面库的 split 筛选，逗号分隔（如 train,calibration；空=不筛选）。"
                          "评测盘面（evaluation）由此与训练盘面分离；只在 --lockstep 1 的进程池路径生效")

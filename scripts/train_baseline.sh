@@ -10,7 +10,7 @@
 #   bash scripts/train_baseline.sh --check            # 校验清单哈希与命令一致性，不训练
 #   bash scripts/train_baseline.sh --dry-run          # 只打印环境变量与最终命令
 #   OUT=runs/b15_block3 SEED=99993 bash scripts/train_baseline.sh
-#   MANIFEST=data/baseline_relative_world.json OUT=runs/rw_w1 SEED=... bash scripts/train_baseline.sh
+#   MANIFEST=<清单路径> OUT=runs/<块名> SEED=... bash scripts/train_baseline.sh   # 另有一份清单时
 #
 # 可覆盖的块级参数（其余参数一律取基线值，改不了）：
 #   OUT（必填）      输出目录

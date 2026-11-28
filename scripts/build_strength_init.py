@@ -19,8 +19,8 @@
 - 这是旧封顶世界里量到的 learner 强度，只当起点用，不是「对手应该多强」的结论。
 
 只记在这里的实测备注（2026-11-24，SOTA、GPU、seed 5150；**不在** ``meta`` 里——
-``data/relative_world_init_table.json`` 的 sha256 已被 ``data/baseline_relative_world.json`` 钉住，
-重新生成会改写 ``created_at`` 从而改变哈希，要改 meta 得同步刷新那份清单）：
+``tests/test_relative_world.py`` 按内容核对 ``data/relative_world_init_table.json``，
+重新生成会改写 ``created_at``，要重新生成时同步核对那条测试）：
 
 - 时点：面板的回合起点比跑步机量的回合末（EndTurn 那一刻）略高，32 局里逐回合中位数高 0–12%
   （回合结束 / 开始时的成长效果发生在最后一个决策之后）；
