@@ -1862,6 +1862,10 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--lr-min-ratio", type=float, default=0.1)
     ap.add_argument("--max-updates", type=int, default=100000)
+    # ── 续训时拉长学习率的退火（D-20261128-01；默认 0 = 沿用 trainer.pt 里的调度）──
+    ap.add_argument("--resume-schedule-updates", type=int, default=0,
+                    help="只在 --trainer-state 非空时有意义：把学习率退火到一半所用的步数换成这个值"
+                         "（基准学习率、已走的步数、Adam 的状态不变）。0 = 沿用 trainer.pt 里存的调度")
     ap.add_argument("--clip", type=float, default=0.2)
     ap.add_argument("--target-kl", type=float, default=0.05)
     ap.add_argument("--lam", type=float, default=0.95,
@@ -3683,6 +3687,13 @@ def main() -> int:
         trainer = PPOTrainer(model, p_cfg, lr_min_ratio=float(args.lr_min_ratio),
                              max_updates=int(args.max_updates), bc_pool=bc_pool,
                              dpo_pool=dpo_pool)
+    # ── 续训时拉长学习率的退火（D-20261128-01；默认 0 = 沿用 trainer.pt 里的调度）──────────
+    if int(getattr(args, "resume_schedule_updates", 0) or 0) > 0:
+        if not str(getattr(args, "trainer_state", "") or "").strip():
+            raise SystemExit("--resume-schedule-updates 只在 --trainer-state 非空（续训）时有意义；新块请用 --max-updates")
+        _rs = trainer.reschedule(int(args.resume_schedule_updates))
+        print(f"[trainer] 退火所用的步数改为 {_rs['max_updates']}（已走 {_rs['last_epoch']} 步）："
+              f"lr {_rs['lr_before']:.3g} → {_rs['lr_after']:.3g}", flush=True)
 
     # BC 池注入（CLI 已预加载/打印；trainer 若自己加载过则复用）
     if bc_enabled:

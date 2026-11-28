@@ -160,4 +160,44 @@ def test_training_entry_exposes_the_flag():
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "train_entity_sync.py"), "--help"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-2000:]
-    assert "--accum-iters" in r.stdout
+    assert "--accum-iters" in r.stdout and "--resume-schedule-updates" in r.stdout
+
+
+def test_reschedule_changes_only_the_anneal_length():
+    """续训时拉长退火（``--resume-schedule-updates``，D-20261128-01）：基准学习率、已走的步数、Adam 的状态不变；
+    不调用时从 trainer.pt 恢复的块沿用旧调度。"""
+    import tempfile
+    from hsbg.az.train.ppo_trainer import PPOTrainer
+    model = _model()
+    cfg = PPOConfig(lr=1e-5, epochs=1, minibatch=64, entropy_coef=0.0, log_every=0, device="cpu",
+                    post_step_kl_samples=16, accum_iters=3)
+    tr = PPOTrainer(model, cfg, lr_min_ratio=0.5, max_updates=135)
+    batches = _batches(model, seeds=tuple(range(1, 13)))
+    for i in range(0, 9, 3):
+        tr.update(batches[i]); tr.update(batches[i + 1]); st = tr.update(batches[i + 2])
+        assert st["optimizer_stepped"] is True
+    assert int(tr.scheduler.last_epoch) == 3
+    lr0 = float(tr.optimizer.param_groups[0]["lr"])
+    assert abs(lr0 - 1e-5 * (1.0 - 0.5 * 3.0 / 135.0)) < 1e-12
+    opt_state = {k: {kk: (vv.clone() if hasattr(vv, "clone") else vv) for kk, vv in v.items()}
+                 for k, v in tr.optimizer.state_dict()["state"].items()}
+    info = tr.reschedule(435)
+    assert info == {"max_updates": 435, "last_epoch": 3, "lr_before": lr0,
+                   "lr_after": 1e-5 * (1.0 - 0.5 * 3.0 / 435.0)}
+    assert float(tr.optimizer.param_groups[0]["lr"]) == info["lr_after"]
+    assert tr.scheduler.base_lrs == [1e-5] and int(tr.scheduler.last_epoch) == 3
+    for k, v in tr.optimizer.state_dict()["state"].items():                            # Adam 的状态没动
+        for kk, vv in v.items():
+            assert torch.equal(vv, opt_state[k][kk]) if hasattr(vv, "clone") else vv == opt_state[k][kk]
+    tr.update(batches[0]); tr.update(batches[1])                                      # 被推迟的步不推进调度器
+    assert int(tr.scheduler.last_epoch) == 3
+    st = tr.update(batches[2])
+    assert int(tr.scheduler.last_epoch) == 4 and st["optimizer_stepped"] is True
+    assert abs(st["lr"] - 1e-5 * (1.0 - 0.5 * 4.0 / 435.0)) < 1e-12
+    with tempfile.TemporaryDirectory() as d:
+        path = tr.save(os.path.join(d, "trainer.pt"))
+        tr3 = PPOTrainer.load(_model(), path, config=cfg, device="cpu")               # 默认：沿用存下来的调度
+        assert tr3.max_updates == 435 and int(tr3.scheduler.last_epoch) == 4
+        assert float(tr3.optimizer.param_groups[0]["lr"]) == float(tr.optimizer.param_groups[0]["lr"])
+        assert PPOTrainer.load(_model(), path, config=cfg, device="cpu").reschedule(870)["lr_after"] > st["lr"]
+

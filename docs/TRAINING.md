@@ -86,6 +86,9 @@ ladder.json / history.jsonl 试一次。第四处：`pkill -f` 的模式会匹�
 累加的缓冲不进 `trainer.pt`（半路崩了，这一组里已累加的梯度丢掉）。依据：不许换位时 768 局分成两半的可复现份额没有一致的方向
 （−0.66 / −0.53 / +0.54），3,072 局分成两半是 +0.80 / +0.63 / +0.75。D-20261124-26 取 K=4、`--max-updates 135`。
 读步后 KL 只看真的走了步的 iteration（`"post_step_kl" in epoch`）。
+**`--resume-schedule-updates N`**（D-20261128-01；默认 0 = 沿用 trainer.pt 里存的调度）：只在 `--trainer-state` 非空时有意义，
+读入之后把「学习率退火到一半所用的步数」换成 N（`PPOTrainer.reschedule`）——基准学习率、已走的步数、Adam 的状态不变。
+旧块走满 `max_updates` 之后学习率停在 `lr_min_ratio` 上，要带着优化器状态接着长跑就得拉长这一段。不带 TS 给它会报错退出。
 **评测这一臂的权重除了 `--manifest` 还要透传 `--move-guard 1 --move-cap 0`**，参照用带守卫的阶梯（`*_mg0/`）。
 
 **换位去抖守卫（`--move-guard 1`）在 2026-11-27 之前于主训练路径里不生效**（lockstep / 逐局采集不向守卫报「执行了哪个动作」，

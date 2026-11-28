@@ -444,6 +444,30 @@ class PPOTrainer:
         self.updates = int(state.get("updates", 0))
         self.extra = dict(state.get("extra") or {})
 
+    def reschedule(self, max_updates: int) -> Dict[str, Any]:
+        """续训时把学习率退火所用的步数换成新的：基准学习率、已经走过的步数、Adam 的状态都不变，只换 ``max_updates``。
+        默认不调用——从 trainer.pt 恢复的块沿用它自己存的调度（旧块的 ``max_updates`` 走满后学习率停在
+        ``lr_min_ratio`` 上；要接着长跑就得把这一段拉长）。返回换前换后的学习率。"""
+        torch = _torch()
+        last = int(self.scheduler.last_epoch)
+        base = [float(g.get("initial_lr", g["lr"])) for g in self.optimizer.param_groups]
+        before = float(self.optimizer.param_groups[0]["lr"])
+        self.max_updates = max(1, int(max_updates))
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(
+            self.optimizer,
+            lr_lambda=lambda step: max(
+                self.lr_min_ratio,
+                1.0 - (1.0 - self.lr_min_ratio) * float(step) / float(self.max_updates)),
+        )
+        self.scheduler.base_lrs = list(base)
+        self.scheduler.last_epoch = last
+        lrs = [float(b) * float(fn(last)) for b, fn in zip(base, self.scheduler.lr_lambdas)]
+        self.scheduler._last_lr = list(lrs)
+        for group, lr in zip(self.optimizer.param_groups, lrs):
+            group["lr"] = float(lr)
+        return {"max_updates": int(self.max_updates), "last_epoch": last,
+                "lr_before": before, "lr_after": float(lrs[0])}
+
     def save(self, path: str) -> str:
         import os
         torch = _torch()

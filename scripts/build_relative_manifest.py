@@ -38,7 +38,9 @@
   换位去抖守卫 + t9 及以前的对手换成人类中位数（``data/pace_stage2_base.json``）；从 D-20261124-22 在 30M 处的快照续训（D-20261124-23）。
 - ``ratchet_pace1_lr30_e0``（``data/baseline_ratchet_pace1_lr30_e0.json``，跑满 60M，两条预注册的读法都成立）：同上，只把熵系数取 0——
   late 阶梯 L50 0.3746 → 0.4748，每局换位 18.17、熵 0.508；拿掉熵奖励之后不再失控，但换位还是从 3 涨到 18（D-20261124-24）。
-- ``ratchet_pace1_vtg``（``data/baseline_ratchet_pace1_vtg.json``，待启动）：同上，把 trunk 让给策略——
+- ``ratchet_pace1_vtg_cont``（``data/baseline_ratchet_pace1_vtg_cont.json``，现行试跑）：同上，从 D-20261124-26 的 60M 处
+  带着 trainer 状态续跑 120M，只把学习率退火所用的步数拉长到 435（D-20261128-01）。
+- ``ratchet_pace1_vtg``（``data/baseline_ratchet_pace1_vtg.json``，跑满 60M 中）：同上，把 trunk 让给策略——
   ``--value-trunk-grad 1.5e-5``（价值项流回 trunk 的梯度乘 1.5e-5，策略占 trunk 梯度的 74%）+ 学习率 1e-5
   （策略拿到 trunk 之后同样一个 lr 的步子大两个数量级）+ 不许换位 + ``--accum-iters 4``（D-20261124-25 的事实、
   D-20261124-26 的预注册）。
@@ -478,6 +480,23 @@ DIFF_PACE1_VTG: Dict[str, Dict[str, Any]] = {
                "数量级（符号步的 KL：只动 trunk 0.10–0.17，只动头 3–4e-4），3e-5 会一步就越过 KL 阈值 0.012。"
                "冒烟时看第 5 轮起的步后 KL：中位在 1e-3–1.2e-2 之间才算接对了；任何一轮超过 3e-2 就把学习率降到 5e-6 重来"
                "（D-20261124-26 的冒烟规则）",
+    },
+}
+
+#: ``ratchet_pace1_vtg_cont``（D-20261128-01）：D-20261124-26 跑满 60M 之后**带着 trainer 状态续跑** +120M（这条线共 180M），
+#: 配方不变，只把学习率退火所用的步数从 135 拉长到 435（135 + 300：每 4 个 iteration 一步、一步约 0.1M decisions）。
+#: 不拉长的话，从 trainer.pt 恢复的调度已经走满、学习率停在 5e-6（一半）上不动。
+DIFF_PACE1_VTG_CONT: Dict[str, Dict[str, Any]] = {
+    **DIFF_PACE1_VTG,
+    "--max-updates": {
+        "new": ["435"],
+        "why": "续跑：学习率退火到一半所用的步数从 135 拉长到 435（已走 135 步，再走 300 步 ≈ 120M decisions）；"
+               "基准学习率 1e-5 与已走的步数不变，由 --resume-schedule-updates 在读入 trainer.pt 之后生效",
+    },
+    "--resume-schedule-updates": {
+        "new": ["435"],
+        "why": "只在 --trainer-state 非空时有意义：读入 trainer.pt 之后把退火所用的步数换成 435"
+               "（scripts/train_entity_sync.py、PPOTrainer.reschedule；默认 0 = 沿用 trainer.pt 里存的调度）",
     },
 }
 
@@ -1046,6 +1065,62 @@ VARIANTS: Dict[str, Dict[str, Any]] = {
             "reference": ("人类节奏第一阶段的阶梯：参照 data/human_late_from10.json（t9 及以前是第一阶段的表、t10 起是人类中位数）；"
                           "7 席全部注入、修正口径（注入前清待定选择）、不许换位；比较的参照是这一臂自己的起点（同样不许换位）"
                           "runs/eval_v2/pace1_start_latehuman_rp3_mg0/"),
+        },
+    },
+    "ratchet_pace1_vtg_cont": {
+        "out": "data/baseline_ratchet_pace1_vtg_cont.json", "diff": DIFF_PACE1_VTG_CONT,
+        "name": "ratchet_pace1_vtg_cont",
+        "new_inputs": {
+            "pace_base": (
+                "data/pace_stage1_base.json",
+                "人类节奏第一阶段的基准表：起点权重在人类节奏曲线下的回合末强度中位数 × (0.8, 1.15)"
+                "（scripts/build_pace_table.py 生成）；训练对手的目标"),
+            "human_reference": (
+                "data/human_reference_p50.json",
+                "人类强度表：10k+ MMR 玩家回合末战团强度的中位数（scripts/build_human_reference.py 生成）；"
+                "评测参照 late 表的来源"),
+            "late_reference": (
+                "data/human_late_from10.json",
+                "这一阶段的评测参照：t9 及以前取第一阶段的表，t10 起取人类中位数（scripts/build_pace_table.py 生成）"),
+        },
+        "env_set": {
+            "HSBRSIM_FORCE_UPGRADE": ("1", "--forced-upgrade 1；评测这一臂的权重时带 --manifest 本清单（D-20261124-16）"),
+            "HSBRSIM_FORCE_UPGRADE_CURVE": (PACE_CURVE, "升本曲线（回合:酒馆等级）：t2 起 2 本、t4 起 3 本、t6 起 4 本、t8 起 5 本、t10 起 6 本（人类的节奏）"),
+            "HSBRSIM_FORCE_UPGRADE_MAX_TIER": ("6", "--forced-upgrade-max-tier 6；给了曲线时守卫的上限取曲线的最高一档"),
+        },
+        "summary": ("D-20261124-26 的配方（把 trunk 让给策略、不许换位、4 个 iteration 走一步、熵系数 0、第一阶段的对手表 + 曲线强制）"
+                    "从它跑满 60M 的权重与 trainer 状态**续跑** +120M decisions（这条线共 180M），只把学习率退火所用的步数从 135 "
+                    "拉长到 435。依据：D-20261124-26 在 10M → 30M 还在涨（late 阶梯 L50 0.476 → 0.503），是第一条越跑越长的线；"
+                    "杠杆修好之后其它便宜的路都量过了（D-20261124-25）"),
+        "decision": ("docs/DECISIONS.md D-20261128-01（本清单与预注册）、D-20261124-26（配方与 10M / 30M 的读数）、"
+                     "D-20261124-25（事实与关掉的路）"),
+        "status": "现行试跑：从 D-20261124-26 的 60M 处带着 trainer 状态续跑 120M；读数的点在 +20M / +60M / +120M",
+        "notes": [
+            "**必须带 TS 起**（launcher 的 TS=runs/pace1vtg_60m/trainer.pt、CK=runs/pace1vtg_60m/model.pt）：不带 trainer 状态的话 "
+            "--resume-schedule-updates 会报错退出（新块的退火长度用 --max-updates 就行）",
+            "退火：基准学习率 1e-5、已走 135 步不变，换成 435 步退到一半——续跑起点 lr 8.45e-6，块末 5e-6",
+            "--value-trunk-grad 不是参数、不进 model.pt / trainer.pt：续训时要重新给（清单里带着），否则回到默认的 1（现状）",
+            "前向逐位不变：评测这一臂的权重不需要 --value-trunk-grad（只需要 --manifest 带强制升本的曲线）",
+            "进度先看训练世界里逐回合的「活着的局 × 回合开始时的强度中位数」（history 的 relative_world.turns）与买牌的构成，"
+            "评测看这一阶段自己的阶梯（参照 data/human_late_from10.json），修正口径的 7 席人类阶梯作回归核对",
+            "评测这一臂的权重要带 --manifest data/baseline_ratchet_pace1_vtg_cont.json（eval_ladder 透传给分片评测；"
+            "分片评测会清掉继承的 HSBRSIM_* 再套清单白名单）并透传 --move-guard 1 --move-cap 0（守卫是命令行参数，"
+            "不在清单的环境变量白名单里；清单的 ladder.args 里带着）",
+            "与 ratchet_pace1_vtg 只差 --max-updates（135 → 435）与 --resume-schedule-updates（新增 435）；"
+            "被推迟的 iteration 没有步后 KL，读 KL 只看真的走了步的 iteration",
+        ],
+        "ladder": {
+            "script": "scripts/eval_ladder.py",
+            "args": ("--reference-table data/human_late_from10.json --reference-factor 1.0 "
+                     "--levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 "
+                     "--move-guard 1 --move-cap 0 "
+                     "--compare runs/eval_v2/pace1vtg_final_latehuman_rp3/ladder.json"),
+            "env": {"HSBRSIM_FORCE_UPGRADE": "1", "HSBRSIM_FORCE_UPGRADE_CURVE": PACE_CURVE,
+                    "HSBRSIM_FORCE_UPGRADE_MAX_TIER": "6"},
+            "manifest": "data/baseline_ratchet_pace1_vtg_cont.json",
+            "reference": ("人类节奏第一阶段的阶梯：参照 data/human_late_from10.json（t9 及以前是第一阶段的表、t10 起是人类中位数）；"
+                          "7 席全部注入、修正口径（注入前清待定选择）、不许换位；比较的参照是这一臂自己的起点 = D-20261124-26 跑满 "
+                          "60M 的权重 runs/eval_v2/pace1vtg_final_latehuman_rp3/"),
         },
     },
     "ratchet_pace1e4_s2mg": {
