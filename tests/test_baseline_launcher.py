@@ -782,6 +782,37 @@ def test_pace1_vtg_cont_manifest_differs_from_vtg_by_the_anneal_length_only(mani
         assert baseline.check(doc, {}, hashes=True) == []
 
 
+def test_pace1_vtg_cont_lr30_manifest_differs_from_cont_by_lr_only(manifest):
+    """ratchet_pace1_vtg_cont_lr30（D-20261128-02）：与 ratchet_pace1_vtg_cont 只差 --lr（1e-5 → 3e-5）；同一个起点
+    （D-26 的 60M 权重 + trainer 状态）、退火长度（435）、世界、曲线、不许换位、累积都不变；参照同续跑。"""
+    from scripts import build_relative_manifest as BRM
+    names = ("ratchet_pace1_vtg_cont", "ratchet_pace1_vtg_cont_lr30")
+    paths = {v: os.path.join(ROOT, "data", f"baseline_{v}.json") for v in names}
+    if not all(os.path.isfile(p) for p in paths.values()):
+        pytest.skip("派生清单还没有生成")
+    docs = {v: baseline.load_manifest(p) for v, p in paths.items()}
+    for v in names:
+        assert BRM.build(variant=v) == docs[v]
+    rc = {v: d["recipe"]["command"] for v, d in docs.items()}
+    assert set(baseline.diff_flags(rc["ratchet_pace1_vtg_cont"], rc["ratchet_pace1_vtg_cont_lr30"])) == {"--lr"}
+    get = lambda cmd, flag: next((g[1:] for g in baseline.parse_command(cmd[1:]) if g[0] == flag), None)  # noqa: E731
+    t = rc["ratchet_pace1_vtg_cont_lr30"]
+    assert get(t, "--lr") == ["3e-5"] and get(rc["ratchet_pace1_vtg_cont"], "--lr") == ["1e-5"]
+    for flag in ("--value-trunk-grad", "--accum-iters", "--max-updates", "--resume-schedule-updates", "--entropy-coef",
+                 "--move-guard", "--move-cap", "--human-board-strength-table", "--forced-upgrade", "--games"):
+        assert get(t, flag) == get(rc["ratchet_pace1_vtg_cont"], flag)
+    assert get(t, "--max-updates") == ["435"] and get(t, "--resume-schedule-updates") == ["435"]
+    doc = docs["ratchet_pace1_vtg_cont_lr30"]
+    lad = doc["eval"]["ladder"]
+    assert lad["manifest"] == "data/baseline_ratchet_pace1_vtg_cont_lr30.json"
+    assert "--move-guard 1 --move-cap 0" in lad["args"]
+    assert "--compare runs/eval_v2/pace1vtg_final_latehuman_rp3/ladder.json" in lad["args"]
+    assert any("TS" in n and "trainer 状态" in n for n in doc["notes"])
+    assert any("0.03" in n and "步后 KL" in n for n in doc["notes"])                    # 这一看门狗的 KL 阈值随学习率的平方放大
+    if _relative_files_present(doc):
+        assert baseline.check(doc, {}, hashes=True) == []
+
+
 def test_turnr_manifest_differs_from_turn_by_the_strength_term_only(manifest):
     """ratchet_f30_lr30_turnr（D-20261124-17，已停用）= 第一次启动的清单只换强度项：残差口径、λ=1.0。
     强制升本的曲线、世界、学习率都不变；评测带本清单。"""
