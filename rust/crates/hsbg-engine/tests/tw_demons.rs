@@ -56,15 +56,15 @@ fn rewinder_and_archimonde_rewind_hero_damage() {
     assert_eq!(total_hp(&g), hp, "rewound");
     assert_eq!(
         stats(&g, 0),
-        vec![(5, 5), (5, 6), (2, 2)],
-        "Demons +1 Health"
+        vec![(5, 8), (5, 7), (2, 2)],
+        "37.2 Rewinder: Demons +2 Health (base 5/6 and 5/5)"
     );
     assert_eq!(g.players[0].stats.spell_discount_next, 1);
     // Golden: +2 Health, (2) less.
     set_board(&mut g, 0, &["BG34_Giant_300_G", "BG34_Giant_596_G"]);
     g.with_recruit(0, |c| c.hero_damage(0, 3));
     assert_eq!(total_hp(&g), hp);
-    assert_eq!(stats(&g, 0), vec![(10, 10), (10, 12)]);
+    assert_eq!(stats(&g, 0), vec![(10, 16), (10, 14)]);
     assert_eq!(g.players[0].stats.spell_discount_next, 3);
 }
 

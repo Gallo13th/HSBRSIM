@@ -48,7 +48,7 @@ def _try_public(obs: EA.ObsView):
     """取公开信息；非标准观测（toy/测试 env）解码失败时返回 None。"""
     try:
         return obs.public
-    except Exception:  # noqa: BLE001 - 非 3227 观测（toy）
+    except Exception:  # noqa: BLE001 - 非 3317 观测（toy）
         return None
 
 

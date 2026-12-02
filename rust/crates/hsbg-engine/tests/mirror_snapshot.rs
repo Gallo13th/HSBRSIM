@@ -11,10 +11,11 @@
 
 mod common;
 
-use common::{cid, set_board, Game};
+use common::{cid, db, set_board, Game};
 use hsbg_engine::engine::Phase;
 use hsbg_engine::invariants;
 use hsbg_engine::state::{Item, Player, QueueMark};
+use hsbg_engine::types::Races;
 use hsbg_engine::Game as EngineGame;
 
 /// 从某个座位复制一份「场面载荷」（不改变该座位本身），可自由改 board 后再序列化。
@@ -80,9 +81,22 @@ fn replaces_scene_and_keeps_lobby_fields() {
 #[test]
 fn pool_conserved_with_mixed_triple_and_zero_copies() {
     let mut g = common::game(22);
-    let (a, b) = (cid("BG36_345"), cid("BGS_034"));
+    // 37.2：具体卡是否在池内随数据轮换，直接从本局 universe 里选两只不同种族的池内随从。
+    let (a, b) = {
+        let mut it = g
+            .universe
+            .iter()
+            .copied()
+            .filter(|c| g.pool.get(*c) >= 3 && db().get(*c).races != Races::NONE);
+        let a = it.next().expect("a pooled minion");
+        let b = it
+            .find(|c| db().get(*c).races != db().get(a).races)
+            .expect("another pooled minion of a different race");
+        (a, b)
+    };
+    let (ida, idb) = (db().get(a).id.clone(), db().get(b).id.clone());
     // 旧持有物：异种三连（2+1）——必须按 pool_parts 归还，而不是按 golden×3。
-    set_board(&mut g, 1, &["BG36_345", "BGS_034"]);
+    set_board(&mut g, 1, &[ida.as_str(), idb.as_str()]);
     g.players[1].board[0].pool_copies = 3;
     g.players[1].board[0].pool_parts = vec![(a, 2), (b, 1)];
     // 模拟这 3 份副本确实是从共享池拿走的（否则基线本身不自洽）。
@@ -93,13 +107,13 @@ fn pool_conserved_with_mixed_triple_and_zero_copies() {
     let mut p = payload_of(&mut g, 3);
     p.board = vec![
         {
-            let mut m = common::minion(&mut g, 3, "BG36_345");
+            let mut m = common::minion(&mut g, 3, &ida);
             m.pool_copies = 3;
             m.pool_parts = vec![(a, 3)];
             m
         },
         {
-            let mut m = common::minion(&mut g, 3, "BGS_034");
+            let mut m = common::minion(&mut g, 3, &idb);
             m.pool_copies = 1;
             m
         },

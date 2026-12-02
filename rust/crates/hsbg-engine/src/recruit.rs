@@ -76,7 +76,7 @@ impl Ctx<'_> {
         let nzoth = crate::cardid!("TB_BaconShop_HERO_93_Buddy");
         match self.minion(eid) {
             Some(m) if db().normal_of(m.card) == apprentice && m.counter > 0 => {
-                script(CardId((m.counter - 1) as u16)).map_or(TargetSpec::None, |x| x.spell_target)
+                script(CardId((m.counter - 1) as u32)).map_or(TargetSpec::None, |x| x.spell_target)
             }
             Some(m) if m.golden && db().normal_of(m.card) == nzoth => TargetSpec::None,
             _ => s.battlecry_target,
@@ -768,7 +768,7 @@ impl Ctx<'_> {
     }
 
     fn play_info(&self, side: Side, m: &Minion) -> crate::event::PlayInfo {
-        let key = CardId(db().normal_of(m.card).0 | 0x8000);
+        let key = CardId(db().normal_of(m.card).0 | CardId::COPY);
         crate::event::PlayInfo {
             source: m.eid,
             card: m.card,
@@ -782,7 +782,7 @@ impl Ctx<'_> {
     }
 
     fn remember_play(&mut self, side: Side, card: CardId) {
-        let key = CardId(db().normal_of(card).0 | 0x8000);
+        let key = CardId(db().normal_of(card).0 | CardId::COPY);
         self.set_card_data(side, key, self.g.turn as i32);
     }
 
@@ -1072,6 +1072,8 @@ impl Ctx<'_> {
             self.cast_card,
             self.cast_hid,
         ) = prev;
+        // Squirky's per-hand-spell extra stats are consumed once the cast (and its repeats) is done.
+        self.g.players[p].hand_spell_bonus.retain(|x| x.0 != hid);
     }
 
     /// The options of one press of the Dark Gift button this turn: by place, as
@@ -1535,13 +1537,24 @@ impl Game {
                 {
                     return Some((0, false, Some(totem)));
                 }
-                let mut price = s.price.unwrap_or_else(|| self.minion_price(p));
+                // SYS-COST: a card's own BG price ("This costs (2)") beats the tier price.
+                let mut price = s.price.unwrap_or_else(|| {
+                    db().get(card)
+                        .bg_cost
+                        .unwrap_or_else(|| self.minion_price(p))
+                });
                 // Electrode Attractor: Magnetic Mechs cost (2).
                 if m.is(Races::MECH)
                     && m.has(Kw::MAGNETIC)
                     && has(crate::cardid!("BG35_MagicItem_743"))
                 {
                     price = 2;
+                }
+                // Future Fighter: each stack is "the next Battlecry minion you buy costs (1)
+                // less" -- one purchase consumes one stack, so one purchase is (1) cheaper
+                // even when a golden Future Fighter put two stacks in place.
+                if db().get(card).mech.has(Mech::BATTLECRY) && pl.next_battlecry_discount > 0 {
+                    price = (price - 1).max(0);
                 }
                 // Pilgrimp Sticker: one Demon each turn costs Health.
                 let pilgrimp = crate::cardid!("BG32_MagicItem_821");
@@ -1564,7 +1577,8 @@ impl Game {
                 Some((price, health || crate::content::sargeras_ready(pl), None))
             }
             Item::Spell { .. } => {
-                let price = self.spell_price(p, card);
+                // Slot overrides (Bounty at (1), shop cost reductions) apply to spells too.
+                let price = s.price.unwrap_or_else(|| self.spell_price(p, card));
                 // Bazaar Sticker: one Tavern spell each turn costs Health.
                 let bazaar = crate::cardid!("BG32_MagicItem_822");
                 if crate::content::is_tavern_spell(card)
@@ -1786,6 +1800,10 @@ impl Game {
                 pl.stats.cards_bought += 1;
                 if is_minion {
                     pl.stats.minions_bought += 1;
+                    pl.stats.minions_bought_turn += 1;
+                    if db().get(card).mech.has(Mech::BATTLECRY) && pl.next_battlecry_discount > 0 {
+                        pl.next_battlecry_discount -= 1;
+                    }
                 } else if crate::content::is_tavern_spell(card) {
                     pl.stats.spell_discount_next = 0;
                 }
@@ -2773,6 +2791,10 @@ pub fn magnetize_onto(ctx: &mut Ctx, side: Side, host: EntityId, m: Minion) {
 /// Effects of discarding a hand card (discard is its own event).
 pub fn discard_effects(ctx: &mut Ctx, side: Side, h: HandCard) {
     let card = h.item.card();
+    let (atk, hp, kw) = match &h.item {
+        Item::Minion(m) => (m.atk, m.hp, m.kw),
+        Item::Spell { .. } => (0, 0, Kw::NONE),
+    };
     if let Item::Minion(m) = &h.item {
         ctx.g.pool.return_minion(m);
     }
@@ -2781,7 +2803,7 @@ pub fn discard_effects(ctx: &mut Ctx, side: Side, h: HandCard) {
     let who = ctx.who(side);
     ctx.g.log(|| format!("{who} discards {name}"));
     crate::content::on_discard(ctx, side, card);
-    ctx.emit(Event::Discarded { side, card });
+    ctx.emit(Event::Discarded { side, card, atk, hp, kw });
     if let Item::Minion(m) = &h.item {
         crate::content::writhing_tentacles(ctx, side, m);
     }

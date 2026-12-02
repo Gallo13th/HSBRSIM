@@ -2,13 +2,28 @@
 """Regenerate all data/bg_*.json files from hsdata/CardDefs.xml.
 
 Usage:
-    python tools/generate_bg_data.py
-    python tools/generate_bg_data.py --dry-run    # print stats only
+    python tools/generate_bg_data.py                    # 默认 37.0.0（原地 data/）
+    python tools/generate_bg_data.py --dry-run          # print stats only
+    python tools/generate_bg_data.py --tag 258741 --out data/bg_372
+    HSBRSIM_HSDATA_XML=reversed/hsdata_258741/CardDefs.Bacon.xml \
+        python tools/generate_bg_data.py --out data/bg_372
 
 Produces: data/bg_cards.json, bg_pool_minions.json, bg_pool_spells.json,
           bg_heroes.json, bg_hero_powers.json, bg_trinkets.json,
           bg_anomalies.json, bg_quest_rewards.json, bg_tavern_spells.json,
           bg_dark_gifts.json, bg_summary.json, pool_minion_texts.json
+
+v3 changes (37.2.0.258741 / S15):
+  - `--tag TAG`：从 reversed/hsdata_<TAG>/ 解析 XML/README；`--out DIR` 指定输出目录，
+    默认仍是 data/（旧数据原地行为不变）。
+  - 从 XML LocString 的 <zhCN> 导出 name_zh/text_zh（新池 76/76 有中文）。
+  - 导出 BACON_TIMEWARPED(4503) timewarped，258741 共 505 张。
+  - 导出 37.2 新机制：KEYWORD_RESILIENT(4983) resilient、BACON_MISSION(4607) mission、
+    BACON_OLD_GOD(4744) old_god、BACON_OVERRIDE_BG_COST(2437) override_bg_cost、
+    TAG_SCRIPT_DATA_NUM_6(2921) script_data_num_6、BACON_SUBSET_ABERRATION(4757)
+    subset_aberration、END_OF_TURN_TRIGGER(3744) end_of_turn_trigger、AURA(362) aura。
+  - 修复 STEALTH：XML tag 是 191（旧映射误写 19）。
+  - `--dry-run` 只打印，不写任何文件。
 
 v2 changes (S14 / 36.2 refactor):
   - Always export TAG_SCRIPT_DATA_NUM_1..5 as script_data_num_1..5 (card text
@@ -23,6 +38,7 @@ v2 changes (S14 / 36.2 refactor):
   - Export LITERALLY_UNPLAYABLE (1020) for hand-sitting tokens (Lockbox).
 """
 
+import argparse
 import json
 import os
 import re
@@ -114,6 +130,15 @@ TAG = {
     # `docs/agents/QUEST_DEFERRED_SPEC.md`）。
     "QUEST": 2466,
     "QUEST_PROGRESS_TOTAL": 535,
+    # ── 37.2.0.258741 新机制（S15；XML 实测 id/值见 docs/UPGRADE_37_2_0.md）──
+    "KEYWORD_RESILIENT": 4983,            # 布尔：Resilient 关键词（10 张）
+    "BACON_MISSION": 4607,                # 布尔：Mission 任务（30 张）
+    "BACON_OLD_GOD": 4744,                # 布尔：Old God（6 张）
+    "BACON_OVERRIDE_BG_COST": 2437,       # Int：酒馆购买价覆盖（2 张）
+    "TAG_SCRIPT_DATA_NUM_6": 2921,        # 第 6 个脚本参数（44 张）
+    "BACON_SUBSET_ABERRATION": 4757,      # 布尔：ABERRATION 关联族 subset（70 张）
+    "END_OF_TURN_TRIGGER": 3744,          # 布尔：回合结束触发（260 张）
+    "AURA": 362,                          # 布尔：光环（178 张）
 }
 
 # ── XML keyword tag → JSON field name ──
@@ -122,7 +147,7 @@ XML_KEYWORD_MAP = {
     217: "deathrattle", 218: "battlecry", 363: "poisonous",
     849: "magnetic", 1085: "reborn", 2853: "venomous",
     1531: "start_of_combat", 4204: "rally",
-    4089: "activate", 19: "stealth",
+    4089: "activate", 191: "stealth",   # 37.2 修正：旧值 19 不是 STEALTH
 }
 
 # ── Race DBF ID → internal name ──
@@ -138,6 +163,7 @@ SUBSET_TAGS = {
     1594: "subset_beast", 1595: "subset_mech", 1596: "subset_pirate",
     1688: "subset_elemental", 1845: "subset_quilboar",
     2272: "subset_naga", 2347: "subset_undead",
+    4757: "subset_aberration",   # 37.2 新增（70 张）
 }
 
 # ── 多类型身份标签（AC-3: CARDRACE ∪ per-race 布尔 tag）──
@@ -167,6 +193,7 @@ def parse_carddefs(xml_path):
             continue
         dbf_id = int(entity.get("ID", 0))
         tags = {}
+        zh = {}
         for t in entity.findall("Tag"):
             enum_id = int(t.get("enumID", 0))
             t_name = t.get("name", "")
@@ -181,6 +208,8 @@ def parse_carddefs(xml_path):
             elif t_type == "LocString":
                 en_us = t.find("enUS")
                 value = en_us.text if en_us is not None and en_us.text else ""
+                zh_cn = t.find("zhCN")
+                zh[enum_id] = zh_cn.text if zh_cn is not None and zh_cn.text else ""
             elif t_type == "Card":
                 try:
                     value = int(value_str)
@@ -192,7 +221,7 @@ def parse_carddefs(xml_path):
                 value = value_str
             tags[enum_id] = value
 
-        cards.append({"id": cid, "dbf_id": dbf_id, "tags": tags})
+        cards.append({"id": cid, "dbf_id": dbf_id, "tags": tags, "zh": zh})
     return cards
 
 
@@ -218,6 +247,7 @@ def build_card_info(card):
         "id": card["id"],
         "dbf_id": card["dbf_id"],
         "name": get_text(card, TAG["CARDNAME"]),
+        "name_zh": card.get("zh", {}).get(TAG["CARDNAME"], ""),
         "card_set": tag(card, TAG["CARD_SET"], 0),
         "card_type": tag(card, TAG["CARDTYPE"], 0),
     }
@@ -225,6 +255,9 @@ def build_card_info(card):
     text = get_text(card, TAG["CARDTEXT"])
     if text:
         info["text"] = text
+    text_zh = card.get("zh", {}).get(TAG["CARDTEXT"], "")
+    if text_zh:
+        info["text_zh"] = text_zh
 
     # Stats
     for key, tid in [("atk", TAG["ATK"]), ("health", TAG["HEALTH"]),
@@ -362,6 +395,26 @@ def build_card_info(card):
     if has_tag(card, TAG["LITERALLY_UNPLAYABLE"]):
         info["unplayable"] = True
 
+    # ── 37.2.0 new mechanics (S15) ──
+    if has_tag(card, TAG["KEYWORD_RESILIENT"]):
+        info["resilient"] = True
+    if has_tag(card, TAG["BACON_MISSION"]):
+        info["mission"] = True
+    if has_tag(card, TAG["BACON_OLD_GOD"]):
+        info["old_god"] = True
+    override_cost = tag(card, TAG["BACON_OVERRIDE_BG_COST"])
+    if override_cost:
+        info["override_bg_cost"] = override_cost
+    n6 = tag(card, TAG["TAG_SCRIPT_DATA_NUM_6"])
+    if n6 is not None and n6 != 0:
+        info["script_data_num_6"] = n6
+    if has_tag(card, TAG["END_OF_TURN_TRIGGER"]):
+        info["end_of_turn_trigger"] = True
+    if has_tag(card, TAG["AURA"]):
+        info["aura"] = True
+    if has_tag(card, TAG["BACON_TIMEWARPED"]):
+        info["timewarped"] = True
+
     return info
 
 
@@ -412,9 +465,31 @@ def extract_name(text):
     return name.strip()
 
 
-def main():
-    dry_run = "--dry-run" in sys.argv
-    all_cards = parse_carddefs(HSDATA_XML)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="从 hsdata CardDefs.xml 生成 data/bg_*.json")
+    parser.add_argument("--tag", help="官方 hsdata tag（如 258741），从 reversed/hsdata_<tag>/ 读 XML/README")
+    parser.add_argument("--out", type=Path, default=None, help="输出目录（默认 data/）")
+    parser.add_argument("--xml", type=Path, default=None, help="显式 XML 路径（优先级最高）")
+    parser.add_argument("--dry-run", action="store_true", help="只打印计数，不写文件")
+    args = parser.parse_args(argv)
+
+    env_xml = os.environ.get("HSBRSIM_HSDATA_XML")
+    if args.xml is not None:
+        xml_path = args.xml
+    elif env_xml:
+        xml_path = Path(env_xml)
+    elif args.tag:
+        xml_path = ROOT / "reversed" / f"hsdata_{args.tag}" / "CardDefs.Bacon.xml"
+    else:
+        xml_path = HSDATA_XML
+    readme_path = Path(os.environ.get(
+        "HSBRSIM_HSDATA_README", str(xml_path.parent / "README.md")))
+    out_dir = args.out if args.out is not None else DATA_DIR
+    dry_run = args.dry_run
+
+    if not xml_path.is_file():
+        raise SystemExit(f"找不到 XML: {xml_path}")
+    all_cards = parse_carddefs(xml_path)
 
     # Filter BG cards (CARD_SET == 1453)
     bg_cards = [c for c in all_cards if tag(c, TAG["CARD_SET"]) == 1453]
@@ -464,9 +539,11 @@ def main():
             entry.update(kw)
             bg_cards_full.append(entry)
             # 当前版本 Naga 不在随从池（即使 CardDefs 仍有历史 pool tag）。
-            if has_tag(card, TAG["IS_BACON_POOL_MINION"]) and entry.get("card_race") != 92:
-                entry["is_pool_minion"] = True
-                pool_minions.append(entry)
+            if has_tag(card, TAG["IS_BACON_POOL_MINION"]):
+                entry["bacon_pool_tag"] = True
+                if entry.get("card_race") != 92:
+                    entry["is_pool_minion"] = True
+                    pool_minions.append(entry)
         elif ct == 42:  # Spell
             text = info.get("text", "")
             kw = detect_xml_keywords(card)
@@ -475,6 +552,7 @@ def main():
             bg_cards_full.append(entry)
             all_spells.append(entry)
             if has_tag(card, TAG["IS_BACON_POOL_SPELL"]):
+                entry["bacon_pool_spell"] = True
                 entry["is_pool_spell"] = True
                 pool_spells.append(entry)
             # S14: Dark Gift definitions (tag 4855)
@@ -510,9 +588,24 @@ def main():
     spell_tier_counts = Counter(s.get("tech_level", 0) for s in pool_spells)
     activate_count = sum(1 for m in pool_minions if m.get("activate"))
 
+    # 37.2 池标记原始口径（含 BGDUO/NAGA），供 p2 的池子决策与 MANIFEST 使用。
+    raw_pool_minion_ids = {
+        c["id"] for c in all_cards
+        if tag(c, TAG["CARD_SET"]) == 1453 and has_tag(c, TAG["IS_BACON_POOL_MINION"])
+    }
+    raw_pool_spell_ids = {
+        c["id"] for c in all_cards
+        if tag(c, TAG["CARD_SET"]) == 1453 and has_tag(c, TAG["IS_BACON_POOL_SPELL"])
+    }
+    raw_minion_duos = [cid for cid in raw_pool_minion_ids if "BGDUO" in cid]
+    raw_minion_naga = [
+        cid for cid in raw_pool_minion_ids
+        if tag(next(c for c in all_cards if c["id"] == cid), TAG["CARDRACE"]) == 92
+    ]
+    raw_spell_duos = [cid for cid in raw_pool_spell_ids if "BGDUO" in cid]
+
     # Read patch version from README
     version = "unknown"
-    readme_path = HSDATA_README
     if readme_path.exists():
         for line in open(readme_path):
             if line.startswith("Version:"):
@@ -539,6 +632,48 @@ def main():
         "quest_rewards": len(quest_rewards),
         "anomalies": len(anomalies),
         "trinkets": len(trinkets),
+        "timewarped": {
+            "total": sum(1 for c in bg_cards_full if c.get("timewarped")),
+            # 口径：timewarp 池在 p2 由 tag 4503 重算；这里按卡类型给 456/49。
+            # timewarped 卡本身不携带 IS_BACON_POOL_MINION/SPELL（in_*_pool=0），
+            # 旧字段名 pool_minions/pool_spells 表示“属于 timewarp 池的随从/法术”。
+            "minions": sum(1 for c in bg_cards_full
+                           if c.get("timewarped") and c.get("card_type") == 4),
+            "spells": sum(1 for c in bg_cards_full
+                          if c.get("timewarped") and c.get("card_type") == 42),
+            "pool_minions": sum(1 for c in bg_cards_full
+                                if c.get("timewarped") and c.get("card_type") == 4),
+            "pool_spells": sum(1 for c in bg_cards_full
+                               if c.get("timewarped") and c.get("card_type") == 42),
+            "in_minion_pool": sum(1 for c in bg_cards_full
+                                  if c.get("timewarped") and c.get("is_pool_minion")),
+            "in_spell_pool": sum(1 for c in bg_cards_full
+                                 if c.get("timewarped") and c.get("is_pool_spell")),
+        },
+        "new_mechanics": {
+            "resilient": sum(1 for c in bg_cards_full if c.get("resilient")),
+            "mission": sum(1 for c in bg_cards_full if c.get("mission")),
+            "old_god": sum(1 for c in bg_cards_full if c.get("old_god")),
+            "override_bg_cost": sum(1 for c in bg_cards_full if c.get("override_bg_cost")),
+            "subset_aberration": sum(1 for c in bg_cards_full if c.get("subset_aberration")),
+            "end_of_turn_trigger": sum(1 for c in bg_cards_full if c.get("end_of_turn_trigger")),
+            "aura": sum(1 for c in bg_cards_full if c.get("aura")),
+            "script_data_num_6": sum(1 for c in bg_cards_full if c.get("script_data_num_6")),
+            "stealth": sum(1 for c in bg_cards_full if c.get("stealth")),
+        },
+        "raw_pool_flags": {
+            "minion": {
+                "raw": len(raw_pool_minion_ids),
+                "duos_excluded": len(raw_minion_duos),
+                "naga_excluded": len(raw_minion_naga),
+                "effective": len(pool_minions),
+            },
+            "spell": {
+                "raw": len(raw_pool_spell_ids),
+                "duos_excluded": len(raw_spell_duos),
+                "effective": len(pool_spells),
+            },
+        },
     }
 
     # pool_minion_texts
@@ -562,13 +697,22 @@ def main():
     print(f"Trinkets:          {len(trinkets)}")
     print(f"Anomalies:         {len(anomalies)}")
     print(f"Quest rewards:     {len(quest_rewards)}")
+    print(f"Timewarped:        {summary['timewarped']['total']} "
+          f"(minions {summary['timewarped']['minions']}, "
+          f"spells {summary['timewarped']['spells']}; "
+          f"in base pools {summary['timewarped']['in_minion_pool']}/"
+          f"{summary['timewarped']['in_spell_pool']})")
+    print(f"New mechanics:     {summary['new_mechanics']}")
+    print(f"Output dir:        {out_dir}")
 
     if dry_run:
         print("\n[Dry run — no files written]")
         return 0
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     def write_json(filename, data):
-        path = DATA_DIR / filename
+        path = out_dir / filename
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         print(f"  {filename}: {len(data) if isinstance(data, list) else 'dict'} entries")

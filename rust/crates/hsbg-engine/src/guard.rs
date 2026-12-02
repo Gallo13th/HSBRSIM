@@ -91,7 +91,7 @@ const SITES: [(Site, &str); 15] = [
 ];
 
 /// `event::ev` bits in order.
-const EVENTS: [&str; 25] = [
+const EVENTS: [&str; 27] = [
     "Played",
     "Summoned",
     "Bought",
@@ -117,6 +117,8 @@ const EVENTS: [&str; 25] = [
     "Consumed",
     "Discovered",
     "AttackDone",
+    "KwGained",
+    "SummonExcess",
 ];
 
 fn describe((site, arg): (u8, u32)) -> String {
@@ -128,7 +130,7 @@ fn describe((site, arg): (u8, u32)) -> String {
         Some(Site::Deaths) => format!("depth {arg}"),
         Some(Site::Triples) => format!("side {arg}"),
         _ if arg == u32::MAX => return name.to_string(),
-        _ => match u16::try_from(arg)
+        _ => match u32::try_from(arg)
             .ok()
             .and_then(|c| db().try_get(CardId(c)))
         {

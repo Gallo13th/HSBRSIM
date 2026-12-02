@@ -1,5 +1,6 @@
 """B11 条件式买卡规则（CompBuyBias v2）的单元测试。"""
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 
 from hsbg.az.train.comp_buy import CompBuyBias, CompSpec
 from hsbg.env.action_space_std import A_BUY, A_END, A_REFRESH, A_SELL, A_UPGRADE
@@ -30,7 +31,7 @@ def _obs(shop_ids=(), board_ids=(), hand_ids=(), health=30, turn=6):
     h = int(SLICE_CARD_HAND.start)
     for i, cid in enumerate(hand_ids):
         cards[h + i] = cid
-    f = np.zeros(3227, dtype=np.float32)
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
     f[GLOBAL_FIELD_INDEX["health"]] = health / GLOBAL_FIELD_SCALE["health"]
     f[GLOBAL_FIELD_INDEX["turn"]] = turn / GLOBAL_FIELD_SCALE["turn"]
     mask = np.zeros(274, dtype=bool)

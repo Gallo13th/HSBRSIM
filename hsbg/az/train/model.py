@@ -1,6 +1,6 @@
 """轻量 AZ 策略/价值网络（初期 smoke 用，不追求规模）。
 
-结构：3227 features -> LayerNorm -> MLP(hidden) -> {policy head 245, rank head 8}。
+结构：3317 features -> LayerNorm -> MLP(hidden) -> {policy head 245, rank head 8}。
 - 策略头：245 logits（训练用 masked softmax + 软目标 CE）；
 - 名次头：8 logits（rank CE），价值 = ``E_{r~softmax}[u(r)]`` ∈ [-1,1]；
 - cards（124 个卡牌下标）初期不编码（仅 features），后续可加 embedding；
@@ -172,7 +172,7 @@ def build_net(hidden: int = 256, *, arch: str = "tiny", obs_floats: int = OBS_FL
         card_dim = int(_default_bc_card_dim())
 
     class TinyAZNet(nn.Module):
-        """3227 -> hidden -> {245 policy logits, 8 rank logits[, 245 seq logits]}。"""
+        """3317 -> hidden -> {245 policy logits, 8 rank logits[, 245 seq logits]}。"""
 
         def __init__(self) -> None:
             super().__init__()
@@ -260,7 +260,7 @@ class NetEvaluator:
         return x
 
     def logits(self, features: np.ndarray, cards: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
-        """批量前向：features [B,3227] (+cards) -> (policy_logits, rank_logits)。"""
+        """批量前向：features [B,3317] (+cards) -> (policy_logits, rank_logits)。"""
         torch = self.torch
         x = self._normalize(np.atleast_2d(features))
         with torch.no_grad():

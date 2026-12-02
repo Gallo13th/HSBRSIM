@@ -15,6 +15,7 @@ import os
 import sys
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,7 +70,7 @@ class _ViewBoomEngine:
     def data_info():
         return {"game_version": "37.0.2.256589",
                 "server_rules_version": "37.0.2", "cards": 3983,
-                "n_actions": N_ACTIONS, "obs_floats": 3227, "obs_cards": 124}
+                "n_actions": N_ACTIONS, "obs_floats": OBS_FLOATS, "obs_cards": OBS_CARDS}
 
     @staticmethod
     def card_static():
@@ -109,7 +110,7 @@ def test_engine_validator_view_exception_is_not_swallowed(monkeypatch):
     state = json.dumps({"turn": 5, "cfg": {}}, sort_keys=True)
     st = {
         "turn": 5, "action": int(A_END), "mask": mask.tolist(),
-        "features": np.zeros(3227, np.float32).tolist(),
+        "features": np.zeros(OBS_FLOATS, np.float32).tolist(),
         "cards": np.zeros(124, np.int64).tolist(),
         "accepted": True, "state_json": state,
         "pre_state_hash": hashlib.sha256(state.encode()).hexdigest(),
@@ -143,13 +144,13 @@ def test_replay_bc_step_reverts_on_nonfinite_update(monkeypatch):
     torch = pytest.importorskip("torch")
     import hsbg.az.train.comp_replay as C
     from hsbg.az.train.comp_replay import ReplayBCConfig, ReplayDataset, replay_bc_step
-    model = torch.nn.Linear(3227, N_ACTIONS)
+    model = torch.nn.Linear(OBS_FLOATS, N_ACTIONS)
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
     m = np.zeros(N_ACTIONS, bool)
     m[:8] = True
     n = 4
     ds = ReplayDataset(
-        features=np.zeros((n, 3227), np.float32),
+        features=np.zeros((n, OBS_FLOATS), np.float32),
         cards=np.zeros((n, 124), np.int16), masks=np.tile(m, (n, 1)),
         actions=np.zeros(n, np.int64), episode_ids=np.arange(n, dtype=np.int32),
         groups=np.array(["a"] * n, object), split=np.array(["train"] * n, object),

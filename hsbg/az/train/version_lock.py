@@ -1,14 +1,14 @@
-"""B15 版本锁：唯一授权基线 **37.0.2.256589**，并锁实际 rules/layout/build。
+"""B15 版本锁：唯一授权基线 **37.2.0.258741**，并锁实际 rules/layout/build。
 
-2026-11-16 Lead 已书面授权实际版本基线 ``37.0.2.256589``（替换历史
-``37.0.0.255790``）。本模块据此：
+2026-12-02 项目所有者批准「37.2.0.258741 全量忠实升级」（替换 37.0.2.256589）。
+本模块据此：
 
-1. 常量化**唯一授权**运行时基线；任何其它版本（包括旧的 255790）都 fail-closed；
+1. 常量化**唯一授权**运行时基线；任何其它版本（包括旧的 256589/255790）都 fail-closed；
 2. 从引擎读出实际 catalog/rules/layout，生成可写进 manifest 的 ``version`` 块；
 3. 校验 manifest 版本块与当前运行时**逐项一致**；未知版本/缺 hash/版本不符一律拒绝，
    不接受“实现自行认可”的模糊通过。
 
-注意：``AGENTS_BASELINE`` 只保留为**历史文档基线**，用于明确拒绝 255790，
+注意：``AGENTS_BASELINE`` 保留为**历史文档基线**（37.0.2.256589），用于明确拒绝旧版本，
 不再作为可接受基线。
 """
 
@@ -34,17 +34,17 @@ __all__ = [
     "version_lock_report",
 ]
 
-#: 历史文档基线（AGENTS/Brief 旧值）；**不再授权**，只用于明确拒绝。
-AGENTS_BASELINE = "37.0.0.255790"
-#: 唯一授权运行时基线（2026-11-16 Lead 批准；实测 ``data_info()``）。
-RUNTIME_BASELINE = "37.0.2.256589"
-#: 允许的运行时集合：只有 Lead 授权的这一版；新增必须改代码/文档并由 Lead 批准。
+#: 历史文档基线（37.0.2）；**不再授权**，只用于明确拒绝。
+AGENTS_BASELINE = "37.0.2.256589"
+#: 唯一授权运行时基线（2026-12-02 所有者批准 37.2 全量升级；实测 ``data_info()``）。
+RUNTIME_BASELINE = "37.2.0.258741"
+#: 允许的运行时集合：只有所有者/Lead 授权的这一版；新增必须改代码/文档并由 Lead 批准。
 AUTHORIZED_RUNTIME_BASELINES: tuple = (RUNTIME_BASELINE,)
-RULES_VERSION = "37.0.2"
+RULES_VERSION = "37.2.0"
 BASELINE_CONFLICT_NOTE = (
-    "2026-11-16 Lead 已授权唯一基线 37.0.2.256589（替换历史 37.0.0.255790）。"
-    "AGENTS 已改为 37.0.2.256589；旧 255790 仅作为历史文档基线保留并被显式拒绝，"
-    "不再构成 conflict。conflict 只表示实际运行时与授权基线不一致。"
+    "2026-12-02 所有者批准唯一基线 37.2.0.258741（替换历史 37.0.2.256589）。"
+    "旧 256589/255790 仅作为历史文档基线保留并被显式拒绝，不再构成 conflict。"
+    "conflict 只表示实际运行时与授权基线不一致。"
 )
 
 
@@ -59,20 +59,36 @@ def _sha256_json(obj: Any) -> str:
 
 
 def engine_version_info(engine: Any = None) -> Dict[str, Any]:
-    """读引擎 ``data_info()``；引擎不可用 -> ``{"available": False, ...}``。"""
+    """读引擎 ``data_info()``；引擎不可用 -> ``{"available": False, ...}``。
+
+    ``n_actions`` / ``obs_floats`` / ``obs_cards`` 优先取 ``data_info()`` 的键；
+    引擎的 ``data_info()`` 只有 4 个键（cards/game_version/rules_version/n_cards），
+    此时回退到模块级常量 ``N_ACTIONS`` / ``OBS_FLOATS`` / ``OBS_CARDS``，
+    让 ``rules_hash`` 真的绑定动作/观测形状（2026-12 修复：旧实现这里恒为 0）。
+    """
     try:
         if engine is None:
             import hsbg_engine as engine  # type: ignore  # noqa: PLC0415
         info = dict(engine.data_info())
+
+        def _shape(name: str) -> int:
+            value = int(info.get(name, 0) or 0)
+            if value:
+                return value
+            try:
+                return int(getattr(engine, name.upper(), 0) or 0)
+            except Exception:  # noqa: BLE001 - 测试替身可能没有模块常量
+                return 0
+
         return {
             "available": True,
             "game_version": str(info.get("game_version", "") or ""),
             "server_rules_version": str(info.get("server_rules_version", "") or ""),
             "cards": int(info.get("cards", 0) or 0),
             "n_cards": int(info.get("n_cards", 0) or 0),
-            "n_actions": int(info.get("n_actions", 0) or 0),
-            "obs_floats": int(info.get("obs_floats", 0) or 0),
-            "obs_cards": int(info.get("obs_cards", 0) or 0),
+            "n_actions": _shape("n_actions"),
+            "obs_floats": _shape("obs_floats"),
+            "obs_cards": _shape("obs_cards"),
             "error": "",
         }
     except Exception as exc:  # noqa: BLE001 - 引擎缺失是合法开发环境
@@ -156,8 +172,8 @@ def version_lock_report(engine: Any = None,
         problems.append(
             f"rules_mismatch:{info['server_rules_version']}!={RULES_VERSION}")
     # B9：``conflict`` 只表示“实际运行时与**授权**基线不一致”。AGENTS 历史文档
-    # 基线 255790 已作废，与实际 256589 不同不再是冲突（但会如实记录，且旧值
-    # 仍会被 manifest_version_errors 拒绝）。
+    # 基线 37.0.2.256589 已作废，与实际 37.2 不同不再是冲突（但会如实记录，
+    # 且旧值仍会被 manifest_version_errors 拒绝）。
     conflict = bool(actual and not matches_runtime)
     return {
         "schema": "hsbg.version_lock.v1",

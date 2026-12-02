@@ -205,9 +205,9 @@ def _sigma_tier_from_obs(features: Any) -> Tuple[int, int]:
 def potential_from_obs(features: Any, *, w_str: float = 1.0,
                        w_tier: float = 0.5,
                        tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS) -> float:
-    """标准观测 features（3227 f32）→ Φ（快路径，约 2–4 µs）。
+    """标准观测 features（3317 f32）→ Φ（快路径，约 2–4 µs）。
 
-    观测编码：board 块 7×31，``MINION_PRESENT/ATK/HP``；atk/hp 是 ``raw/10``；
+    观测编码：board 块 ``N_BOARD × MINION_F``，``MINION_PRESENT/ATK/HP``；atk/hp 是 ``raw/10``；
     global 的 ``tier`` 是 ``raw/6``。用 ``round`` 还原整数（float32 误差 < 0.5）。
     这里用 ``memoryview.cast("f")`` 直接读少量槽位，避免 numpy 小数组开销
     （实测 numpy 版 ~12 µs → memoryview 版 ~2 µs）。
@@ -270,7 +270,7 @@ def owned_from_obs(features: Any, *, w_str: float = 1.0,
                    tier_bonus: Sequence[float] = DEFAULT_TIER_BONUS,
                    spell_value: float = 0.0, gold_value: float = 0.0,
                    hand_factor: float = 1.0) -> float:
-    """标准观测 features（3227 f32）→ ``owned`` 口径的 Φ（快路径）。
+    """标准观测 features（3317 f32）→ ``owned`` 口径的 Φ（快路径）。
 
     战团 Σ(攻+血) + ``hand_factor`` ×（手牌里随从的 Σ(攻+血) + ``spell_value`` × 手牌里非随从的物品数）
     + ``gold_value`` × 金币。

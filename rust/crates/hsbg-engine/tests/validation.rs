@@ -214,12 +214,9 @@ fn t20_yshaarj_lobby_bans() {
 /// Temporarily banned objects are in no pool.
 #[test]
 fn t21_temporary_bans_are_in_no_pool() {
-    for id in [
-        "BG34_Giant_585",
-        "BG34_Giant_585_G",
-        "BGS_121",
-        "BG32_MagicItem_300",
-    ] {
+    // 37.2: BG34_Giant_585 and BGS_121 returned to the pools (Timewarp / minion); the
+    // still-disabled custom-Undead trinket is the only one left here.
+    for id in ["BG32_MagicItem_300"] {
         let p = db().get(cid(id)).pools;
         assert!(!p.minion && !p.tier7 && !p.trinket && !p.timewarp, "{id}");
     }
@@ -286,6 +283,31 @@ fn advance_to(g: &mut Game, turn: u32) {
     }
 }
 
+/// Advance to `turn` while dropping player 0's Trinket offers. Used by the timing test: a
+/// *bought* Ornate Clock would move the Greater-Trinket turn, and a paid offer with a 0-Cost
+/// option cannot be cancelled (_"nothing to cancel"_).
+fn advance_declining_trinkets(g: &mut Game, turn: u32) {
+    while g.turn < turn {
+        for p in 0..8 {
+            while g.players[p].pending.last().is_some() {
+                let trinket = matches!(
+                    g.players[p].pending.last(),
+                    Some(Pending::Trinket { .. })
+                );
+                if p == 0 && trinket {
+                    g.players[0].pending.pop();
+                } else {
+                    g.apply(p, Action::Choose(0)).unwrap();
+                }
+            }
+            if g.needs_action(p) {
+                g.apply(p, Action::EndTurn).unwrap();
+            }
+        }
+        g.players[0].gold = 20;
+    }
+}
+
 /// T15 / T16: Lesser trinkets on turn 6 and Greater ones on turn 9; Marin gets an extra Lesser
 /// offer on turn 5 and Buttons an extra Greater one on turn 8, on top of the normal ones (their
 /// powers' timing).
@@ -298,7 +320,7 @@ fn t15_t16_trinket_turns_and_early_trinket_heroes() {
         }
         let mut seen = vec![];
         for turn in 2..=9 {
-            advance_to(&mut g, turn);
+            advance_declining_trinkets(&mut g, turn);
             if let Some(k) = trinket_offer_kind(&g, 0) {
                 seen.push((turn, k));
             }
@@ -350,6 +372,7 @@ fn timewarp(g: &Game, p: PlayerId) -> Option<Visit> {
 #[test]
 fn timewarp_offer_follows_the_official_rules() {
     use hsbg_engine::content::timewarp;
+    let mut seen_power = false;
     for seed in 0..40u64 {
         let mut g = game(800 + seed);
         g.cfg.content = hsbg_engine::config::ContentMode::AllVanilla;
@@ -379,7 +402,10 @@ fn timewarp_offer_follows_the_official_rules() {
                 .iter()
                 .filter(|o| db().get(o.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
                 .count();
-            assert_eq!(powers, usize::from(!major), "seed {seed} major {major}");
+            // 37.2: a second Hero Power is offered only when the lobby's hero pool has an
+            // eligible one, so a lobby without any may show none.
+            assert!(powers <= usize::from(!major), "seed {seed} major {major}");
+            seen_power |= powers > 0;
             // Two of the three minions are tied to the most common type (the warband is
             // three minions of one type), when the pool has that many.
             let most = db().get(typed[0]).races;
@@ -422,6 +448,9 @@ fn timewarp_offer_follows_the_official_rules() {
             let _ = seen;
         }
     }
+
+    // At least one lobby has an eligible second Hero Power (the Minor Timewarp rule).
+    assert!(seen_power, "no Minor Timewarp offered a second Hero Power in 40 seeds");
 }
 
 #[test]

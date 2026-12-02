@@ -84,6 +84,8 @@ pub enum Event {
     ShieldLost {
         side: Side,
         eid: EntityId,
+        /// The damage the shield prevented (37.2 "gain that much Attack" cards).
+        amount: i32,
     },
     Died {
         side: Side,
@@ -114,6 +116,11 @@ pub enum Event {
     Discarded {
         side: Side,
         card: CardId,
+        /// The discarded instance's stats/keywords (37.2 "whenever you discard a minion"
+        /// effects); 0/NONE for spells.
+        atk: i32,
+        hp: i32,
+        kw: Kw,
     },
     Magnetized {
         side: Side,
@@ -167,6 +174,17 @@ pub enum Event {
         card: CardId,
         eid: EntityId,
     },
+    /// A friendly minion gained a Bonus Keyword (37.2 "gains a Bonus Keyword"). `temp` = the
+    /// keyword only lasts until the owner's next turn.
+    KwGained {
+        side: Side,
+        eid: EntityId,
+        kw: Kw,
+        temp: bool,
+    },
+    /// A summon was dropped because `side`'s board was full ("whenever you would summon an
+    /// excess minion", 37.2).
+    SummonExcess { side: Side, card: CardId },
 }
 
 /// Bit per event kind; scripts declare which kinds they listen to.
@@ -196,6 +214,8 @@ pub mod ev {
     pub const CONSUMED: u32 = 1 << 22;
     pub const DISCOVERED: u32 = 1 << 23;
     pub const ATTACK_DONE: u32 = 1 << 24;
+    pub const KW_GAINED: u32 = 1 << 25;
+    pub const SUMMON_EXCESS: u32 = 1 << 26;
 }
 
 impl Event {
@@ -226,6 +246,8 @@ impl Event {
             Event::Consumed { .. } => ev::CONSUMED,
             Event::Discovered { .. } => ev::DISCOVERED,
             Event::AttackDone { .. } => ev::ATTACK_DONE,
+            Event::KwGained { .. } => ev::KW_GAINED,
+            Event::SummonExcess { .. } => ev::SUMMON_EXCESS,
         }
     }
 
@@ -256,7 +278,9 @@ impl Event {
             | Event::GemPlayed { side, .. }
             | Event::Consumed { side, .. }
             | Event::Discovered { side, .. }
-            | Event::AttackDone { side, .. } => side,
+            | Event::AttackDone { side, .. }
+            | Event::KwGained { side, .. }
+            | Event::SummonExcess { side, .. } => side,
         }
     }
 }

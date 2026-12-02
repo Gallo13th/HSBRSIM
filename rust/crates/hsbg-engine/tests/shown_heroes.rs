@@ -18,6 +18,7 @@ fn game(seed: u64) -> Game {
             g.apply(p, Action::Choose(0)).unwrap();
         }
         g.players[p].pending.clear();
+        g.players[p].skipping = false; // Faelin / A. F. Kay (37.2 hero pool may pick them)
     }
     g
 }
@@ -102,7 +103,7 @@ fn selling_counts_down_flurgl_and_grows_ozumats_tentacle() {
     assert_eq!(
         text(&mut g, ozumat).as_deref(),
         Some(
-            "When you have space in combat, summon a 5/5 Tentacle with Taunt. (Gains +1/+1 \
+            "Once you have space each combat, summon a 5/5 Tentacle with Taunt. (Gains +1/+1 \
              after you sell a minion!)"
         )
     );

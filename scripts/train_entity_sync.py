@@ -669,8 +669,9 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
     _t5_share_mean = 0.0
     if float(t5plus_stat_w) > 0.0:
         try:
+            from hsbg.env.obs_std import MINION_F, N_BOARD, SLICE_BOARD  # noqa: PLC0415
             arr = np.asarray(batch.features, dtype=np.float32)
-            b = arr[:, 68:285].reshape(arr.shape[0], 7, 31)
+            b = arr[:, SLICE_BOARD].reshape(arr.shape[0], N_BOARD, MINION_F)
             present = b[:, :, 0] > 0.5
             val = np.where(present, b[:, :, 1] + b[:, :, 2], 0.0) * 10.0
             tot = val.sum(axis=1)
@@ -736,9 +737,10 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
     _t5buff_mean = 0.0
     if float(t5plus_buff_w) > 0.0:
         try:
-            from hsbg.env.obs_std import SLICE_CARD_BOARD  # noqa: PLC0415
+            from hsbg.env.obs_std import (MINION_F, N_BOARD, SLICE_BOARD,
+                                          SLICE_CARD_BOARD)  # noqa: PLC0415
             arr2 = np.asarray(batch.features, dtype=np.float32)
-            b2 = arr2[:, 68:285].reshape(arr2.shape[0], 7, 31)
+            b2 = arr2[:, SLICE_BOARD].reshape(arr2.shape[0], N_BOARD, MINION_F)
             carr3 = np.asarray(batch.cards, dtype=np.int64)
             if carr3.ndim == 1:
                 carr3 = carr3.reshape(-1, 124)
@@ -773,8 +775,9 @@ def _apply_custom_rewards(batch: Any, *, upgrade_w: float = 0.0,
     _lowstat_mean = 0.0
     if float(tier_mix_w) > 0.0 or float(lowtier_stat_p) > 0.0:
         try:
+            from hsbg.env.obs_std import MINION_F, N_BOARD, SLICE_BOARD  # noqa: PLC0415
             arr4 = np.asarray(batch.features, dtype=np.float32)
-            b4 = arr4[:, 68:285].reshape(arr4.shape[0], 7, 31)
+            b4 = arr4[:, SLICE_BOARD].reshape(arr4.shape[0], N_BOARD, MINION_F)
             dones4 = np.asarray(batch.dones, dtype=np.float32) > 0.5
             mixes = []
             lows = []
@@ -2451,7 +2454,7 @@ def main() -> int:
     # ── records 数据通路（默认 auto/fp16：进程 pool 走 shm + features 半精度存储；
     #    `--ipc-mode disk --records-dtype fp32` = 历史逐位等价路径。见 docs/TRAIN_THROUGHPUT.md）──
     ap.add_argument("--records-dtype", default="fp16", choices=["fp32", "fp16"],
-                    help="records 存储精度：fp16（默认）只把 features(=3227 floats, 占 88%% 字节)"
+                    help="records 存储精度：fp16（默认）只把 features(观测浮点列, layout v2=3317, 占 88%% 字节)"
                          "降精度写盘/写 shm，父进程读入后立刻还原 fp32（12 iter 动作流 sha 逐位"
                          "相同）；fp32=历史路径")
     ap.add_argument("--ipc-mode", default="auto", choices=["auto", "disk", "shm"],

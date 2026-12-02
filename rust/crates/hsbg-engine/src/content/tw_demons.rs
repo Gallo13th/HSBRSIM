@@ -30,14 +30,14 @@ fn get_spells(c: &mut Ctx, me: Me) {
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // Timewarped Rewinder: after your hero takes damage, rewind it and give your Demons
-        // +1 (+2) Health.
+        // +2 (+4) Health.
         (
             "BG34_Giant_300",
             Script {
                 on_event: Some(|c, me, e| {
                     if hero_hit(me, e) {
                         c.rewind_hero_damage(me.side);
-                        buff_demons(c, me.side, 0, me.g());
+                        buff_demons(c, me.side, 0, 2 * me.g());
                     }
                 }),
                 listens: ev::HERO_DAMAGED,
@@ -199,13 +199,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Imp-filtrator: after you spend 8 Gold, give minions in the Tavern +3/+3
+        // Timewarped Imp-filtrator: after you spend 7 Gold, give minions in the Tavern +3/+3
         // (+6/+6) this game (counter = Gold spent toward the next trigger).
         (
             "BG34_PreMadeChamp_013",
             Script {
                 on_event: Some(|c, me, e| {
-                    gold_counter(c, me, e, 8, |c, me| {
+                    gold_counter(c, me, e, 7, |c, me| {
                         let v = 3 * me.g();
                         if let Some(p) = c.player(me.side) {
                             p.stats.tavern_atk = p.stats.tavern_atk.saturating_add(v);
@@ -215,9 +215,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     });
                 }),
                 listens: ev::GOLD_SPENT,
-                // "After you spend 8 Gold, give minions in the Tavern +3/+3 this game.
-                // (8 Gold left!)"
-                shown: Some(|_, sh| vec![8, 3 * sh.g(), 3 * sh.g(), (8 - sh.counter()).max(0)]),
+                // "After you spend 7 Gold, give minions in the Tavern +3/+3 this game.
+                // (7 Gold left!)"
+                shown: Some(|_, sh| vec![7, 3 * sh.g(), 3 * sh.g(), (7 - sh.counter()).max(0)]),
                 ..E
             },
         ),

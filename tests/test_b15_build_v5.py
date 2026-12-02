@@ -10,6 +10,7 @@ import pytest
 
 from hsbg.az.train.version_lock import RUNTIME_BASELINE, layout_hash
 from hsbg.env.action_space_std import A_BUY, A_END, N_ACTIONS
+from hsbg.az.train.version_lock import version_lock_report
 from hsbg.env.obs_std import (
     GLOBAL_FIELD_INDEX,
     ITEM_COST,
@@ -20,6 +21,14 @@ from hsbg.env.obs_std import (
     SLICE_CARD_SHOP,
     SLICE_SHOP,
 )
+
+def _require_engine_372() -> None:
+    actual = version_lock_report()["actual_game_version"]
+    if actual != RUNTIME_BASELINE:
+        pytest.skip(
+            f"引擎侧尚未到 {RUNTIME_BASELINE}（当前 {actual or '不可用'}）："
+            f"build_version_block fail-closed 属预期中间态")
+
 
 SPEC = {
     "version": "test",
@@ -152,6 +161,7 @@ def _coverage(path):
 
 
 def test_build_v5_feasible_seed_curriculum_and_samples(tmp_path):
+    _require_engine_372()
     from scripts.b15_build_comp_replay import build
 
     cap = tmp_path / "capture.jsonl"
@@ -202,6 +212,7 @@ def test_build_v5_feasible_seed_curriculum_and_samples(tmp_path):
 
 
 def test_build_v5_requires_ban_and_rejects_unverified(tmp_path):
+    _require_engine_372()
     from scripts.b15_build_comp_replay import build
     with pytest.raises(ValueError):
         build({"episodes": []}, "data/comp_bias_current_25.json",

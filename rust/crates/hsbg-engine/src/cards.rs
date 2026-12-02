@@ -58,28 +58,30 @@ macro_rules! cardid {
 }
 
 /// Dense index into the card database.
+///
+/// 37.2 起基下标可以超过 4095（37.2 表约 4293 张），所以索引是 `u32`；高 4 位留给
+/// 实例/副本标记（见下）。对现有小卡，序列化仍是一个普通数字，数值与 u16 时代相同。
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
-pub struct CardId(pub u16);
+pub struct CardId(pub u32);
 
 impl CardId {
     /// Marks a second instance of a card that keeps its own state: Souvenir Stand's copy of
     /// a trinket the player already owns. It has the same card data and script (`db().get`
     /// and `script` ignore the mark) but is a different key for per-card counters.
-    pub const COPY: u16 = 0x8000;
-    /// The table has fewer than 4096 definitions. Four high bits distinguish up to
-    /// sixteen owned instances (Eclipse, Souvenir Stand, Cubes), without changing
-    /// the historic first-copy bit or any unmarked card index.
-    pub const INSTANCE_MASK: u16 = 0xf000;
-    pub const BASE_MASK: u16 = !Self::INSTANCE_MASK;
+    pub const COPY: u32 = 0x8000_0000;
+    /// Four high bits distinguish up to sixteen owned instances (Eclipse, Souvenir Stand,
+    /// Cubes), without changing the historic first-copy bit or any unmarked card index.
+    pub const INSTANCE_MASK: u32 = 0xF000_0000;
+    pub const BASE_MASK: u32 = !Self::INSTANCE_MASK;
     pub const INSTANCES: u16 = 16;
     pub fn instance(self, ordinal: u16) -> CardId {
         assert!(ordinal < Self::INSTANCES);
-        let mark = (ordinal >> 1) | ((ordinal & 1) << 3);
-        CardId(self.base().0 | (mark << 12))
+        let mark = u32::from((ordinal >> 1) | ((ordinal & 1) << 3));
+        CardId(self.base().0 | (mark << 28))
     }
     pub fn instance_ordinal(self) -> u16 {
-        let mark = self.0 >> 12;
-        ((mark & 7) << 1) | (mark >> 3)
+        let mark = self.0 >> 28;
+        (((mark & 7) << 1) | (mark >> 3)) as u16
     }
     pub fn copy(self) -> CardId {
         CardId(self.0 | Self::COPY)
@@ -205,6 +207,14 @@ pub struct CardDef {
     pub tw_min_minions: u8,
     /// Dark Gift offer window (first turn, last turn inclusive; None = open ended).
     pub window: Option<(u8, Option<u8>)>,
+    /// BACON_MISSION: a Mission minion (37.2). Progress/display come from the card script.
+    pub mission: bool,
+    /// `Deity (x)` threshold (0 = not a Deity; C'Thun/Y'Shaarj=4, N'Zoth=3 in 37.2).
+    pub deity: u8,
+    /// BACON_OVERRIDE_BG_COST: Tavern price override for this minion ("This costs (N)").
+    pub bg_cost: Option<i32>,
+    /// TAG_SCRIPT_DATA_NUM_1..6 (37.2 new card scripts read printed numbers from here).
+    pub script_data: Vec<i32>,
 }
 
 impl CardDef {
@@ -283,6 +293,14 @@ struct RawCard {
     tw_min_minions: u8,
     #[serde(default)]
     window: Option<(Option<u8>, Option<u8>)>,
+    #[serde(default)]
+    mission: bool,
+    #[serde(default)]
+    deity: u8,
+    #[serde(default)]
+    bg_cost: Option<i32>,
+    #[serde(default)]
+    script_data: Vec<i32>,
 }
 
 pub struct CardDb {
@@ -313,7 +331,7 @@ impl CardDb {
         );
         let mut by_id = FxMap::with_capacity_and_hasher(raw.cards.len(), Default::default());
         for (i, c) in raw.cards.iter().enumerate() {
-            by_id.insert(c.id.clone(), CardId(i as u16));
+            by_id.insert(c.id.clone(), CardId(i as u32));
         }
         let lookup = |s: &str| {
             if s.is_empty() {
@@ -345,7 +363,7 @@ impl CardDb {
                     assoc = assoc.union(Races::from_name(r));
                 }
                 CardDef {
-                    cid: CardId(i as u16),
+                    cid: CardId(i as u32),
                     id: c.id.clone(),
                     dbf: c.dbf,
                     kind: CardKind::parse(&c.kind),
@@ -392,6 +410,10 @@ impl CardDb {
                     tw_weight: c.tw_weight.unwrap_or(100),
                     tw_min_minions: c.tw_min_minions,
                     window: c.window.map(|(a, b)| (a.unwrap_or(0), b)),
+                    mission: c.mission,
+                    deity: c.deity,
+                    bg_cost: c.bg_cost,
+                    script_data: c.script_data.clone(),
                 }
             })
             .collect();
@@ -475,9 +497,10 @@ mod tests {
     #[test]
     fn pool_counts_match_current_ruleset() {
         let d = db();
-        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 245);
-        assert_eq!(d.iter().filter(|c| c.pools.hero).count(), 116);
-        assert_eq!(d.iter().filter(|c| c.pools.spell).count(), 70);
+        // 37.2.0.258741：minion 256（含 NAGA 池 tag）、hero 120、spell 77、trinket 234。
+        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 256);
+        assert_eq!(d.iter().filter(|c| c.pools.hero).count(), 120);
+        assert_eq!(d.iter().filter(|c| c.pools.spell).count(), 77);
         assert_eq!(d.iter().filter(|c| c.pools.trinket).count(), 234);
     }
 
@@ -485,5 +508,38 @@ mod tests {
     fn all_races_sentinel() {
         let paradox = db().get(db().id("BG36_360t3"));
         assert_eq!(paradox.races, Races::ALL);
+    }
+
+    /// CardId 的实例位从 u16 时代的 bit 12..15 移到 bit 28..31：旧编码下 4096/4292 会被
+    /// `BASE_MASK=0x0fff` 折回 0/196，37.2 表（约 4293 张）会静默指向错误卡。这里不依赖
+    /// 卡表内容，用合成 id 锁死新布局。
+    #[test]
+    fn card_id_layout_supports_base_ids_above_4095() {
+        assert_eq!(CardId::INSTANCES, 16);
+        assert_eq!(CardId::COPY, 0x8000_0000);
+        assert_eq!(CardId::INSTANCE_MASK, 0xF000_0000);
+        assert_eq!(CardId::BASE_MASK, 0x0FFF_FFFF);
+        // 卡表永远不能越过基下标空间（新表 4293 远小于 2^28）。
+        assert!(db().len() <= CardId::BASE_MASK as usize + 1);
+
+        for base in [0u32, 1, 4095, 4096, 4292, CardId::BASE_MASK] {
+            let id = CardId(base);
+            assert_eq!(id.idx(), base as usize, "base {base}");
+            assert_eq!(id.base(), id);
+            let copy = id.copy();
+            assert_eq!(copy.base(), id);
+            assert_eq!(copy.idx(), base as usize);
+            assert_eq!(copy.instance_ordinal(), 1, "copy mark is 8, i.e. ordinal 1");
+            for ordinal in 0..CardId::INSTANCES {
+                let inst = id.instance(ordinal);
+                assert_eq!(inst.base(), id, "base {base}, ordinal {ordinal}");
+                assert_eq!(inst.idx(), base as usize);
+                assert_eq!(inst.instance_ordinal(), ordinal, "ordinal {ordinal}");
+            }
+        }
+        // 旧 u16 布局在这三个值上的实际后果（回归说明，不是新断言的替代）。
+        assert_eq!(CardId(4096).idx(), 4096);
+        assert_eq!(CardId(4292).idx(), 4292);
+        assert_eq!(CardId(4095).instance(1).base(), CardId(4095));
     }
 }

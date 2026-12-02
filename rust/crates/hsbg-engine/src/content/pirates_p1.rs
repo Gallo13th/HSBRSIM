@@ -111,8 +111,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Hooktusk, Master Marauder: after you Discover a card, give your other Pirates +1/+1
-        // (+2/+2), improved (by the base) by Golden minions you played this game.
+        // Hooktusk, Master Marauder (37.2): after you Discover a card, give your other Pirates
+        // +2/+2 (+4/+4), improved (by the base) by Golden minions you played this game.
         (
             "BG36_344",
             Script {
@@ -121,17 +121,19 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     let n = c.player_ref(me.side).map_or(0, |p| p.stats.golden_played);
-                    let k = me.g() * (1 + n);
-                    for t in c.friendly_where(me.side, |m| m.is(Races::PIRATE)) {
+                    let k = 2 * me.g() * (1 + n);
+                    for t in c.friendly_where(me.side, |m| {
+                        m.is(Races::PIRATE) && m.eid != me.eid
+                    }) {
                         c.buff(t, k, k);
                     }
                 }),
                 listens: ev::DISCOVERED,
-                // "After you Discover a card, give your Pirates +1/+1. (Improved by
+                // "After you Discover a card, give your other Pirates +2/+2. (Improved by
                 // Golden minions you played this game!)"
                 shown: Some(|c, sh| {
                     let n = c.player_ref(sh.side).map_or(0, |p| p.stats.golden_played);
-                    let k = sh.g() * (1 + n);
+                    let k = 2 * sh.g() * (1 + n);
                     vec![k, k]
                 }),
                 ..E

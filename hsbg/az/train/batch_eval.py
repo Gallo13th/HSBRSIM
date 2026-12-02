@@ -40,7 +40,7 @@ class LeafRequest:
     error: Optional[BaseException] = None
     #: True = 直接在 worker 里按 temperature 采样动作（不回传 245 维 prior）
     want_action: bool = False
-    #: True = 该请求携带 2D 批（features[k,3227] ...），结果写入 actions/logprobs/values
+    #: True = 该请求携带 2D 批（features[k,3317] ...），结果写入 actions/logprobs/values
     batch_mode: bool = False
     actions: Optional[np.ndarray] = None
     logprobs: Optional[np.ndarray] = None

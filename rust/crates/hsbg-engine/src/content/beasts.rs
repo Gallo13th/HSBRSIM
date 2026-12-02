@@ -106,8 +106,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Lurking Leviathan: whenever you summon a Beast, give it +3 (+6) Attack and improve
-        // this permanently: each improvement adds the base amount again (+3, +6, +9...).
+        // Lurking Leviathan: whenever you summon a Beast, give it +2 (+4) Attack and improve
+        // this permanently: each improvement adds the base amount again (+2, +4, +6...).
         (
             "BG35_602",
             Script {
@@ -122,14 +122,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     let k = c.minion(me.eid).map(|m| m.counter).unwrap_or(0);
-                    c.buff(*eid, 3 * (me.g() + k), 0);
+                    c.buff(*eid, 2 * (me.g() + k), 0);
                     c.counter_perm(me.side, me.eid, me.g());
                 }),
                 listens: ev::SUMMONED,
                 flags: flag::IMPROVES,
-                // "Whenever you summon a Beast, give it +3 Attack and improve this
+                // "Whenever you summon a Beast, give it +2 Attack and improve this
                 // permanently."
-                shown: Some(|_, sh| vec![3 * (sh.g().saturating_add(sh.counter()))]),
+                shown: Some(|_, sh| vec![2 * (sh.g().saturating_add(sh.counter()))]),
                 ..E
             },
         ),

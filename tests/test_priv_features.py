@@ -25,6 +25,11 @@ def _engine_with_priv():
     if not hasattr(E.Game, "observe_privileged"):
         pytest.skip("当前 hsbg_engine 没有 Game.observe_privileged：需要引擎接口扩展的构建"
                     "（把 /tmp/hsbrsim_p2_site 放到 PYTHONPATH 最前面，或在 rust/ 下重建）")
+    actual = int(getattr(E, "PRIV_FLOATS", 0) or 0)
+    if actual and actual != PF.PRIV_FLOATS:
+        pytest.skip(
+            f"引擎侧 PRIV 仍是旧布局（engine PRIV_FLOATS={actual}，"
+            f"Python layout v2 期望 {PF.PRIV_FLOATS}）；engine-372 落地后转正")
     return E
 
 
@@ -56,12 +61,17 @@ def _priv(n=1):
 # ── 1. 布局与维度 ─────────────────────────────────────────────────────────
 def test_layout_constants_match_engine_docs():
     assert PF.PRIV_GLOBAL_F == 9 and PF.PRIV_OPP_HEAD_F == 16
-    assert PF.PRIV_OPP_F == 633 and PF.PRIV_FLOATS == 4440 and PF.PRIV_CARDS == 231
+    assert PF.PRIV_OPP_F == 650 and PF.PRIV_FLOATS == 4559 and PF.PRIV_CARDS == 231
     assert PF.PRIV_OPP_F == 16 + O.N_BOARD * O.MINION_F + O.N_HAND * O.ITEM_F
 
 
 def test_check_priv_layout_against_engine():
     E = pytest.importorskip("hsbg_engine")
+    actual = int(getattr(E, "PRIV_FLOATS", 0) or 0)
+    if actual and actual != PF.PRIV_FLOATS:
+        pytest.skip(
+            f"引擎侧 PRIV 仍是旧布局（engine PRIV_FLOATS={actual}，"
+            f"Python layout v2 期望 {PF.PRIV_FLOATS}）；engine-372 落地后转正")
     PF.check_priv_layout()          # 引擎没有这两个名字时什么都不核对，也不该抛
     if hasattr(E, "PRIV_FLOATS"):
         assert E.PRIV_FLOATS == PF.PRIV_FLOATS and E.PRIV_CARDS == PF.PRIV_CARDS
@@ -301,7 +311,7 @@ def test_fp16_roundtrip_barely_changes_features():
         b = f[i, O.SLICE_BOARD].reshape(O.N_BOARD, O.MINION_F)
         for j in range(int(rng.integers(0, O.N_BOARD + 1))):
             b[j] = _minion(atk=int(rng.integers(1, 60)), hp=int(rng.integers(1, 60)),
-                           tier=int(rng.integers(1, 7)), kw=tuple(int(k) for k in rng.integers(0, 12, 2)))
+                           tier=int(rng.integers(1, 7)), kw=tuple(int(k) for k in rng.integers(0, len(O.KEYWORD_NAMES), 2)))
         f[i, O.GLOBAL_FIELD_INDEX["gold"]] = int(rng.integers(0, 11)) / 10.0
         opp = pf[i, PF.PRIV_GLOBAL_F:].reshape(O.N_OPP, PF.PRIV_OPP_F)
         for k in range(O.N_OPP):

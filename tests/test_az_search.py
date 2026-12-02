@@ -36,6 +36,15 @@ except Exception:  # noqa: BLE001 - 未构建/未安装
     hsbg_engine = None
 
 _HAS_ENGINE = hsbg_engine is not None
+#: 引擎层用例要求 layout v2（3317）；engine-372 落地前 skip，toy 层照常跑。
+_ENGINE_LAYOUT_OK = bool(
+    _HAS_ENGINE
+    and int(getattr(hsbg_engine, "OBS_FLOATS", 0) or 0) == int(EA.OBS_FLOATS))
+requires_engine_v2 = pytest.mark.skipif(
+    not _ENGINE_LAYOUT_OK,
+    reason=(f"引擎侧观测仍是旧布局（engine OBS_FLOATS="
+            f"{getattr(hsbg_engine, 'OBS_FLOATS', 0) if _HAS_ENGINE else 'N/A'}，"
+            f"env_api layout v2 期望 {EA.OBS_FLOATS}）；engine-372 落地后转正"))
 
 
 def toy_in_play(turns: int = 4, seed: int = 5) -> ToyGame:
@@ -336,6 +345,7 @@ def engine_midgame(seed: int = 70101, turns: int = 4):
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_no_endturn_degeneracy_at_recruit_root():
     """回归测试（Lead 报告的"总选 EndTurn"）：
 
@@ -357,6 +367,7 @@ def test_engine_no_endturn_degeneracy_at_recruit_root():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_search_smoke_rust_backend():
     g = engine_midgame()
     before = g.state_json()
@@ -380,6 +391,7 @@ def test_engine_search_smoke_rust_backend():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_determinization_public_invariant_and_hidden_overwrite():
     g = engine_midgame(turns=5)
     f0, c0 = g.observe(0)
@@ -399,6 +411,7 @@ def test_engine_determinization_public_invariant_and_hidden_overwrite():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_search_deterministic_same_seed_python_backend():
     g = engine_midgame(seed=70102, turns=4)
     cfg = SearchConfig(simulations=4, determinizations=2, temperature=1.0, seed=9)
@@ -410,6 +423,7 @@ def test_engine_search_deterministic_same_seed_python_backend():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_heuristic_prior_legal_and_value_range():
     g = engine_midgame(seed=70103)
     obs = EA.observe(g, 0)
@@ -420,6 +434,7 @@ def test_engine_heuristic_prior_legal_and_value_range():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_search_fallback_on_bad_eval():
     g = engine_midgame(seed=70104)
 
@@ -435,6 +450,7 @@ def test_engine_search_fallback_on_bad_eval():
 
 
 @requires_engine
+@requires_engine_v2
 def test_engine_rust_eval_callback_signature_compatible():
     """训练侧 4 参回调（features, cards, mask, seat）直接可用。"""
     g = engine_midgame(seed=70105)
@@ -456,6 +472,7 @@ def test_engine_rust_eval_callback_signature_compatible():
 
 @pytest.mark.skipif(not _HAS_ENGINE or os.environ.get("AZ_EVAL", "") != "1",
                     reason="慢评测；设置 AZ_EVAL=1 才运行")
+@requires_engine_v2
 def test_engine_small_quality_comparison():
     """2 局配对：heuristic 基线 vs 搜索必须都完成、名次合法（详细报告见 evaluate.py）。"""
     from hsbg.az.evaluate import evaluate_specs

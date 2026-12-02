@@ -1,4 +1,4 @@
-"""AutoTavern-style entity transformer for the 3227/124 observation.
+"""AutoTavern-style entity transformer for the 3317/124 observation (layout v2).
 
 参考 arXiv:2610.33845（TavernAgent）的可迁移设计：
 - 己方随从(7)/手牌(10)/酒馆(8)/待选(16)/对手(7) 都是 token（+1 global），最多 49 个；
@@ -17,13 +17,14 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
+import warnings
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
 from hsbg.env import obs_std as O
+from .card_index_map import resolve_card_table_path
 from .common import N_ACTIONS, N_PLAYERS, OBS_CARDS, OBS_FLOATS, RANK_UTILITY
 
 # 由 obs_std 导出的固定形状
@@ -37,7 +38,9 @@ ITEM_F = O.ITEM_F
 GLOBAL_F = O.GLOBAL_F
 OPP_F = O.OPP_F
 TEXT_DIM = 64
-CARD_STATIC_DIM = 10 + 5 + 11 + 11 + 12 + 11 + 1 + 4 + 1  # card_static() 列数
+# card_static() 列数：layout v2（37.2）关键词位 13 → 67；layout v1（37.0.2）是 12 → 66。
+# 实际投影宽度用 tables.static.shape[1] 自适应；此常量只作文档/断言基线。
+CARD_STATIC_DIM = 10 + 5 + 11 + 11 + 13 + 11 + 1 + 4 + 1
 
 # 动作段（与 common.ACTION_SEGMENTS 一致）
 SEG = {
@@ -89,33 +92,50 @@ class CardTables:
     static: np.ndarray       # [N, CARD_STATIC_DIM] f32
     text: np.ndarray         # [N, TEXT_DIM] f32
     n_cards: int
+    #: 卡表来源（37.2 表 / 37.0.0 回退 / 显式路径）；只作记录，不参与前向。
+    source_path: str = ""
+    source_version: str = ""
 
 
 def load_card_tables(engine=None, data_path: Optional[str] = None) -> CardTables:
     """构建卡牌静态特征 + 文本哈希表。
 
-    data_path 默认仓库 `data/p2/cards_37.json`（37.0.0 数据）；找不到时文本表为零。
+    卡表路径集中由 :mod:`hsbg.az.train.card_index_map` 解析：
+    默认 ``data/p2_372/cards_372.json``（37.2）；若尚未由 data-372 交付，会**显式告警**
+    并回退 ``data/p2/cards_37.json``（37.0.0）。也可用 ``data_path`` 或环境变量
+    ``HSBRSIM_CARD_TABLE`` 显式指定（不存在直接 ``FileNotFoundError``）。
     """
     if engine is None:
         import hsbg_engine as engine  # type: ignore
     ncols, raw = engine.card_static()
+    if int(ncols) not in (66, CARD_STATIC_DIM):
+        warnings.warn(
+            f"[card-static] 引擎 card_static 列数 {ncols} 不在预期 {{66, {CARD_STATIC_DIM}}}："
+            f"66=layout v1（12 kw），{CARD_STATIC_DIM}=layout v2（13 kw）；"
+            f"模型投影按实际 shape 自适应，但需确认引擎 cards.rs 已按 Kw::NAMES 迭代。",
+            RuntimeWarning, stacklevel=2)
     static = np.frombuffer(raw, dtype="<f4").reshape(-1, int(ncols)).copy()
     n = static.shape[0]
     text = np.zeros((n, TEXT_DIM), dtype=np.float32)
-    path = data_path or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__))))), "data", "p2", "cards_37.json")
-    if os.path.isfile(path):
-        try:
-            cards = json.load(open(path, encoding="utf-8"))["cards"]
-            by_id = {c["id"]: c for c in cards}
-            for idx in range(1, n):
-                cid = engine.card_info(idx)[0]
-                c = by_id.get(cid)
-                if c:
-                    text[idx] = _hash_text(c.get("text") or "")
-        except Exception:  # noqa: BLE001 - 文本可选；失败则零
-            pass
-    return CardTables(static=static.astype(np.float32), text=text, n_cards=n)
+    path, source = resolve_card_table_path(data_path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            cards = json.load(fh)["cards"]
+    except Exception as exc:  # noqa: BLE001 - 卡表坏了必须响亮失败
+        raise ValueError(f"卡表无法解析: {path}（{source}）: {exc}") from exc
+    if n != len(cards) + 1:
+        warnings.warn(
+            f"[card-table] 引擎 N_CARDS={n} 与卡表 {path} 条数 {len(cards)} 不一致"
+            f"（{source}）：通常表示引擎数据尚未升到 37.2 或卡表未落地；"
+            f"按 id 取 text 只覆盖交集。", RuntimeWarning, stacklevel=2)
+    by_id = {c["id"]: c for c in cards if isinstance(c, dict) and c.get("id")}
+    for idx in range(1, n):
+        cid = engine.card_info(idx)[0]
+        c = by_id.get(cid)
+        if c:
+            text[idx] = _hash_text(c.get("text") or "")
+    return CardTables(static=static.astype(np.float32), text=text, n_cards=n,
+                      source_path=path, source_version=source)
 
 
 def build_entity_net(*, d_model: int = 384, n_layers: int = 8, n_heads: int = 8,

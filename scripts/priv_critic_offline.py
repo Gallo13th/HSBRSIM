@@ -10,7 +10,7 @@
 
 - **compact**（任务书指定的口径）：观测用紧凑特征（``priv_features.obs_compact``）。
   (a) ``a_obs`` 仅观测；(b) ``b_obs_priv`` 观测 + 特权紧凑特征（``priv_features.priv_compact``）；
-  (c) ``c_obs_deepsets`` 观测 + 对手真实随从的 DeepSets（每个随从 31 维过一个小 MLP，再对槽位、
+  (c) ``c_obs_deepsets`` 观测 + 对手真实随从的 DeepSets（每个随从 32 维过一个小 MLP，再对槽位、
   对对手做 sum/max 池化）+ 手牌池化。
 - **trunk**：观测用 SOTA 主干（冻结）的 global token，其余同上（``a_trunk`` / ``b_trunk`` / ``c_trunk``）。
   紧凑特征只是观测的一小部分，SOTA 的 critic 能从整份观测里学到更多；这一族回答的是
@@ -174,7 +174,7 @@ def MLPCritic(d_in: int, hidden: int = 512, layers: int = 3, dropout: float = 0.
 
 def DeepSetsCritic(d_obs: int, hidden: int = 512, layers: int = 3, enc: int = 64,
                    dropout: float = 0.0) -> Any:
-    """观测紧凑特征 + DeepSets（对手真实随从 31 维、手牌 40 维）→ MLP → 8。
+    """观测紧凑特征 + DeepSets（对手真实随从 32 维、手牌 41 维）→ MLP → 8。
 
     对槽位、对对手都做 sum + max 池化（置换不变）；不存在的槽位置零后再池化。
     """
@@ -416,7 +416,7 @@ def _critic_log_probs(name: str, d: Dict[str, Any], tr: np.ndarray, va: np.ndarr
                       **train_kw: Any) -> Tuple[np.ndarray, Dict[str, Any]]:
     """训练一个 critic 并返回全体样本上的 log-softmax（长度 n）与训练记录。
 
-    ``a_*``：仅观测；``b_*``：观测 + 特权紧凑特征；``c_*``：观测 + DeepSets（随从 31 维、手牌 40 维）。
+    ``a_*``：仅观测；``b_*``：观测 + 特权紧凑特征；``c_*``：观测 + DeepSets（随从 32 维、手牌 41 维）。
     观测是 ``*_obs_*`` 的紧凑特征，或 ``*_trunk`` 的 SOTA 主干 global token（冻结，离线抽好）。
     """
     torch = _torch()
@@ -628,7 +628,7 @@ def render_report(res: Dict[str, Any]) -> str:
              f"bootstrap：按验证局重采样 {c['boot']} 次，95% 百分位区间。")
     L.append("")
     L.append("两个 critic 家族：**compact** 用观测的紧凑特征；**trunk** 用 SOTA 主干（冻结）的 global token 作观测表示。"
-             "每个家族里 a = 仅观测、b = 观测 + 特权紧凑特征、c = 观测 + DeepSets（对手真实随从 31 维、手牌 40 维）。")
+             "每个家族里 a = 仅观测、b = 观测 + 特权紧凑特征、c = 观测 + DeepSets（对手真实随从 32 维、手牌 41 维）。")
     L.append("")
 
     def g(v: Dict[str, Any], k: str, f: str = "resid_ratio") -> str:

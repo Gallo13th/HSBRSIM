@@ -379,6 +379,7 @@ fn minor_visit_includes_second_power_and_offers_have_fixed_shape() {
         ],
     );
     g.lobby_races = g.lobby_races.union(Races::MECH);
+    let mut seen_power = false;
     for major in [false, true] {
         for _ in 0..100 {
             let offer = g.with_recruit(0, |c| hsbg_engine::content::timewarp::offer(c, 0, major));
@@ -392,13 +393,14 @@ fn minor_visit_includes_second_power_and_offers_have_fixed_shape() {
             );
             assert_eq!(offer.iter().filter(|x| x.1 == 1).count(), 3);
             assert!(offer.windows(2).all(|x| x[0].1 <= x[1].1));
-            assert_eq!(
-                offer
-                    .iter()
-                    .filter(|x| db().get(x.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
-                    .count(),
-                usize::from(!major)
-            );
+            // 37.2: a second Hero Power is offered only when the lobby's hero pool has an
+            // eligible one.
+            let powers = offer
+                .iter()
+                .filter(|x| db().get(x.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
+                .count();
+            assert!(powers <= usize::from(!major));
+            seen_power |= powers > 0;
             assert!(
                 offer
                     .iter()
@@ -418,6 +420,7 @@ fn minor_visit_includes_second_power_and_offers_have_fixed_shape() {
             .iter()
             .all(|x| !db().get(x.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
     );
+    assert!(seen_power, "no Minor Timewarp offered a second Hero Power");
 }
 
 #[test]
@@ -566,8 +569,10 @@ fn cast_on_buy_investment_avoids_hand_and_pays_next_actual_visit() {
 
 #[test]
 fn purchased_turn_start_minion_does_not_replay_turn_start() {
+    // 37.2: BG34_PreMadeChamp_076 became Activate (0), so use Timewarped Kil'jaeden (its start
+    // of turn advances its upgrade counter): a Timewarp purchase triggers it exactly once.
     let mut g = experiment(PATCH);
-    let item = Item::Minion(minion(&mut g, 0, "BG34_PreMadeChamp_076"));
+    let item = Item::Minion(minion(&mut g, 0, "BG34_Giant_313"));
     g.players[0].pending.push(Pending::Timewarp {
         options: vec![(item, 1)],
         chronum: 2,
@@ -577,7 +582,10 @@ fn purchased_turn_start_minion_does_not_replay_turn_start() {
     play_last(&mut g, 0);
     assert!(g.players[0].hand.is_empty());
     g.start_turn();
-    assert_eq!(g.players[0].hand.len(), 5);
+    assert_eq!(
+        g.players[0].board[0].counter, 1,
+        "one start of turn, not a replay"
+    );
 }
 
 #[test]

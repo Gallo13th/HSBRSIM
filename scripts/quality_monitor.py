@@ -711,7 +711,7 @@ def _play(seed: int, policy, q: dict) -> dict | None:
 class _ArenaPolicy:
     """把 ``scripts/arena_agent.act`` 包成 quality_monitor 的口径（部署路径离线复现）。
 
-    观测直接喂本地引擎的 v1 字节（features 3227 / cards 124 / mask 245），所以必须
+    观测直接喂本地引擎当前布局的字节（layout v2：features 3317 / cards 124 / mask 245），所以必须
     ``ARENA_CARD_MAP=off``：本地 cards 已经是 37.0 下标，再走竞技场 36.6→37.0 映射
     会整体错位。守卫开关由 ``--move-guard/--move-cap/--move-repeat-limit`` 写进同名
     环境变量 —— 与线上部署**同一条代码路径**（见 docs/ARENA_GUARD.md）。

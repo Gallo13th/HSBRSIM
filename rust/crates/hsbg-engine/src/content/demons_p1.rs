@@ -165,18 +165,32 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Tichondrius: after your hero takes damage, give your Demons +4/+4 (+8/+8).
+        // Tichondrius (37.2): after your hero takes damage, give your Demons +2/+2 (+4/+4);
+        // at the end of your turn, improve this (each improvement adds the base again).
         (
             "BG26_523",
             Script {
                 on_event: Some(|c, me, e| {
                     if hero_hit(me, e).is_some() {
+                        let k = me
+                            .g()
+                            .saturating_add(c.minion(me.eid).map_or(0, |m| m.counter));
                         for t in c.friendly_where(me.side, |m| m.is(Races::DEMON)) {
-                            c.buff(t, 4 * me.g(), 4 * me.g());
+                            c.buff(t, 2 * k, 2 * k);
                         }
                     }
                 }),
+                end_of_turn: Some(|c, me| {
+                    c.counter_perm(me.side, me.eid, me.g());
+                }),
                 listens: ev::HERO_DAMAGED,
+                flags: flag::IMPROVES,
+                // "After your hero takes damage, give your Demons +2/+2. At the end of your
+                // turn, improve this."
+                shown: Some(|_, sh| {
+                    let k = sh.g().saturating_add(sh.counter());
+                    vec![2 * k, 2 * k]
+                }),
                 ..E
             },
         ),
@@ -195,14 +209,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Devilish Distractor: whenever you cast a spell on this, minions in the Tavern +1/+2
-        // (+2/+4) this game.
+        // Devilish Distractor: whenever you cast a spell on this, minions in the Tavern +1/+1
+        // (+2/+2) this game.
         (
             "BG36_762",
             Script {
                 on_event: Some(|c, me, e| {
                     if aimed_at_me(c, me, e) {
-                        tavern_this_game(c, me.side, me.g(), 2 * me.g());
+                        tavern_this_game(c, me.side, me.g(), me.g());
                     }
                 }),
                 listens: ev::SPELL_CAST,

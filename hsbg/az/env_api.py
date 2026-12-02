@@ -1,7 +1,7 @@
 """环境适配层：把 `hsbg_engine.Game` / 自定义 env 收敛成搜索用的最小接口。
 
 设计约束（docs/AZ_MCTS_SELFPLAY_DESIGN.md D3，本任务 task-2 要求）：
-- **决策输入只允许** `observe(seat)`（3227 floats + 124 cards）与 `legal_mask(seat)`；
+- **决策输入只允许** `observe(seat)`（layout v2：3317 floats + 124 cards）与 `legal_mask(seat)`；
 - 本模块提供观测块解码（OBS_STD 已冻结的偏移），供 belief 先验 / 启发式评估器使用；
 - 不调用 `view()`（含对手实时棋盘）或把 `state_json()` 的隐藏字段喂给决策；
   `view/state_json` 只允许出现在测试/诊断路径（本模块不调用）。
@@ -27,46 +27,54 @@ from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-# ── 冻结契约（与 docs/OBS_STD.md §2/§3/§4 一致；不随数据版本变化）─────────────
-N_ACTIONS = 245
-OBS_FLOATS = 3227
-OBS_CARDS = 124
+# ── 冻结契约（layout v2，与 hsbg.env.obs_std / hsbg_engine.layout() 同源）──
+# 这里不再抄数字：37.2 起 MINION_F 31→32 / ITEM_F 40→41 / OBS_FLOATS 3227→3317，
+# 全部从 obs_std 派生，避免搜索层与训练层漂移。
+from hsbg.env import obs_std as _O  # noqa: E402
+
+N_ACTIONS = _O.N_ACTIONS
+OBS_FLOATS = _O.OBS_FLOATS
+OBS_CARDS = _O.OBS_CARDS
 N_PLAYERS = 8
 
-GLOBAL_F = 53
-OPP_F = 9
-N_OPP = 7
-MINION_F = 31
-ITEM_F = 40
-N_BOARD = 7
-N_HAND = 10
-N_SHOP = 8
+GLOBAL_F = _O.GLOBAL_F
+OPP_F = _O.OPP_F
+N_OPP = _O.N_OPP
+MINION_F = _O.MINION_F
+ITEM_F = _O.ITEM_F
+N_BOARD = _O.N_BOARD
+N_HAND = _O.N_HAND
+N_SHOP = _O.N_SHOP
 
-#: 浮点块偏移（由 §2 的块大小累加；tests/test_az_search.py 会校验）
-SLICE_GLOBAL = (0, 53)
-SLICE_QUESTS = (53, 59)
-SLICE_PENDING = (59, 68)
-SLICE_BOARD = (68, 285)          # 7 * 31
-SLICE_HAND = (285, 685)          # 10 * 40
-SLICE_SHOP = (685, 1005)         # 8 * 40
-SLICE_CHOICES = (1005, 1645)     # 16 * 40
-SLICE_OPPONENTS = (1645, 1708)   # 7 * 9
-SLICE_OPP_BOARDS = (1708, 3227)  # 7 * 7 * 31
+#: 浮点块偏移（从 obs_std 的 slice 派生；tests/test_az_search.py 会校验）
+SLICE_GLOBAL = (_O.SLICE_GLOBAL.start, _O.SLICE_GLOBAL.stop)
+SLICE_QUESTS = (_O.SLICE_QUESTS.start, _O.SLICE_QUESTS.stop)
+SLICE_PENDING = (_O.SLICE_PENDING.start, _O.SLICE_PENDING.stop)
+SLICE_BOARD = (_O.SLICE_BOARD.start, _O.SLICE_BOARD.stop)
+SLICE_HAND = (_O.SLICE_HAND.start, _O.SLICE_HAND.stop)
+SLICE_SHOP = (_O.SLICE_SHOP.start, _O.SLICE_SHOP.stop)
+SLICE_CHOICES = (_O.SLICE_CHOICES.start, _O.SLICE_CHOICES.stop)
+SLICE_OPPONENTS = (_O.SLICE_OPPONENTS.start, _O.SLICE_OPPONENTS.stop)
+SLICE_OPP_BOARDS = (_O.SLICE_OPP_BOARDS.start, _O.SLICE_OPP_BOARDS.stop)
 
-#: 卡牌块偏移（§4）
-CARD_HERO = (0, 1)
-CARD_POWERS = (1, 3)
-CARD_DEITY = (3, 4)
-CARD_PENDING_SOURCE = (4, 5)
-CARD_QUESTS = (5, 14)
-CARD_SECRETS = (14, 19)
-CARD_BOARD = (19, 26)
-CARD_HAND = (26, 36)
-CARD_SHOP = (36, 44)
-CARD_CHOICES = (44, 60)
-CARD_TRINKETS = (60, 68)
-CARD_OPP_HEROES = (68, 75)
-CARD_OPP_BOARDS = (75, 124)
+#: 卡牌块偏移（从 obs_std 的 card block slices 派生）
+def _cb(name: str):
+    sl = _O.CARD_BLOCK_SLICES[name]
+    return (sl.start, sl.stop)
+
+CARD_HERO = _cb("card_hero")
+CARD_POWERS = _cb("card_powers")
+CARD_DEITY = _cb("card_deity")
+CARD_PENDING_SOURCE = _cb("card_pending_source")
+CARD_QUESTS = _cb("card_quests")
+CARD_SECRETS = _cb("card_secrets")
+CARD_BOARD = _cb("card_board")
+CARD_HAND = _cb("card_hand")
+CARD_SHOP = _cb("card_shop")
+CARD_CHOICES = _cb("card_choices")
+CARD_TRINKETS = _cb("card_trinkets")
+CARD_OPP_HEROES = _cb("card_opp_heroes")
+CARD_OPP_BOARDS = _cb("card_opp_boards")
 
 #: global 字段下标（§3.1）
 G_TURN = 0
@@ -196,7 +204,7 @@ class PublicInfo:
 class ObsView:
     """搜索/评估器看到的唯一决策输入。"""
 
-    features: np.ndarray      # f32[3227]
+    features: np.ndarray      # f32[3317]
     cards: np.ndarray         # i32[124]
     mask: np.ndarray          # bool[245]
     seat: int

@@ -473,16 +473,9 @@ fn mukla_uses_independent_big_banana_rolls_for_every_living_recipient() {
     let mut kinds = std::collections::HashSet::new();
     for seed in 17021..17041 {
         let mut g = game(seed);
-        let mut rng = g.rng.clone();
-        let expected: Vec<CardId> = (0..9)
-            .map(|_| {
-                cid(if rng.chance(33, 100) {
-                    "BG_TB_006"
-                } else {
-                    "BG_EX1_014t"
-                })
-            })
-            .collect();
+        // 37.2: Mukla hands out Tavern Dish Bananas (BG28_897) instead of the old
+        // Big/regular Bananas, so every recipient gets the same card.
+        let expected: Vec<CardId> = vec![cid("BG28_897"); 9];
         let power = cid("TB_BaconShop_HP_038");
         g.with_recruit(0, |c| {
             script(power).unwrap().start_of_turn.unwrap()(
@@ -508,7 +501,7 @@ fn mukla_uses_independent_big_banana_rolls_for_every_living_recipient() {
         assert!(g.players.iter().skip(1).all(|p| p.hand.len() == 1));
         kinds.extend(actual);
     }
-    assert_eq!(kinds.len(), 2);
+    assert_eq!(kinds.len(), 1, "37.2: one Tavern Dish Banana card");
 }
 
 #[test]
@@ -667,10 +660,11 @@ fn timewarp_saurolisks_count_repeated_deathrattles_permanently_for_the_owner() {
     let dying = c.boards[0][2].eid;
     c.destroy(dying);
     c.resolve_deaths();
-    assert_eq!(c.g.players[0].board[0].atk, before[0].0 + 6);
-    assert_eq!(c.g.players[0].board[0].max_hp, before[0].1 + 4);
-    assert_eq!(c.g.players[0].board[1].atk, before[1].0 + 12);
-    assert_eq!(c.g.players[0].board[1].max_hp, before[1].1 + 8);
+    // 37.2: +4/+3 (golden +8/+6) per Deathrattle trigger; Titus doubles the deathrattle.
+    assert_eq!(c.g.players[0].board[0].atk, before[0].0 + 8);
+    assert_eq!(c.g.players[0].board[0].max_hp, before[0].1 + 6);
+    assert_eq!(c.g.players[0].board[1].atk, before[1].0 + 16);
+    assert_eq!(c.g.players[0].board[1].max_hp, before[1].1 + 12);
     let after = c.g.players[0].board[0].atk;
     c.emit(hsbg_engine::event::Event::DeathrattleTriggered {
         side: 1,

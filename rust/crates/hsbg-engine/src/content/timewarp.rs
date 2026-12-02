@@ -23,7 +23,7 @@ const INVESTMENT: &str = "BG34_Treasure_300";
 
 /// Timewarp "Power of X" spells (a second Hero Power; Minor Timewarp only).
 fn is_power(d: &CardDef) -> bool {
-    d.id.starts_with("BG34_HeroPowerSpell_")
+    d.id.starts_with("BG34_HeroPowerSpell_") || d.id.starts_with("BG37_HeroPowerSpell_")
 }
 
 /// Card-specific offer conditions (Developer Insight).

@@ -1,22 +1,23 @@
 """强制升本守卫（forced_upgrade）的单元测试。"""
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.az.train.forced_upgrade import ForcedUpgradeGuard, cheapest_shop_item, parse_curve
-from hsbg.env.obs_std import GLOBAL_FIELD_INDEX, ITEM_COST, ITEM_PRESENT, SLICE_SHOP
+from hsbg.env.obs_std import GLOBAL_FIELD_INDEX, ITEM_COST, ITEM_F, ITEM_PRESENT, SLICE_SHOP
 from hsbg.env.action_space_std import A_BUY, A_CHOOSE, A_REFRESH, A_UPGRADE
 
 
 def _features(gold: float, upgrade: float, shop_costs) -> np.ndarray:
-    f = np.zeros(3227, dtype=np.float32)
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
     f[GLOBAL_FIELD_INDEX["gold"]] = gold / 10.0
     f[GLOBAL_FIELD_INDEX["upgrade_price"]] = upgrade / 10.0
     base = SLICE_SHOP.start
     for i, c in enumerate(shop_costs):
         if c is None:
             continue
-        f[base + i * 40 + ITEM_PRESENT] = 1.0
-        f[base + i * 40 + ITEM_COST] = c / 5.0
+        f[base + i * ITEM_F + ITEM_PRESENT] = 1.0
+        f[base + i * ITEM_F + ITEM_COST] = c / 5.0
     return f
 
 

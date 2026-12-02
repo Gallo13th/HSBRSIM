@@ -35,9 +35,9 @@
 
 落盘（``OUT`` 下）::
 
-    shard_XX.npz    决策表：feat fp16[n,3227] card i16[n,124] mask bool[n,245] turn i16 game i32
+    shard_XX.npz    决策表：feat fp16[n,3317] card i16[n,124] mask bool[n,245] turn i16 game i32
                              row i16（局内第几个决策）logp f32 value f32 forced bool priv bool
-                    特权表（该分片有特权局时）：pf fp16[np,4440] pc i16[np,231] prow i64（决策表行号）
+                    特权表（该分片有特权局时）：pf fp16[np,4559] pc i16[np,231] prow i64（决策表行号）
     shard_XX.json   逐局元数据（名次、决策数、截断/非法、注入计数）
     manifest.json   局数 / 决策数 / 配置 / 权重 sha256 / 引擎 / 环境变量
 

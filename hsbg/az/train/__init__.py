@@ -4,7 +4,7 @@
 - ``common``     固定形状/动作分段/名次效用/引擎惰性加载/数组工具；
 - ``policies``   策略集合（random / engine bot / heuristic / net / Rust MCTS / AZ PIMC）；
 - ``evaluators`` 搜索叶评估器（uniform / heuristic / net）；
-- ``model``      轻量策略+名次价值网络（torch，3227→256→{245,8}）与 checkpoint；
+- ``model``      轻量策略+名次价值网络（torch，3317→256→{245,8}）与 checkpoint；
 - ``data``       (features, cards, mask, pi, action, rank/z) 数据集与质量指标；
 - ``selfplay``   BatchEnv / Game 两条 8 座自对弈与轨迹采集路径；
 - ``train_loop`` 策略 CE + 名次价值 CE 的初期训练（loss/吞吐）与监督评估；

@@ -12,6 +12,7 @@ import json
 import os
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.az.train.comp_plan_bias import CompPlanBias, CompPlanSpec
@@ -88,7 +89,7 @@ def _obs(shop_ids=(), board_ids=(), hand_ids=(), health=30, turn=8, tier=5,
         cards[int(SLICE_CARD_BOARD.start) + i] = cid
     for i, cid in enumerate(hand_ids):
         cards[int(SLICE_CARD_HAND.start) + i] = cid
-    f = np.zeros(3227, dtype=np.float32)
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
     f[GLOBAL_FIELD_INDEX["health"]] = health / GLOBAL_FIELD_SCALE["health"]
     f[GLOBAL_FIELD_INDEX["turn"]] = turn / GLOBAL_FIELD_SCALE["turn"]
     f[GLOBAL_FIELD_INDEX["tier"]] = tier / GLOBAL_FIELD_SCALE["tier"]

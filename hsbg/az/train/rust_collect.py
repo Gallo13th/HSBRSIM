@@ -13,11 +13,12 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
+from .common import N_ACTIONS, OBS_CARDS, OBS_FLOATS
 from .ppo import CollectConfig
 
-N_OBS = 3227
-N_CARDS = 124
-N_ACTIONS = 245
+#: Rust 采集器的观测形状从 common 派生（layout v2：3317/124/245）。
+N_OBS = OBS_FLOATS
+N_CARDS = OBS_CARDS
 
 
 def collect_ppo_rust(model: Any, cfg: CollectConfig, *, eval_fn: Any,

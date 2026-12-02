@@ -62,7 +62,7 @@ pub const OBS_CARDS: usize = 1
 // 加一；下游按这些常量切片，不要在别处抄数字。
 
 /// 特权观测布局的版本号。
-pub const PRIV_VERSION: u32 = 1;
+pub const PRIV_VERSION: u32 = 2;
 /// 全局段：酒馆等级 1..7 各等级随从的「卡池剩余 / 初始」、酒馆法术的「剩余 / 初始」、存活人数 / 8。
 pub const PRIV_GLOBAL_F: usize = 7 + 1 + 1;
 /// 每个对手的头部 16 维：存在、存活、血量 / 40、护甲 / 20、等级 / 6、金币 / 10、手牌数 / 10、
@@ -458,10 +458,10 @@ pub fn observe_view(g: &Game, p: PlayerId, all: bool) -> Observation {
     }
 }
 
-/// 训练侧 critic 的**特权**观测（fork 新增，布局 v1 = [`PRIV_VERSION`]）。**不得用于策略决策**：
+/// 训练侧 critic 的**特权**观测（fork 新增，布局 v2 = [`PRIV_VERSION`]）。**不得用于策略决策**：
 /// 它带着 learner 看不到的信息。
 ///
-/// 浮点段 [`PRIV_FLOATS`] = 4,440，依次：
+/// 浮点段 [`PRIV_FLOATS`] = 4,559，依次：
 ///
 /// 1. 全局 [`PRIV_GLOBAL_F`] = 9 维：酒馆等级 1..7 各等级随从在共享卡池里的「剩余 / 初始」
 ///    张数（初始为 0 填 0）、酒馆法术的「剩余 / 初始」（与 [`Game::spell_copies_left`] 同口径：
@@ -631,14 +631,14 @@ mod tests {
     #[test]
     fn privileged_layout_constants() {
         // 布局 v1 的契约（docs/ENGINE.md「特权观测」）：数字一变就是布局变更。
-        assert_eq!(PRIV_VERSION, 1);
-        assert_eq!(MINION_F, 31);
-        assert_eq!(ITEM_F, 40);
+        assert_eq!(PRIV_VERSION, 2);
+        assert_eq!(MINION_F, 32);
+        assert_eq!(ITEM_F, 41);
         assert_eq!(PRIV_GLOBAL_F, 9);
         assert_eq!(PRIV_OPP_HEAD_F, 16);
-        assert_eq!(PRIV_OPP_F, 633);
+        assert_eq!(PRIV_OPP_F, 650);
         assert_eq!(PRIV_OPP_CARDS, 33);
-        assert_eq!(PRIV_FLOATS, 4_440);
+        assert_eq!(PRIV_FLOATS, 4_559);
         assert_eq!(PRIV_CARDS, 231);
         let g = Game::new(1, RulesConfig::default());
         for p in 0..g.players.len() {

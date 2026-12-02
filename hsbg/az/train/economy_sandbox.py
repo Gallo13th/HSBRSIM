@@ -8,7 +8,7 @@ r≈0），而人类强度 99% 来自缩放（``runs/ceiling_probe/REPORT.md``�
 
 沙盒定义
 --------
-- **状态**：与正常训练**同一套编码** —— ``hsbg.env.obs_std`` 的 3227 floats + 124 cards
+- **状态**：与正常训练**同一套编码** —— ``hsbg.env.obs_std`` 的 3317 floats + 124 cards（layout v2）
   （``hsbg.az.env_api.observe``），动作 245 与 mask 也是同一套。
 - **动作**：recruit 阶段的全部合法动作（买 / 卖 / roll / 升级 / 施法 / 冻结 / 换位 /
   英雄技能 / 黑暗赠礼 / 饰品选择 / 发现）。每回合最多 ``action_cap`` 个（默认 40，
@@ -88,9 +88,9 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from hsbg.env.obs_std import (
-    GLOBAL_FIELD_INDEX, ITEM_IS_MINION, ITEM_MINION, MINION_ATK, MINION_HP,
-    PENDING_KIND_NAMES, SLICE_BOARD, SLICE_CARD_BOARD, SLICE_CARD_HAND,
-    SLICE_HAND, SLICE_PENDING)
+    GLOBAL_FIELD_INDEX, ITEM_IS_MINION, ITEM_MINION, MINION_ATK, MINION_F,
+    MINION_HP, OBS_CARDS, OBS_FLOATS, PENDING_KIND_NAMES, SLICE_BOARD,
+    SLICE_CARD_BOARD, SLICE_CARD_HAND, SLICE_HAND, SLICE_PENDING)
 
 #: 沙盒座位：单 learner（其余座位只是「占位」的对手）
 SEAT = 0
@@ -108,8 +108,7 @@ N_BOARD = 7
 N_HAND = 10
 N_SHOP = 8
 N_ACTIONS = 245
-OBS_FLOATS = 3227
-OBS_CARDS = 124
+#: OBS_FLOATS / OBS_CARDS 从 hsbg.env.obs_std 导入（layout v2：3317 / 124）。
 
 #: ``cid``（引擎卡序号）→ 卡 id 字符串 的进程级缓存（``measure()`` 快路径用）
 _CID_TO_ID: Optional[Dict[int, str]] = None
@@ -376,7 +375,7 @@ class SandboxConfig:
 class SandboxObs:
     """一次决策输入（与正常训练同一套编码）。"""
 
-    features: np.ndarray   # f32[3227]
+    features: np.ndarray   # f32[3317]
     cards: np.ndarray      # i32[124]
     mask: np.ndarray       # bool[245]
     turn: int
@@ -1107,8 +1106,8 @@ class EconomySandbox:
 
     @staticmethod
     def sigma_from_features(features: np.ndarray) -> int:
-        """从 3227 观测的 board 块（7×31，atk/hp 已 /10）解码战团 Σ。"""
-        b = np.asarray(features, dtype=np.float32)[68:285].reshape(7, 31)
+        """从标准观测的 board 块（7×MINION_F，atk/hp 已 /10）解码战团 Σ。"""
+        b = np.asarray(features, dtype=np.float32)[SLICE_BOARD].reshape(N_BOARD, MINION_F)
         present = b[:, 0] > 0.5
         if not bool(present.any()):
             return 0

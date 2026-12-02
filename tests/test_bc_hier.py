@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from hsbg.az.train.common import N_ACTIONS, OBS_CARDS, OBS_FLOATS
+from hsbg.env.obs_std import N_CARDS_REFERENCE
 from hsbg.az.train.bc_aux import (
     ACTION_TYPE_TABLE,
     BC_ACTION_CLASSES,
@@ -591,7 +592,7 @@ def test_real_bc_pool_hier_fields():
     assert s.card_target.shape == (300,)
     assert s.card_valid.shape == (300,)
     assert np.all(s.card_target >= -1)
-    assert np.all(s.card_target < 3984)
+    assert np.all(s.card_target < N_CARDS_REFERENCE)
     assert np.all(s.card_target[s.card_valid] >= 0)
     # 非 buy/play 类别不参与 card CE（即使 card_id 能映射）
     non_card = ~np.isin(s.action_class, np.asarray(BC_CARD_CLASS_IDS))

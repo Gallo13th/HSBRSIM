@@ -62,10 +62,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// value is `meta.client_version` of the embedded card data (`data/cards.json`), see
 /// [`game_version`]. The constant keeps upstream 37.0.2's value so a data file without
 /// `meta` still reports a sane version.
-pub const GAME_VERSION: &str = "37.0.2.256589";
+pub const GAME_VERSION: &str = "37.2.0.258741";
 /// Server-side rule overlay, as a **fallback**: the authoritative value is
 /// `meta.server_patch` of the embedded card data, see [`server_rules_version`].
-pub const SERVER_RULES_VERSION: &str = "37.0.2";
+pub const SERVER_RULES_VERSION: &str = "37.2.0";
 
 /// Hearthstone client build the embedded card data replicates (`meta.client_version` of
 /// `data/cards.json`), or [`GAME_VERSION`] when the data file carries none.

@@ -106,7 +106,7 @@ def test_act_is_deterministic_and_legal(_tiny_model_factory=None):
     server = BatchLeafServer(model, device="cpu", batch_size=8, max_wait_ms=1.0)
     try:
         rng = np.random.default_rng(0)
-        f = rng.normal(size=(3227,)).astype(np.float32)
+        f = rng.normal(size=(OBS_FLOATS,)).astype(np.float32)
         c = np.zeros(124, dtype=np.int64)
         m = np.zeros(245, dtype=bool)
         m[rng.integers(0, 245, 8)] = True

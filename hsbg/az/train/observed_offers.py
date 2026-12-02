@@ -1,7 +1,7 @@
 """B15 V2：observed-offer coverage（从 capture 观测抽取 shop/choice 可选卡）。
 
 本模块只做**纯函数**：无 I/O、无随机、无 torch。输入是 ``replay_capture`` 落盘的
-单步观测 ``(features 3227, cards 124, mask 245)`` 与可选的 spec 元数据，输出
+单步观测 ``(features 3317, cards 124, mask 245)`` 与可选的 spec 元数据，输出
 「这些卡当时是否**可选**」的证据等级，供 ``scripts/b15_offer_coverage.py``
 与 ``scripts/b15_build_comp_replay.py`` 共用。
 

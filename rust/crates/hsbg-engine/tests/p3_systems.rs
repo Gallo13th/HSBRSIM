@@ -93,15 +93,14 @@ fn azshara_hero_and_powers_are_registered() {
 
 #[test]
 fn naga_lobby_is_forced_when_configured() {
-    // 37.0.2：显式配置 NAGA 时按配置进入大厅（池内 2 张 Naga 卡）；
-    // Azshara 已不在英雄池，但不会被 lobby 强制拉回。
+    // 37.2：Azshara 回到英雄池；显式配置 NAGA 时按配置进入大厅。
     let cfg = RulesConfig {
         lobby_types: vec!["NAGA".to_string()],
         ..RulesConfig::default()
     };
     let g = Game::new(0, cfg);
     assert!(g.lobby_races.intersects(Races::NAGA));
-    assert!(!g.lobby_heroes().any(|c| c.id == AZSHARA));
+    assert!(g.lobby_heroes().any(|c| c.id == AZSHARA));
 }
 
 #[test]

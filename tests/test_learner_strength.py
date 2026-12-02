@@ -2,7 +2,7 @@
 
 覆盖 ``hsbg/az/train/learner_strength.py``：
 
-1. ``board_strength_from_features``：己方战团块 ``features[68:285]`` 解码 ``Σ(atk+hp)``；
+1. ``board_strength_from_features``：己方战团块 ``features[SLICE_BOARD]``（N_BOARD × MINION_F）解码 ``Σ(atk+hp)``；
 2. ``eot_strength_by_game``：取回合内**最后一个决策**；经过真实的 ``pack_records_arrays`` +
    ``build_batch_from_arrays``（名次过滤 + 稳定排序）与多 shard 拼接后顺序结论仍成立；
    batch 被打乱 / 多座位交错时抛 ``ValueError``；

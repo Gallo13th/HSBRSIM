@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -39,7 +40,7 @@ def _tiny():
 
 def _inputs(b=4, entity=True):
     g = torch.Generator().manual_seed(11)
-    f = torch.randn(b, 3227, generator=g)
+    f = torch.randn(b, OBS_FLOATS, generator=g)
     c = torch.zeros(b, 124, dtype=torch.long)
     c[:, 0] = 1
     if entity:

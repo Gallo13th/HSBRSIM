@@ -7,6 +7,7 @@ ceiling 头第 1/2/3 行权重恒 0（B13、B14 control/treatment 都实测为 0
 from __future__ import annotations
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.az.train.ppo import build_batch_from_arrays, pack_records_arrays
@@ -16,7 +17,7 @@ _TARGETS = ("final_strength", "final_tier", "final_has_amp", "final_growth")
 
 def _rec(**over):
     r = {
-        "features": np.zeros(3227, np.float32),
+        "features": np.zeros(OBS_FLOATS, np.float32),
         "cards": np.zeros(124, np.int16),
         "mask": np.zeros(274, bool),
         "action": 0, "old_logprob": 0.0, "value": 0.0,

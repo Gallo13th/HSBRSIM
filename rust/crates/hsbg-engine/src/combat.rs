@@ -636,9 +636,23 @@ pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
     ctx.defer_hits = true;
     let venom = ctx.minion(attacker).is_some_and(|m| m.has(Kw::VENOMOUS));
     ctx.keep_venom = cleave && venom;
-    let mut dealt = ctx.damage(attacker, defender, atk_a);
+    // Resilient (37.2): a minion takes half the damage of an attack against it, rounded up.
+    // The damage it deals while attacking is not reduced; Cleave splash is "attacked" too.
+    let attacked_damage = |ctx: &Ctx, target: EntityId| -> i32 {
+        if ctx
+            .minion(target)
+            .is_some_and(|m| m.has(crate::types::Kw::RESILIENT))
+        {
+            (atk_a + 1) / 2
+        } else {
+            atk_a
+        }
+    };
+    let defender_damage = attacked_damage(ctx, defender);
+    let mut dealt = ctx.damage(attacker, defender, defender_damage);
     for n in splash {
-        dealt = dealt.saturating_add(ctx.damage(attacker, n, atk_a));
+        let dmg = attacked_damage(ctx, n);
+        dealt = dealt.saturating_add(ctx.damage(attacker, n, dmg));
     }
     if ctx.keep_venom {
         ctx.keep_venom = false;

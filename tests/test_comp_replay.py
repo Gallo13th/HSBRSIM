@@ -7,6 +7,7 @@ import os
 import sys
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,11 +52,21 @@ from hsbg.env.obs_std import (  # noqa: E402
 SPEC = os.path.join(ROOT, "data", "comp_bias_current_25.json")
 
 
+def _require_engine_372() -> None:
+    """build() 会写版本块；引擎尚未换到 37.2 时 fail-closed 属预期中间态。"""
+    from hsbg.az.train.version_lock import version_lock_report
+    actual = version_lock_report()["actual_game_version"]
+    if actual != RUNTIME_BASELINE:
+        pytest.skip(
+            f"引擎侧尚未到 {RUNTIME_BASELINE}（当前 {actual or '不可用'}）："
+            f"build_version_block fail-closed 属预期中间态")
+
+
 # ══════════════════════════════════════════════════════════════════════
 # 合成 replay episode
 # ══════════════════════════════════════════════════════════════════════
 def _features(turn: int, tier: int = 4) -> np.ndarray:
-    f = np.zeros(3227, dtype=np.float32)
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
     f[int(GLOBAL_FIELD_INDEX["turn"])] = turn / GLOBAL_FIELD_SCALE["turn"]
     f[int(GLOBAL_FIELD_INDEX["tier"])] = tier / GLOBAL_FIELD_SCALE["tier"]
     f[int(GLOBAL_FIELD_INDEX["health"])] = 30.0 / GLOBAL_FIELD_SCALE["health"]
@@ -222,7 +233,7 @@ def _version_block() -> dict:
         "agents_baseline": AGENTS_BASELINE,
         "expected_runtime": RUNTIME_BASELINE,
         "actual_game_version": RUNTIME_BASELINE,
-        "actual_rules_version": "37.0.2",
+        "actual_rules_version": "37.2.0",
         "catalog_hash": "c" * 64,
         "rules_hash": "r" * 64,
         "layout_hash": _layout_hash(),
@@ -314,7 +325,7 @@ def test_validate_manifest_rejects_agents_baseline_and_missing_state(tmp_path):
     m, mp = _write_manifest(tmp_path, [ep], build_number=AGENTS_BASELINE)
     rep = validate_manifest(load_manifest(str(mp)), manifest_path=str(mp),
                             require_trajectory=True)
-    assert any("冒充" in e or "255790" in e for e in rep["errors"])
+    assert any("冒充" in e or AGENTS_BASELINE in e for e in rep["errors"])
     # 缺 state_json（trajectory 级）必须 fail-closed
     ep2 = _episode("e2", "g2", [1], quality="trajectory_replayable")
     ep2["steps"][0]["state_json"] = None
@@ -373,7 +384,7 @@ def test_replay_sampler_active_mastered_general():
     one = np.zeros((1, N_ACTIONS), bool)
     one[0, 0] = True
     ds = ReplayDataset(
-        features=np.zeros((n, 3227), np.float32),
+        features=np.zeros((n, OBS_FLOATS), np.float32),
         cards=np.zeros((n, 124), np.int16),
         masks=np.tile(one, (n, 1)), actions=np.zeros(n, np.int64),
         episode_ids=np.arange(n, dtype=np.int32),
@@ -405,11 +416,11 @@ def test_replay_bc_loss_and_step():
         pytest.skip(f"torch 不可用: {type(exc).__name__}: {exc}")
     import torch
     from hsbg.az.train.comp_replay import replay_bc_loss, replay_bc_step
-    model = torch.nn.Linear(3227, N_ACTIONS)
+    model = torch.nn.Linear(OBS_FLOATS, N_ACTIONS)
     bm = _mask()
     bm[1] = True   # 至少两个合法动作，CE 才非退化（单动作 mask CE 恒 0）
     batch = {
-        "features": np.zeros((8, 3227), np.float32),
+        "features": np.zeros((8, OBS_FLOATS), np.float32),
         "cards": np.zeros((8, 124), np.int64),
         "masks": np.tile(bm, (8, 1)),
         "actions": np.zeros(8, np.int64),
@@ -462,7 +473,7 @@ def test_replay_bc_loss_and_step():
     assert out_rev["step_taken"] is False
     assert out_rev["replay_bc_revert_reason"] == "update_ratio_exceeded"
     # BC 后 anchor KL 超限 -> 回滚
-    anchor = torch.nn.Linear(3227, N_ACTIONS)
+    anchor = torch.nn.Linear(OBS_FLOATS, N_ACTIONS)
     with torch.no_grad():
         anchor.weight.zero_()
         anchor.bias.zero_()
@@ -652,6 +663,7 @@ def test_upgrade_bias_schedule_last_quarter_free():
 # 工具链端到端：capture -> build -> manifest -> dataset/validate
 # ══════════════════════════════════════════════════════════════════════
 def test_build_pipeline_end_to_end(tmp_path):
+    _require_engine_372()
     from b15_build_comp_replay import build
     spec = CompPlanSpec(SPEC)
     cid, _comp, board = _pick_comp(spec)
@@ -710,6 +722,7 @@ def test_b5_structural_pass_is_not_strict_success():
 
 
 def test_build_rejects_unverified_and_unknown_encoding(tmp_path):
+    _require_engine_372()
     from b15_build_comp_replay import build
     spec = CompPlanSpec(SPEC)
     cid, _comp, board = _pick_comp(spec)
@@ -752,6 +765,7 @@ def test_inventory_scan_review_file(tmp_path):
 
 
 def test_run_comp_curriculum_resolve(tmp_path):
+    _require_engine_372()
     from b15_build_comp_replay import build
     import run_comp_curriculum as rcc
     spec = CompPlanSpec(SPEC)

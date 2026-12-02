@@ -332,7 +332,7 @@ impl PyGame {
             if len != 3 {
                 return bad(&d, format!("bad_minion#{i}({len} items, expected 3)"));
             }
-            let card: u16 = match m.get_item(0).and_then(|v| v.extract()) {
+            let card: u32 = match m.get_item(0).and_then(|v| v.extract()) {
                 Ok(v) => v,
                 Err(e) => return bad(&d, format!("bad_minion#{i}.card({e})")),
             };
@@ -637,7 +637,7 @@ fn card_info(index: usize) -> PyResult<(String, String, String, u8)> {
     if index == 0 || index > db().len() {
         return Err(PyValueError::new_err("bad card index"));
     }
-    let c = db().get(hsbg_engine::cards::CardId((index - 1) as u16));
+    let c = db().get(hsbg_engine::cards::CardId((index - 1) as u32));
     Ok((c.id.clone(), c.name.clone(), c.name_zh.clone(), c.tier))
 }
 
@@ -715,12 +715,12 @@ fn layout() -> Vec<(&'static str, usize)> {
 
 /// Static numeric features of every card, row = embedding index (row 0 = empty slot):
 /// (number of columns, little-endian f32 bytes). Columns: 10 card-kind flags, tier, attack,
-/// health, cost, armor, 11 type bits, 11 hero-association type bits, 12 keyword bits,
+/// health, cost, armor, 11 type bits, 11 hero-association type bits, `Kw::NAMES.len()` keyword bits,
 /// 11 mechanic bits, Golden, in the minion / hero / spell / trinket pool, quest goal.
 #[pyfunction]
 fn card_static<'py>(py: Python<'py>) -> (usize, Bound<'py, PyBytes>) {
     use hsbg_engine::cards::CardKind as K;
-    const F: usize = 10 + 5 + 11 + 11 + 12 + 11 + 1 + 4 + 1;
+    const F: usize = 10 + 5 + 11 + 11 + hsbg_engine::types::Kw::NAMES.len() + 11 + 1 + 4 + 1;
     let d = db();
     let mut out: Vec<f32> = vec![0.0; (d.len() + 1) * F];
     for c in d.iter() {

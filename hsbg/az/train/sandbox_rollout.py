@@ -48,6 +48,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from hsbg.env.obs_std import CARD_BLOCK_SLICES, MINION_F, N_BOARD, SLICE_BOARD
 from .economy_sandbox import (END_TURN, N_ACTIONS, SEAT, EconomySandbox,
                               SandboxConfig, SandboxObs, carrier_ids, stack_obs)
 from .sandbox_search import (MOVE_HI, MOVE_LO, SearchConfig, SearchRunner,
@@ -56,11 +57,11 @@ from .sandbox_search import (MOVE_HI, MOVE_LO, SearchConfig, SearchRunner,
 STRENGTH_REF = 30000.0
 
 # ── 冻结的 obs 布局（hsbg/env/obs_std.py）──────────────────────────────────
-#: 卡牌块：board(7) / hand(10) / shop(8)（= cards[19:26] / [26:36] / [36:44]）
-CARD_BOARD = slice(19, 26)
-CARD_HAND = slice(26, 36)
-CARD_SHOP = slice(36, 44)
-#: global 块：tier = features[10] * 6，board Σ 在 features[68:285]（7×31）
+#: 卡牌块：board(7) / hand(10) / shop(8)，从 obs_std 派生
+CARD_BOARD = CARD_BLOCK_SLICES["card_board"]
+CARD_HAND = CARD_BLOCK_SLICES["card_hand"]
+CARD_SHOP = CARD_BLOCK_SLICES["card_shop"]
+#: global 块：tier = features[10] * 6，board Σ 在 SLICE_BOARD（N_BOARD×MINION_F）
 FEAT_TIER = 10
 FEAT_TIER_SCALE = 6.0
 
@@ -171,7 +172,7 @@ def sigmas_from_features(feats: np.ndarray) -> np.ndarray:
     f = np.asarray(feats, dtype=np.float32)
     if f.ndim == 1:
         f = f[None, :]
-    b = f[:, 68:285].reshape(len(f), 7, 31)
+    b = f[:, SLICE_BOARD].reshape(len(f), N_BOARD, MINION_F)
     present = b[:, :, 0] > 0.5
     sig = (b[:, :, 1] + b[:, :, 2]) * present
     return np.rint(sig.sum(axis=1) * 10.0).astype(np.int64)

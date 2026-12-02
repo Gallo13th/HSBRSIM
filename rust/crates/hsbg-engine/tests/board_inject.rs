@@ -21,7 +21,7 @@ use hsbg_engine::state::Pending;
 use hsbg_engine::Game as EngineGame;
 
 /// 某座位 board 的 `(card, atk, hp)` 签名（注入结果断言用）。
-fn board_sig(g: &EngineGame, seat: usize) -> Vec<(u16, i32, i32)> {
+fn board_sig(g: &EngineGame, seat: usize) -> Vec<(u32, i32, i32)> {
     g.players[seat]
         .board
         .iter()

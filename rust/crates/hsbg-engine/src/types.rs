@@ -108,17 +108,20 @@ impl Kw {
     pub const IMMUNE: Kw = Kw(1 << 10);
     /// Takes no damage while attacking (Invulnerability gift).
     pub const IMMUNE_ATTACKING: Kw = Kw(1 << 11);
+    /// Takes half the damage of an attack against it, rounded up (37.2).
+    pub const RESILIENT: Kw = Kw(1 << 12);
 
-    /// The "Bonus Keywords" set: Taunt, Divine Shield, Reborn, Venomous, Windfury, Stealth.
+    /// The "Bonus Keywords" set: Taunt, Divine Shield, Reborn, Venomous, Windfury, Resilient.
+    /// 37.2 replaced Stealth with Resilient (official Developer Insights, Season 15).
     pub const BONUS: [Kw; 6] = [
         Kw::TAUNT,
         Kw::DIVINE_SHIELD,
         Kw::REBORN,
         Kw::VENOMOUS,
         Kw::WINDFURY,
-        Kw::STEALTH,
+        Kw::RESILIENT,
     ];
-    pub const NAMES: [&'static str; 12] = [
+    pub const NAMES: [&'static str; 13] = [
         "TAUNT",
         "DIVINE_SHIELD",
         "WINDFURY",
@@ -131,6 +134,7 @@ impl Kw {
         "CLEAVE",
         "IMMUNE",
         "IMMUNE_ATTACKING",
+        "RESILIENT",
     ];
 
     pub fn from_name(s: &str) -> Kw {

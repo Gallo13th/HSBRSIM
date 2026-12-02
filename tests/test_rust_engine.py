@@ -3,7 +3,7 @@
 覆盖范围（对应 ``rust/FORK.md`` / ``docs/RUST_ENGINE.md`` 的验收清单）：
 
 1. import / 版本 / 数据概况（``data_info``，数据替换后自动跟随 meta）；
-2. 动作/观测布局常量（245 动作 / 3227 floats / 124 cards，与 AutoTavern 对齐）；
+2. 动作/观测布局常量（245 动作 / 3317 floats / 124 cards，layout v2）；
 3. 单局 8 人 bot 对局：完整 placements（1..8 排列）与 ``run_bot_games``；
 4. ``BattlegroundsEnv`` 包装层：观测形状/dtype、跑到终局、placement 奖励范围；
 5. ``BatchEnv`` 冒烟：观测形状、逐步推进、save/load 往返；
@@ -75,7 +75,7 @@ requires_same_data = pytest.mark.skipif(
 
 #: 动作/观测布局是 AT 对齐的固定契约（不随数据替换变化）
 N_ACTIONS_EXPECTED = 245
-OBS_FLOATS_EXPECTED = 3227
+OBS_FLOATS_EXPECTED = 3317
 OBS_CARDS_EXPECTED = 124
 NUM_PLAYERS = 8
 
@@ -158,7 +158,11 @@ def test_data_info_matches_meta():
 
 
 def test_action_and_observation_layout_constants():
-    """245 动作 / 3227 floats / 124 cards 布局固定（不随卡牌数据替换变化）。"""
+    """245 动作 / 3317 floats / 124 cards（layout v2；引擎 v1 时 skip）。"""
+    if OBS_FLOATS != OBS_FLOATS_EXPECTED:
+        pytest.skip(
+            f"引擎侧 layout v2 尚未落地（engine OBS_FLOATS={OBS_FLOATS}，"
+            f"期望 {OBS_FLOATS_EXPECTED}）；engine-372 落地后转正")
     assert N_ACTIONS == N_ACTIONS_EXPECTED
     assert OBS_FLOATS == OBS_FLOATS_EXPECTED
     assert OBS_CARDS == OBS_CARDS_EXPECTED

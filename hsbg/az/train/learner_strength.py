@@ -14,7 +14,7 @@
 
 **口径**（强度的定义与 ``scripts/quality_monitor.py`` 面板的 ``by_turn[].ours_p50`` 相同，时点不同）：
 
-- 强度 = learner 战团 ``Σ(atk + hp)``。从标准观测的己方战团块 ``features[68:285]``（7 × 31）解码：
+- 强度 = learner 战团 ``Σ(atk + hp)``。从标准观测的己方战团块 ``features[SLICE_BOARD]``（N_BOARD × MINION_F）解码：
    每个随从的第 0 维是存在位，第 1 / 2 维是 ``atk/10`` / ``hp/10``（``rust/crates/hsbg-engine/src/obs.rs``
    的 ``push_minion``）；与 ``ppo.log_strength_from_features``、``sandbox_rollout.sigmas_from_features``
    同一块、同一公式。解码值与同一时刻 ``player_json`` 的 ``Σ(atk+hp)`` 逐个决策相等；
@@ -83,7 +83,7 @@ def _norm_vec(value: Any, name: str) -> np.ndarray:
 
 def board_strength_from_features(features: Any, *, norm_mean: Any = None,
                                  norm_std: Any = None) -> np.ndarray:
-    """``features[n, 3227]`` → 每条记录**决策时刻** learner 战团的 ``Σ(atk+hp)``（float64，整数值）。
+    """``features[n, 3317]`` → 每条记录**决策时刻** learner 战团的 ``Σ(atk+hp)``（float64，整数值）。
 
     ``norm_mean`` 非 None 表示 features 是标准化过的，先按 ``f = x·std + mean`` 反归一化
     （``norm_std`` 为 None 时 record 写入的是 ``f − mean``，与 ``PPOSelfPlayPolicy._finish`` 同一规则）。

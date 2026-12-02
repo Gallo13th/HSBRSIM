@@ -19,6 +19,8 @@ import os
 import numpy as np
 import pytest
 
+from hsbg.env import obs_std as O  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -253,8 +255,8 @@ def _write_fake_log(out_dir: str, *, n_games: int = 6, per_game: int = 12, seed:
             row=np.tile(np.arange(per_game), len(gids)).astype(np.int16),
             logp=np.zeros(rows.size, dtype=np.float32), value=np.zeros(rows.size, dtype=np.float32),
             forced=np.zeros(rows.size, dtype=bool), priv=priv,
-            pf=rng.random((prow.size, 4440)).astype(np.float16) if prow.size else np.zeros((0, 4440), np.float16),
-            pc=np.zeros((prow.size, 231), dtype=np.int16),
+            pf=rng.random((prow.size, O.PRIV_FLOATS_REFERENCE)).astype(np.float16) if prow.size else np.zeros((0, O.PRIV_FLOATS_REFERENCE), np.float16),
+            pc=np.zeros((prow.size, O.PRIV_CARDS_REFERENCE), dtype=np.int16),
             prow=prow)
         info = {"worker": shard, "done_games": len(gids), "error": None, "decisions": int(rows.size),
                 "priv_decisions": int(prow.size), "games": [
@@ -273,8 +275,8 @@ def test_load_shards_merges_priv_rows_and_sorts(tmp_path):
 
     info = _write_fake_log(str(tmp_path))
     d = load_shards(str(tmp_path))
-    assert d["feat"].shape == (72, 3227) and d["feat"].dtype == np.float32
-    assert d["pf"].shape == (24, 4440) and d["prow"].shape == (24,)       # 局 0、4 各 12 个决策
+    assert d["feat"].shape == (72, O.OBS_FLOATS) and d["feat"].dtype == np.float32
+    assert d["pf"].shape == (24, O.PRIV_FLOATS_REFERENCE) and d["prow"].shape == (24,)       # 局 0、4 各 12 个决策
     # 决策按 (game, row) 排序且每局行号连续；特权行号指向带 priv 标记的行，并且每个特权局全覆盖
     order = np.lexsort((d["row"].astype(np.int64), d["game"].astype(np.int64)))
     assert np.array_equal(np.arange(72), order)
@@ -292,7 +294,7 @@ def test_build_dataset_from_fake_log(tmp_path):
     d = build_dataset(str(tmp_path), with_priv=True)
     assert d["n"] == 24 and d["n_games"] == 2                     # 只有带特权观测的局（0、4）
     assert d["obs"].shape == (24, len(PF.OBS_COMPACT_NAMES)) and d["priv"].shape == (24, len(PF.PRIV_COMPACT_NAMES))
-    assert d["minions"].shape == (24, 7, 7, 31) and d["hands"].shape == (24, 7, 10, 40)
+    assert d["minions"].shape == (24, O.N_OPP, O.N_BOARD, O.MINION_F) and d["hands"].shape == (24, O.N_OPP, O.N_HAND, O.ITEM_F)
     assert np.isfinite(d["obs"]).all() and np.isfinite(d["priv"]).all()
     assert set(d["ranks"].tolist()) == {1, 5}                     # 局 0 → 名次 1，局 4 → 名次 5
     assert np.allclose(d["u"], 1.0 - 2.0 * (d["ranks"] - 1) / 7.0)

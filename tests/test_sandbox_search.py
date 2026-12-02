@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.az.train.economy_sandbox import EconomySandbox, SandboxConfig
@@ -90,7 +91,7 @@ def test_should_search_only_key_decisions():
     mask = np.zeros(245, dtype=bool)
     mask[[0, 8, 9, 46, 47, 196, 197]] = True
     from hsbg.az.train.economy_sandbox import SandboxObs
-    obs = SandboxObs(features=np.zeros(3227, np.float32),
+    obs = SandboxObs(features=np.zeros(OBS_FLOATS, np.float32),
                      cards=np.zeros(124, np.int32), mask=mask, turn=3)
     buy = np.zeros(245, np.float32); buy[8] = 0.8; buy[0] = 0.2
     move = np.zeros(245, np.float32); move[196] = 0.9

@@ -75,6 +75,10 @@ pub enum TargetSpec {
     AnyNonGolden,
     /// A card in the owner's hand (discard costs).
     Hand,
+    /// A minion in the owner's hand (buff it; skips hand spells).
+    HandMinion,
+    /// A Tavern spell in the owner's hand that gives stats (Squirky BG37_862).
+    HandStatSpell,
     /// Friendly board minion that has the given hook (Battlecry / Rally / Deathrattle).
     FriendlyHas(Hook),
     /// Friendly or tavern minion of tier <= n (Duplicating Lens).
@@ -179,7 +183,14 @@ pub fn minion_has(m: &crate::state::Minion, h: Hook) -> bool {
                 .copied()
                 .filter(|_| matches!(h, Hook::Deathrattle)),
         )
+        .chain(
+            m.temp_dr
+                .iter()
+                .copied()
+                .filter(|_| matches!(h, Hook::Deathrattle)),
+        )
         .any(|c| script(c).is_some_and(|s| h.in_script(s)))
+        || (matches!(h, Hook::Deathrattle) && !m.summon_dr.is_empty())
 }
 
 pub type Fx = fn(&mut Ctx, Me);
@@ -283,6 +294,10 @@ pub struct Script {
     /// Cards whose numbers never change don't need it. For an instance in its initial
     /// state it must return exactly the printed numbers (`tests/shown.rs` checks that).
     pub shown: Option<FxShown>,
+    /// Dynamic "this game" stats of an AURA minion, computed from the owner's counters (37.2:
+    /// Pain Promoter, Timewarped Duke...). Applied by `bonus_of` on top of the player bonuses;
+    /// the card's script reads `me.golden` from `m.golden`.
+    pub aura: Option<fn(&crate::state::PlayerStats, &crate::state::Minion) -> (i32, i32)>,
 }
 
 pub mod flag {
@@ -362,6 +377,7 @@ impl Script {
         followup: None,
         offer_ok: None,
         shown: None,
+        aura: None,
     };
 
     pub fn has_flag(&self, f: u32) -> bool {
@@ -469,6 +485,16 @@ pub fn script(c: CardId) -> Option<&'static Script> {
     registry().by_card.get(c.idx()).copied().flatten()
 }
 
+/// Whether `card` is a spell whose text gives stats ("+a/+h", "+a Attack"): the hand-spell
+/// target of Squirky (BG37_862). A text heuristic; the content helper `STAT_SPELLS` remains the
+/// authoritative list for generation effects.
+pub fn is_stat_spell(card: CardId) -> bool {
+    let d = db().get(db().normal_of(card));
+    d.kind.is_spell()
+        && d.text.contains('+')
+        && (d.text.contains("Attack") || d.text.contains("Health") || d.text.contains('/'))
+}
+
 /// Whether a card's behaviour is fully supported by the engine: it has a script, or its
 /// text is fully expressed by keywords (vanilla / keyword-only bodies). Cached per card:
 /// lobby setup asks this for every card of the database.
@@ -476,7 +502,7 @@ pub fn implemented(c: CardId) -> bool {
     static CACHE: OnceLock<Vec<bool>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| {
         (0..db().len())
-            .map(|i| implemented_uncached(CardId(i as u16)))
+            .map(|i| implemented_uncached(CardId(i as u32)))
             .collect()
     });
     cache.get(c.idx()).copied().unwrap_or(false)

@@ -50,6 +50,7 @@ from hsbg.env.action_space_std import A_MOVE, N_BOARD, segment_of
 from hsbg.env.obs_std import SLICE_CARD_BOARD, SLICE_CARD_HAND, SLICE_CARD_SHOP
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#: 外部竞技场协议 v1 的 3227/124 前缀（不是本地 layout v2）；本地迁移不改这个协议。
 OBS_FLOATS = 3227
 OBS_CARDS = 124
 N_ACTIONS = 245

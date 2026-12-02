@@ -6,7 +6,7 @@
    数组与旧版 ``_save_built_batch`` 逐位相同；
 2. ``--ipc-mode shm`` 只是把同一批数组从「npz 文件」换成「/dev/shm 段」，
    父进程读回的数组与 disk 路径**逐位相同**（`np.array_equal` 全字段）；
-3. ``--records-dtype fp16`` 只把 ``features``（float32, 3227 列，占 records 字节的 88%）
+3. ``--records-dtype fp16`` 只把 ``features``（float32, OBS_FLOATS 列，占 records 字节的 88%）
    降精度存储，父进程 ``_upcast_records`` 立刻还原成 float32；其他字段（cards int16 /
    masks bool / actions int64 …）**不受影响**，逐位相同。
 
@@ -23,6 +23,7 @@ import time
 import uuid
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,8 +31,8 @@ sys.path.insert(0, ROOT)
 
 from hsbg.az.train import process_pool as PP  # noqa: E402
 
-_N_FEAT = 3227
-_N_CARDS = 124
+_N_FEAT = OBS_FLOATS
+_N_CARDS = OBS_CARDS
 _N_EB = 245
 _SHM_OK = os.path.isdir("/dev/shm")
 

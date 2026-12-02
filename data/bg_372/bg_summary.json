@@ -1,0 +1,85 @@
+{
+  "patch": "37.2.0.258741",
+  "total_bg_cards": 3840,
+  "pool_minions": {
+    "count": 250,
+    "by_tier": {
+      "1": 21,
+      "2": 34,
+      "3": 45,
+      "4": 55,
+      "5": 53,
+      "6": 30,
+      "7": 12
+    },
+    "by_race": {
+      "ABERRATION": 23,
+      "ALL": 2,
+      "BEAST": 22,
+      "DEMON": 21,
+      "DRAGON": 22,
+      "ELEMENTAL": 22,
+      "MECHANICAL": 22,
+      "MURLOC": 23,
+      "NONE": 26,
+      "PIRATE": 23,
+      "QUILBOAR": 22,
+      "UNDEAD": 22
+    },
+    "with_activate": 16
+  },
+  "pool_spells": {
+    "count": 80,
+    "by_tier": {
+      "1": 8,
+      "2": 8,
+      "3": 19,
+      "4": 18,
+      "5": 18,
+      "6": 5,
+      "7": 4
+    }
+  },
+  "dark_gifts": 47,
+  "heroes": {
+    "count": 120
+  },
+  "hero_powers": 167,
+  "tavern_spells": 226,
+  "quest_rewards": 73,
+  "anomalies": 108,
+  "trinkets": 409,
+  "timewarped": {
+    "total": 505,
+    "minions": 456,
+    "spells": 49,
+    "pool_minions": 456,
+    "pool_spells": 49,
+    "in_minion_pool": 0,
+    "in_spell_pool": 0
+  },
+  "new_mechanics": {
+    "resilient": 10,
+    "mission": 30,
+    "old_god": 6,
+    "override_bg_cost": 2,
+    "subset_aberration": 65,
+    "end_of_turn_trigger": 240,
+    "aura": 164,
+    "script_data_num_6": 14,
+    "stealth": 20
+  },
+  "raw_pool_flags": {
+    "minion": {
+      "raw": 279,
+      "duos_excluded": 28,
+      "naga_excluded": 1,
+      "effective": 250
+    },
+    "spell": {
+      "raw": 80,
+      "duos_excluded": 0,
+      "effective": 80
+    }
+  }
+}

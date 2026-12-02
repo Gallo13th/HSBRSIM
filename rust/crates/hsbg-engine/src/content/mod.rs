@@ -96,6 +96,16 @@ mod tw_quilboar_neutral;
 mod tw_spells;
 mod tw_undead;
 mod undead;
+mod upg372_new_a;
+mod upg372_new_b;
+mod upg372_ret;
+mod upg372_spells;
+mod upg372_tw;
+mod upg372_tw2;
+mod upg372_tw3;
+mod upg372_tw4;
+mod upg372_heroes;
+mod upg372_sys;
 
 pub use spells::make_golden;
 
@@ -198,6 +208,16 @@ pub fn all_scripts() -> Vec<(&'static str, Script)> {
     v.extend(p3_batch_a::scripts());
     v.extend(p3_batch_b::scripts());
     v.extend(p3_systems::scripts());
+    v.extend(upg372_new_a::scripts());
+    v.extend(upg372_new_b::scripts());
+    v.extend(upg372_ret::scripts());
+    v.extend(upg372_spells::scripts());
+    v.extend(upg372_tw::scripts());
+    v.extend(upg372_tw2::scripts());
+    v.extend(upg372_tw3::scripts());
+    v.extend(upg372_tw4::scripts());
+    v.extend(upg372_heroes::scripts());
+    v.extend(upg372_sys::scripts());
     v.extend(putricide::scripts());
     v.extend(trinkets::scripts());
     v.extend(gifts::scripts());
@@ -962,7 +982,7 @@ pub fn after_discover(
             let prev = c.card_data(side, source);
             let Some(p) = c.player(side) else { return };
             if prev > 0 {
-                let old = CardId((prev - 1) as u16);
+                let old = CardId((prev - 1) as u32);
                 if let Some(i) = p.rewards.iter().position(|r| *r == old) {
                     p.rewards.remove(i);
                 }
@@ -1644,14 +1664,8 @@ pub fn buddy_power(c: &Ctx, side: Side, id: &str) -> i32 {
 }
 
 /// The Bonus Keywords.
-pub const BONUS_KWS: [Kw; 6] = [
-    Kw::TAUNT,
-    Kw::DIVINE_SHIELD,
-    Kw::WINDFURY,
-    Kw::REBORN,
-    Kw::VENOMOUS,
-    Kw::STEALTH,
-];
+/// 37.2：Bonus Keywords 集合与 `Kw::BONUS` 保持一致（Stealth 换成 Resilient）。
+pub const BONUS_KWS: [Kw; 6] = Kw::BONUS;
 
 /// Number of different Bonus Keywords in `side`'s warband.
 pub fn distinct_bonus_keywords(c: &Ctx, side: Side) -> i32 {

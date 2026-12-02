@@ -141,7 +141,8 @@ fn sensei_buffs_adjacent_mechs_at_end_of_turn() {
         set_board(&mut g, 0, &[ANNOY, id, SCOURFIN, ANNOY]);
         g.apply(0, Action::EndTurn).unwrap();
         let s = stats(&g, 0);
-        assert_eq!(s[0], (6 + 3 * k, 6 + 3 * k));
+        // 37.2: Sensei casts Repair Job (+4/+8) on adjacent Mechs (golden: twice).
+        assert_eq!(s[0], (6 + 4 * k, 6 + 8 * k));
         // Not a Mech; not adjacent.
         assert_eq!(s[2..], [(7, 7), (6, 6)]);
     }
@@ -232,9 +233,12 @@ fn painter_improves_on_low_tier_cards() {
         );
         g.apply(0, Action::EndTurn).unwrap();
         let s = stats(&g, 0);
-        assert_eq!(s[0], (6 + 6 * k, 6 + 4 * k));
-        assert_eq!(s[2], (7 + 6 * k, 7 + 4 * k));
-        assert_eq!(s[3], (6, 6));
+        // 37.2: Painter gives all of your minions +k_total/+k_total, where k_total is its base
+        // (1, golden 2) plus the Tier-3 improvements (one ANNOY played).
+        let gain = 2 * k;
+        assert_eq!(s[0], (6 + gain, 6 + gain));
+        assert_eq!(s[2], (7 + gain, 7 + gain));
+        assert_eq!(s[3], (6 + gain, 6 + gain));
     }
 }
 

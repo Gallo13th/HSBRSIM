@@ -462,7 +462,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG36_MagicItem_406",
             Script {
                 on_event: Some(|c, me, e| {
-                    if let Event::Discarded { side, card } = e
+                    if let Event::Discarded { side, card, .. } = e
                         && *side == me.side
                         && db().get(*card).kind != crate::cards::CardKind::Minion
                     {

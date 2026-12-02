@@ -72,7 +72,7 @@ pub const PARADOX_VARIANTS: [&str; 5] = [
     "BG36_360t6",
     "BG36_360t9",
 ];
-pub const DEITIES: [&str; 2] = ["BGFYM_000", "BGFYM_011"];
+pub const DEITIES: [&str; 3] = ["BGFYM_000", "BGFYM_011", "BGFYM_009"];
 
 impl Game {
     /// The heroes of the hero pool that belong in this lobby (`hero_fits`): the same set
@@ -131,7 +131,12 @@ impl Game {
         }
         let aberrations = lobby.intersects(Races::ABERRATION);
 
-        let deity = d.id(DEITIES[rng.below(DEITIES.len())]);
+        let deities: Vec<CardId> = DEITIES.iter().filter_map(|id| d.find(id)).collect();
+        let deity = if deities.is_empty() {
+            d.id("BGFYM_000")
+        } else {
+            deities[rng.below(deities.len())]
+        };
         let yshaarj = d.get(deity).id == "BGFYM_011";
 
         // Dark Paradox: one form per lobby, in every lobby (its base card is not an
@@ -405,6 +410,7 @@ impl Game {
         pl.stats.spellcraft_cast_turn = 0;
         pl.stats.elementals_played_turn = 0;
         pl.stats.battlecries_turn = 0;
+        pl.stats.minions_bought_turn = 0;
         // The Golden Hammer: "Golden until next turn", wherever the minion is by then.
         for (eid, card, a, h) in std::mem::take(&mut pl.revert_golden) {
             let m = pl.board.iter_mut().find(|m| m.eid == eid).or_else(|| {
@@ -423,12 +429,12 @@ impl Game {
             }
         }
         for m in pl.board.iter_mut() {
-            expire_temp(m);
+            expire_temp(m, turn as u32);
             m.activations = 0;
         }
         for h in pl.hand.iter_mut() {
             if let Item::Minion(m) = &mut h.item {
-                expire_temp(m);
+                expire_temp(m, turn as u32);
             }
             if !h.held {
                 h.locked = h.locked.saturating_sub(1);
@@ -436,7 +442,7 @@ impl Game {
         }
         for s in pl.shop.iter_mut() {
             if let Item::Minion(m) = &mut s.item {
-                expire_temp(m);
+                expire_temp(m, turn as u32);
             }
         }
         let log_start = self.log.len();
@@ -1215,7 +1221,11 @@ impl Game {
     }
 }
 
-fn expire_temp(m: &mut Minion) {
+fn expire_temp(m: &mut Minion, turn: u32) {
+    if !m.temp_dr.is_empty() && m.temp_dr_until <= turn {
+        m.temp_dr.clear();
+        m.temp_dr_until = 0;
+    }
     if m.temp_atk != 0 || m.temp_hp != 0 {
         m.atk = m.atk.saturating_sub(m.temp_atk).max(0);
         m.max_hp = m.max_hp.saturating_sub(m.temp_hp).max(1);

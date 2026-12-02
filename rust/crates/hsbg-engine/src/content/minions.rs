@@ -821,7 +821,7 @@ fn surfing_sylvar(c: &mut Ctx, me: Me) {
     let goldens = c.boards[me.side].iter().filter(|m| m.golden).count() as i32;
     for _ in 0..(1 + goldens) {
         for n in c.neighbors(me.eid) {
-            c.buff(n, me.g(), 0);
+            c.buff(n, 2 * me.g(), 0);
         }
     }
 }
@@ -960,17 +960,12 @@ fn cutthroat_kthir(c: &mut Ctx, me: Me, e: &Event) {
 
 // ---------------------------------------------------------------------- tier 5
 
-/// Goldrinn: Beasts have +7/+7 until next turn -- in combat a combat-wide aura, so Beasts summoned
-/// later get it too (33.2.2 wording "rest of this combat").
+/// Goldrinn (37.2): "Deathrattle: Your Beasts have +5/+5 this game (wherever they are)."
+/// The bonus is a player-level Beast bonus (`Ctx::bump_race_bonus`), so it reaches Beasts in
+/// the warband, in hand and Beasts gained later; `engine::bonus_of` applies it to instances.
 fn goldrinn(c: &mut Ctx, me: Me) {
-    let k = 7 * me.g();
-    if c.combat {
-        c.cs[me.side].beast_atk_aura += k;
-        c.cs[me.side].beast_hp_aura += k;
-    }
-    for e in c.friendly_where(me.side, |m| m.is(Races::BEAST)) {
-        c.buff_temp(e, k, k);
-    }
+    let k = 5 * me.g();
+    c.bump_race_bonus(me.side, Races::BEAST, k, k);
 }
 
 fn ghastcoiler(c: &mut Ctx, me: Me) {

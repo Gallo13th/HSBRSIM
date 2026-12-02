@@ -4,14 +4,15 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 from hsbg.az.train.entity_model import (  # noqa: E402
-    build_entity_net, CardTables, N_ACTIONS, TEXT_DIM,
+    build_entity_net, CARD_STATIC_DIM, CardTables, N_ACTIONS, TEXT_DIM,
 )
 
 
 def _tables(n=64):
-    # 列数需与 card_static 一致：10+5+11+11+12+11+1+4+1 = 66? 实际用 56 也行测试
-    static = np.zeros((n, 56), np.float32)
+    # 列数与引擎 card_static 一致：layout v2 = 10+5+11+11+13+11+1+4+1 = 67
+    static = np.zeros((n, CARD_STATIC_DIM), np.float32)
     text = np.zeros((n, TEXT_DIM), np.float32)
     return CardTables(static=static, text=text, n_cards=n)
 
@@ -19,8 +20,8 @@ def _tables(n=64):
 def test_entity_forward_shapes_and_mask():
     net = build_entity_net(d_model=32, n_layers=1, n_heads=4, dim_ff=64,
                            card_dim=8, tables=_tables())
-    f = torch.randn(2, 3227)
-    c = torch.zeros(2, 124, dtype=torch.long)
+    f = torch.randn(2, OBS_FLOATS)
+    c = torch.zeros(2, OBS_CARDS, dtype=torch.long)
     c[0, 0] = 1
     mask = torch.zeros(2, N_ACTIONS, dtype=torch.bool)
     mask[:, 0] = True

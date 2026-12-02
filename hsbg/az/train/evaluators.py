@@ -5,7 +5,7 @@
 - ``net``：``hsbg.az.train.model.TinyAZNet`` 的策略/名次价值输出（AlphaZero 口径）；
 - ``make_rust_eval_fn``：ndarray 协议 -> Rust ``mcts_search`` 的 bytes 回调。
 
-隐藏信息约束：所有评估器只接收该座位的 ``observe(seat)``（3227+124）与 245 掩码，
+隐藏信息约束：所有评估器只接收该座位的 ``observe(seat)``（3317+124）与 245 掩码，
 不使用 ``Game.view`` / ``state_json`` 等特权接口（设计 §2.7 D3）。
 """
 

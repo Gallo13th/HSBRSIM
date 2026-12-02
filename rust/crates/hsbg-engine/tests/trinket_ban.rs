@@ -53,7 +53,7 @@ fn banning_every_lesser_trinket_yields_empty_offer() {
     // 且不能 panic。
     let mut banned = Vec::new();
     for i in 0..db().len() {
-        let c = db().get(hsbg_engine::cards::CardId(i as u16));
+        let c = db().get(hsbg_engine::cards::CardId(i as u32));
         if c.kind == CardKind::TrinketLesser {
             banned.push(c.id.clone());
         }

@@ -20,7 +20,7 @@ MCTS。本模块是 **MCTS 引导的 PPO（MCTS-guided PPO）**：
 **轨迹来源**
 
 ``collect_ppo_batch`` 复用 ``hsbg.az.train.selfplay.play_selfplay_game`` 做 8 座自对弈
-（或 1 个学习座 vs 引擎 bot），每个决策记录：``features[3227]``、``cards[124]``、
+（或 1 个学习座 vs 引擎 bot），每个决策记录：``features[3317]``、``cards[124]``、
 ``mask[245]``、``action``、``old_logprob``、``value``、``reward``（终局 placement
 utility + 可选小 step penalty）、``done``、``seat``、``game_id``、``rank``，以及可选的
 MCTS visit ``π``。按 ``(game_id, seat)`` 分组计算 GAE(λ) 与 reward-to-go；截断局
@@ -119,14 +119,14 @@ MASKED_LOGIT = -1e30
 #: logprob 下限（行为分布采样时防 log(0)）。
 LOGPROB_FLOOR = 1e-12
 
-#: 战团强度 Σ 在标准观测里的位置（board 块 7×31，atk/hp 已 /10）。
-BOARD_SLICE = slice(68, 285)
-BOARD_N, BOARD_F = 7, 31
+#: 战团强度 Σ 在标准观测里的位置（board 块 N_BOARD×MINION_F，atk/hp 已 /10）。
+BOARD_SLICE = SLICE_BOARD
+BOARD_N, BOARD_F = N_BOARD, MINION_F
 STRENGTH_LOG_REF = 30000.0
 
 
 def log_strength_from_features(features: Any) -> np.ndarray:
-    """features[n,3227] → ``L(Σ) = log1p(Σ)/log1p(30000)``（与沙盒/叶值同一曲线）。
+    """features[n,3317] → ``L(Σ) = log1p(Σ)/log1p(30000)``（与沙盒/叶值同一曲线）。
 
     只用于「0.7·强度 + 0.3·名次」的终局强度项；要求 features 是**原始编码**
     （未做输入标准化）。Σ 用 ``docs/_history/ECONOMY_SANDBOX.md`` §1 的 board 块口径：
@@ -1616,7 +1616,7 @@ class PPOBatch:
 
     数组形状（n = 样本数）::
 
-        features f32[n,3227]  cards int16[n,124]  masks bool[n,245]
+        features f32[n,3317]  cards int16[n,124]  masks bool[n,245]
         actions int64[n]      old_logprobs f32[n] values f32[n]
         rewards f32[n]        dones f32[n]        advantages/returns f32[n]
         seats int32[n]        game_ids int64[n]   ranks int64[n]  turns int32[n]
@@ -2128,7 +2128,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
 
     ``records`` 每条至少包含::
 
-        features[3227], cards[124], mask[245], action, old_logprob, value,
+        features[3317], cards[124], mask[245], action, old_logprob, value,
         rank(1..8), seat, game_id, turn; 可选 target_pi[245]（MCTS visit π）。
 
     rank=0（截断/未知）的样本丢弃。奖励：每步 ``-step_penalty``，该座位 episode
@@ -2158,7 +2158,7 @@ def build_batch_from_records(records: List[Dict[str, Any]], *,
                       for r in recs]).astype(bool)
     if features.shape[1] != OBS_FLOATS or cards.shape[1] != OBS_CARDS \
             or masks.shape[1] != N_ACTIONS:
-        raise ValueError("features/cards/mask 形状不符合 3227/124/245 固定协议")
+        raise ValueError("features/cards/mask 形状不符合 3317/124/245 固定协议")
     actions = np.asarray([int(r["action"]) for r in recs], dtype=np.int64)
     old_logprobs = np.asarray([float(r["old_logprob"]) for r in recs], dtype=np.float32)
     values = np.asarray([float(r["value"]) for r in recs], dtype=np.float32)
@@ -2670,7 +2670,7 @@ class TrainForward:
 
     关键约束（与历史 leaf 侧 compile 失败的差异，见 docs/TRAINING_COMPILE.md）：
 
-    - ``dynamic=False``：feature ``[B, 3227]``、cards ``[B, 124]``、mask ``[B, 245]``
+    - ``dynamic=False``：feature ``[B, 3317]``、cards ``[B, 124]``、mask ``[B, 245]``
       与 minibatch ``B`` 都是固定形状 → 只生成一张静态图；leaf 侧当年是动态 batch
       + 每步不同 B，才炸成 51 张 CUDA graph；
     - 只有 ``B == minibatch`` 走编译图，尾批（``B < minibatch``）走 eager，避免

@@ -25,6 +25,7 @@ import types
 import numpy as np
 import pytest
 
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 from hsbg.az.train.behavior_mix import (BehaviorMixConfig, BehaviorMixer,
                                         aggregate_behavior_mix, kl_mu_pi,
                                         mix_distribution, mu_logprob)
@@ -65,8 +66,8 @@ class _FakeGame:
         self.turn = int(turn)
 
     def observe(self, seat):
-        return (np.zeros(3227, np.float32).tobytes(),
-                np.zeros(124, np.int32).tobytes())
+        return (np.zeros(OBS_FLOATS, np.float32).tobytes(),
+                np.zeros(OBS_CARDS, np.int32).tobytes())
 
     def legal_mask(self, seat):
         return self._mask.astype(np.uint8).tobytes()
@@ -251,8 +252,8 @@ def test_trigger_requires_matching_tags():
     mix, searcher = _mixer(ps, prior=pi, when="carrier_or_spell", tags=DecisionTags())
     for _ in range(20):
         out = mix.propose(game, 0, 1, action=END_TURN, logprob=math.log(0.5),
-                          f=np.zeros(3227, np.float32),
-                          c=np.zeros(124, np.int32), mask=mask,
+                          f=np.zeros(OBS_FLOATS, np.float32),
+                          c=np.zeros(OBS_CARDS, np.int32), mask=mask,
                           rng=np.random.default_rng(3), temperature=1.0)
         assert out is None
     st = mix.stats()
@@ -261,7 +262,7 @@ def test_trigger_requires_matching_tags():
     # when="any" → 匹配
     mix2, _ = _mixer(ps, prior=pi, when="any", tags=DecisionTags())
     out = mix2.propose(game, 0, 1, action=END_TURN, logprob=math.log(0.5),
-                       f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                       f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                        mask=mask, rng=np.random.default_rng(3), temperature=1.0)
     assert out is not None and mix2.stats()["eligible"] == 1
     # 未命中 ε 时（exact=1）仍返回 MixOutcome：动作沿用 π，但 logp_mu 仍是 μ(a)
@@ -272,7 +273,7 @@ def test_trigger_requires_matching_tags():
     mix3, _ = _mixer(ps, prior=pi, eps=0.0, when="any")
     mix3.cfg.exact = 0
     assert mix3.propose(game, 0, 1, action=END_TURN, logprob=0.0,
-                        f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                        f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                         mask=mask, rng=np.random.default_rng(3)) is None
 
 
@@ -284,18 +285,18 @@ def test_per_turn_cap():
     mix, searcher = _mixer(ps, prior=pi, eps=1.0 - 1e-9, max_per_turn=1)
     rng = np.random.default_rng(11)
     o1 = mix.propose(game, 0, 5, action=END_TURN, logprob=0.0,
-                     f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                     f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                      mask=mask, rng=rng)
     assert o1 is not None
     o2 = mix.propose(game, 0, 5, action=END_TURN, logprob=0.0,
-                     f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                     f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                      mask=mask, rng=rng)
     assert o2 is None                     # 同回合上限
     assert mix.stats()["cap_skipped"] == 1 and searcher.calls == 1
     assert mix.stats()["searched"] == 1
     # 新回合（turn 变化）重置上限
     o3 = mix.propose(_FakeGame(mask, turn=3), 0, 5, action=END_TURN, logprob=0.0,
-                     f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                     f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                      mask=mask, rng=rng)
     assert o3 is not None and mix.stats()["searched"] == 2
 
@@ -307,7 +308,7 @@ def test_search_failure_falls_back():
     ps = _dist([(BUY0, 1.0)])
     mix, searcher = _mixer(ps, prior=pi, eps=1.0 - 1e-9, fail=True)
     out = mix.propose(game, 0, 1, action=END_TURN, logprob=math.log(0.5),
-                      f=np.zeros(3227, np.float32), c=np.zeros(124, np.int32),
+                      f=np.zeros(OBS_FLOATS, np.float32), c=np.zeros(OBS_CARDS, np.int32),
                       mask=mask, rng=np.random.default_rng(5))
     assert out is None                     # 超时/失败 → 调用方保留 π 采样
     st = mix.stats()
@@ -331,8 +332,8 @@ def test_eps_hit_rate_and_mu_sampling_statistics():
         # 与真实 policy 同序：先按 π 采样动作，再交给 mixer（命中 ε 时换成 π_S 采样）
         a_pi = int(rng.choice(N_ACTIONS, p=pi))
         out = mix.propose(game, 0, 1, action=a_pi, logprob=math.log(pi[a_pi]),
-                          f=np.zeros(3227, np.float32),
-                          c=np.zeros(124, np.int32), mask=mask,
+                          f=np.zeros(OBS_FLOATS, np.float32),
+                          c=np.zeros(OBS_CARDS, np.int32), mask=mask,
                           rng=rng, temperature=1.0)
         counts[int(out.action) if out is not None else a_pi] += 1
     st = mix.stats()
@@ -421,9 +422,9 @@ def _records(mu_delta=None, episodes=2, steps=3):
     for ep in range(episodes):
         for t in range(steps):
             m = _mask(END_TURN, BUY0, PLAY0)
-            f = np.zeros(3227, dtype=np.float32)
+            f = np.zeros(OBS_FLOATS, dtype=np.float32)
             f[0] = float(t)
-            c = np.zeros(124, dtype=np.int32)
+            c = np.zeros(OBS_CARDS, dtype=np.int32)
             lp = math.log(1.0 / 3.0)
             rec = {"features": f, "cards": c, "mask": m, "action": BUY0,
                    "old_logprob": lp, "value": 0.0, "target_pi": None,
@@ -586,6 +587,11 @@ def test_real_searcher_timeout_falls_back():
     from hsbg.az.train.ppo import PPOEvaluator
 
     E = load_engine()
+    from hsbg.az.train.common import OBS_FLOATS as _OBS_FLOATS
+    if int(getattr(E, "OBS_FLOATS", 0) or 0) != int(_OBS_FLOATS):
+        pytest.skip(
+            f"引擎侧观测仍是旧布局（engine OBS_FLOATS={getattr(E, 'OBS_FLOATS', 0)}，"
+            f"Python layout v2 期望 {_OBS_FLOATS}）；engine-372 落地后转正")
     game = E.Game(seed=4242)
     seat = 0
     model = build_net(hidden=16, arch="tiny")

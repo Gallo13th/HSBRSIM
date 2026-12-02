@@ -93,23 +93,22 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Hackerfin: Battlecry: your other minions +3/+2 (+6/+4), improved (by the base) for
-        // each different Bonus Keyword in your warband.
+        // Hackerfin (37.2): Battlecry: your other minions +3/+2 (+6/+4), then repeat once for
+        // each different Bonus Keyword in your warband (each repetition is its own stat gain).
         (
             "BG31_148",
             Script {
                 battlecry: Some(|c, me, _| {
-                    let k = me.g() * (1 + distinct_bonus_keywords(c, me.side));
-                    for t in c.friendly_where(me.side, |m| m.eid != me.eid) {
-                        c.buff(t, 3 * k, 2 * k);
+                    let reps = 1 + distinct_bonus_keywords(c, me.side);
+                    for _ in 0..reps {
+                        for t in c.friendly_where(me.side, |m| m.eid != me.eid) {
+                            c.buff(t, 3 * me.g(), 2 * me.g());
+                        }
                     }
                 }),
-                // "Battlecry: Give your other minions +3/+2. (Improved by each different
-                // Bonus Keyword in your warband!)"
-                shown: Some(|c, sh| {
-                    let k = sh.g() * (1 + distinct_bonus_keywords(c, sh.side));
-                    vec![3 * k, 2 * k]
-                }),
+                // "Battlecry: Give your other minions +3/+2. Repeat for each different
+                // Bonus Keyword in your warband."
+                shown: Some(|_, sh| vec![3 * sh.g(), 2 * sh.g()]),
                 ..E
             },
         ),
@@ -227,7 +226,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     let Some(n) = c.minion(me.eid).map(|m| m.counter).filter(|n| *n > 0) else {
                         return;
                     };
-                    let spell = crate::cards::CardId((n - 1) as u16);
+                    let spell = crate::cards::CardId((n - 1) as u32);
                     let sc = script(spell);
                     let spec = effect_target_spec(spell).unwrap_or(TargetSpec::None);
                     let target = if spec == TargetSpec::None {

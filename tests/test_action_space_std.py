@@ -66,3 +66,14 @@ def test_invalid_indices_raise():
             a.decode(bad)
         with pytest.raises(ValueError):
             a.action_name(bad)
+
+
+def test_layout_v2_does_not_change_action_space():
+    """37.2 的 layout v2（OBS_FLOATS 3317）不改动作空间：245/274 保持冻结。"""
+    from hsbg.env import obs_std as o
+    assert o.OBS_FLOATS == 3317
+    assert o.MINION_F == 32 and o.ITEM_F == 41
+    assert a.N_ACTIONS == 245
+    assert a.N_STD_ACTIONS == 245
+    assert a.N_TOTAL_ACTIONS == 274
+    assert a.A_MOVE + a.N_BOARD * a.N_BOARD == a.N_ACTIONS

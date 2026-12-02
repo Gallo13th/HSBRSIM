@@ -66,7 +66,7 @@ class UpgradeSamples:
     ``iter(batch)`` 只产出这三项；``action_mask`` 通过属性访问。
     """
 
-    features: np.ndarray          # float32[n, 3227]
+    features: np.ndarray          # float32[n, 3317]
     cards: np.ndarray             # int32[n, 124]
     action_index: np.ndarray      # int64[n]（恒为 UPGRADE_ACTION）
     action_mask: np.ndarray       # bool[n, 245]（近似合法动作掩码）

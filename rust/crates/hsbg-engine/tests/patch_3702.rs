@@ -124,14 +124,16 @@ fn kiri_batteries_have_two_independent_purchases_each_and_reset_next_turn() {
 #[test]
 fn stand_and_greater_kiri_keep_three_distinct_growing_instances() {
     let mut g = fixture(370203);
-    let gauntlet = cid("BG36_MagicItem_414");
+    // 37.2: Weighted Gauntlet (BG36_MagicItem_414) costs 5, above Kiri's "(4) or less";
+    // use the still-eligible growing instance Transcribing Typewriter (cost 4).
+    let gauntlet = cid("BG35_MagicItem_931t");
     g.trinket_universe = vec![gauntlet];
     trinket(&mut g, "BG30_MagicItem_888");
     buy_trinket(&mut g, "BG36_MagicItem_412t2");
     assert_eq!(g.players[0].pending.len(), 2);
-    choose_id(&mut g, "BG36_MagicItem_414");
+    choose_id(&mut g, "BG35_MagicItem_931t");
     // The other Kiri menu was generated before either purchase and remains payable.
-    choose_id(&mut g, "BG36_MagicItem_414");
+    choose_id(&mut g, "BG35_MagicItem_931t");
     let copies: Vec<_> = g.players[0].trinket_effects().collect();
     assert_eq!(copies.len(), 3);
     assert!(copies.iter().all(|card| card.base() == gauntlet));
@@ -159,7 +161,9 @@ fn stand_and_greater_kiri_keep_three_distinct_growing_instances() {
             };
             hsbg_engine::script::script(*card).unwrap().shown.unwrap()(c, &state)
         });
-        assert_eq!(shown, vec![7 << i, 7 << i]);
+        // Transcribing Typewriter shows (printed copies, remaining); the instance data is
+        // the remaining count, set to 7 << i above.
+        assert_eq!(shown, vec![4, 7 << i]);
     }
 }
 
@@ -318,7 +322,10 @@ fn nellies_real_discover_buffs_hooktusk_itself_without_creating_a_hand_card() {
     g.lobby_races = Races(g.lobby_races.0 | Races::PIRATE.0);
     trinket(&mut g, "BG30_MagicItem_801");
     set_board(&mut g, 0, &["BG34_Giant_074t", "BG36_344"]);
-    let before = (g.players[0].board[1].atk, g.players[0].board[1].hp);
+    // 37.2 Hooktusk gives *other* Pirates +2/+2 (improved by Golden minions played), so the
+    // Ship (a Pirate) grows and Hooktusk itself does not.
+    let before = (g.players[0].board[0].atk, g.players[0].board[0].hp);
+    let hooktusk_before = (g.players[0].board[1].atk, g.players[0].board[1].hp);
     g.players[0].stats.golden_played = 2;
     g.with_recruit(0, |c| c.run_board_hook(0, |s| s.start_of_turn, 1, "turn"));
     assert!(matches!(
@@ -328,8 +335,13 @@ fn nellies_real_discover_buffs_hooktusk_itself_without_creating_a_hand_card() {
     g.apply(0, Action::Choose(0)).unwrap();
     assert!(g.players[0].hand.is_empty());
     assert_eq!(
+        (g.players[0].board[0].atk, g.players[0].board[0].hp),
+        (before.0 + 6, before.1 + 6)
+    );
+    assert_eq!(
         (g.players[0].board[1].atk, g.players[0].board[1].hp),
-        (before.0 + 3, before.1 + 3)
+        hooktusk_before,
+        "Hooktusk's 'other Pirates' excludes itself"
     );
     assert_eq!(
         g.with_recruit(0, |c| c.turn_data(0, cid("BG30_MagicItem_801"))),

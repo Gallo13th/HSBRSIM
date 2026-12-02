@@ -1,0 +1,81 @@
+{
+ "schema": "hsbg.baseline.v2",
+ "created": "2026-12-02",
+ "name": "sota_block2_372_remap_pending",
+ "status": "skeleton",
+ "summary": "37.2.0.258741 迁移骨架：只记录版本块/卡表 hash/输入 sha；SOTA 权重尚未 remap、未在新 meta 上评测，禁止用于判定。",
+ "version": {
+  "schema": "hsbg.version_lock.v1",
+  "runtime_baseline": "37.2.0.258741",
+  "authorized_baselines": [
+   "37.2.0.258741"
+  ],
+  "agents_baseline": "37.0.2.256589",
+  "expected_runtime": "37.2.0.258741",
+  "actual_game_version": "37.2.0.258741",
+  "actual_rules_version": "37.2.0",
+  "agents_baseline_outdated": true,
+  "catalog_hash": "6b32a1fc66cad1057b330060e9136568269b6bc9a3e1cb331e00f05d302e3727",
+  "rules_hash": "2232557d9e2b47fab6f20aa48b783a9fd413ccd024a379600013ae1db6762580",
+  "layout_hash": "bda30afa23652a72f97be12637b75270dff12269623bf206d9188589d60c573e",
+  "banned_trinkets": [
+   "BG36_MagicItem_414"
+  ],
+  "conflict": false,
+  "conflict_note": "2026-12-02 所有者批准唯一基线 37.2.0.258741（替换历史 37.0.2.256589）。旧 256589/255790 仅作为历史文档基线保留并被显式拒绝，不再构成 conflict。conflict 只表示实际运行时与授权基线不一致。"
+ },
+ "card_table": {
+  "path": "data/p2_372/cards_372.json",
+  "sha256": "e06dbc282763256d89e03abea86c4708847080fa659bfa705d209808d4f153cf",
+  "n_cards": 4294,
+  "index_map": {
+   "path": "data/p2_372/index_map.json",
+   "sha256": "aa6c74c5bb78a706c348e356be64c5044976bc577ae88bdf80af1fc8651f4fec"
+  },
+  "note": "layout v2（RESILIENT）：OBS_FLOATS=3317 / PRIV_FLOATS=4559 / OBS_CARDS=124 / N_ACTIONS=245"
+ },
+ "files": {
+  "sota_model": {
+   "path": "runs/b15_16m_dynamic_frozen_block2/model.pt",
+   "sha256": "9ee2b16c77cadf258f8bc5c64729a1fddda5757fa4a9db60995c74eac7908be5",
+   "role": "旧 37.0.2 SOTA；加载前必须按 index_map remap card_id/card_head，并做 layout v2 特征列手术；未完成"
+  },
+  "sota_trainer_state": {
+   "path": "runs/b15_16m_dynamic_frozen_block2/trainer.pt",
+   "sha256": "62aeca0e117e477385e381ba575024f910b1eb6fa90276c302f419b90d857ea7",
+   "role": "旧 optimizer 状态；形状与新模型不符，默认丢弃（fresh optimizer）"
+  }
+ },
+ "inputs": {
+  "human_boards": {
+   "path": "data/real_library/library_real_quasi_full.jsonl",
+   "sha256": "571a173a30da768007e299ea30b6acf14729aa7be37b8880a3da9fe7aef5cda9",
+   "role": "37.0 观测的人类盘面库；下标需按 id 重映射后才能用于 37.2 评测（pending）"
+  },
+  "cap_table": {
+   "path": "data/b13_model_p90.json",
+   "sha256": "e4011e2222c627e859019c5811bcebf0727444e756f9ae1b39d5c7a925a940a0",
+   "role": "cap1.15 表；保留，待评测侧确认是否沿用"
+  },
+  "card_text_table": {
+   "path": "data/p2_372/cards_372.json",
+   "sha256": "e06dbc282763256d89e03abea86c4708847080fa659bfa705d209808d4f153cf",
+   "role": "37.2 模型输入表（layout v2）"
+  }
+ },
+ "pool": {
+  "path": "data/sota_pool_372.json",
+  "status": "pending",
+  "note": "旧池权重需 remap 后才能作为冻结对手"
+ },
+ "eval": {
+  "status": "pending_rebaseline",
+  "note": "旧 4.523 / L50 0.536 是 37.0.2 meta 的历史值，跨版本不可比；新 d0 面板与 7 席阶梯待 M6 重跑"
+ },
+ "notes": [
+  "骨架文件：不参与判定，不覆盖 data/baseline_sota.json。",
+  "version.catalog/rules/layout hash 来自 37.2.0.258741 新引擎实测（build_version_block）。",
+  "index_map 由 data/p2_372/index_map.json 提供；该文件 new.sha256 与 cards_372.json 一致，rows/stats 已用旧引擎表（git HEAD，sha 7a02d107…）复算逐项相等。",
+  "ban 列表 BG36_MagicItem_414 仅沿用旧基线记录，待 M4 按 37.2 池子重新推导。"
+ ]
+}

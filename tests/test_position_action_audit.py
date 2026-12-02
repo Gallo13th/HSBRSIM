@@ -19,6 +19,7 @@ import hashlib
 import json
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.env import action_space_std as A
@@ -201,7 +202,7 @@ def test_arena_agent_returns_move_index_unchanged(monkeypatch):
     mask = np.zeros(A.N_ACTIONS, dtype=np.uint8)
     mask[0] = 1     # EndTurn 合法
     mask[202] = 1   # Move{1,0} 合法
-    obs = {"features": np.zeros(3227, dtype=np.float32),
+    obs = {"features": np.zeros(OBS_FLOATS, dtype=np.float32),
            "cards": np.zeros(124, dtype=np.int64),
            "action_mask": mask}
     action = int(AA.act(obs, {}))

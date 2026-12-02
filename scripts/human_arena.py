@@ -4,7 +4,7 @@
 目标
 ----
 让人直接在浏览器里打完整对局（自己 vs 引擎原生 7 个 bot），并把**每一个人类决策**
-（``features`` 3227 + ``cards`` 124 + ``mask`` 245 + ``action`` + ``turn``）按训练数据
+（``features`` 3317 + ``cards`` 124 + ``mask`` 245 + ``action`` + ``turn``）按训练数据
 同口径落盘到 ``runs/human_play/*.jsonl.gz``，可直接作为 BC 示范数据。
 
 设计
@@ -50,13 +50,13 @@ GET     /health 存活探针
 replay 格式（每行一个 JSON；gzip 多 member）
 --------------------------------------------
 - 首行 ``{"type": "meta", ...}``：engine / game_version / seed / seat / obs 尺寸；
-- 中间每行 ``{"type": "decision", ...}``：``features``(3227) / ``cards``(124) /
+- 中间每行 ``{"type": "decision", ...}``：``features``(3317) / ``cards``(124) /
   ``mask``(245) / ``action`` / ``turn`` / ``tier`` / ``gold`` / ``phase`` / ``decision``；
 - 撤回时追加 ``{"type": "undo", decision, action, turn, phase, ...}``：``decision`` 指向被
   撤回的决策序号；``convert_replays`` 读到 undo 就弹出对应 decision 行（``skipped.undone``）；
 - 末行 ``{"type": "summary", ...}``：placement / placements / decisions / turns。
 
-BC 转换：``--to-npz`` 生成 ``obs``(n,3351 float32) + ``cards`` + ``mask``(bool) +
+BC 转换：``--to-npz`` 生成 ``obs``(n,3441 float32) + ``cards`` + ``mask``(bool) +
 ``action`` + ``turn/tier/gold/episode_id``，与 ``scripts/train_compound_bc.py::load_npz``
 的字段约定一致（也保留 ``features`` float16 以便复用现有工具）。
 """
@@ -106,9 +106,9 @@ from hsbg.env.action_space_std import (  # noqa: E402
     action_name,
 )
 
-#: 观测尺寸（冻结契约，与 hsbg/env/obs_std.py 一致）
-OBS_FLOATS = 3227
-OBS_CARDS = 124
+#: 观测尺寸（layout v2，与 hsbg/env/obs_std.py 同源：3317 floats + 124 cards）
+from hsbg.env.obs_std import OBS_CARDS, OBS_FLOATS  # noqa: E402
+
 OBS_TOTAL = OBS_FLOATS + OBS_CARDS
 #: 默认 replay 目录（项目根下）
 DEFAULT_OUT = os.path.join(ROOT, "runs", "human_play")
@@ -1699,7 +1699,7 @@ def convert_replays(src: str, out: str, skip_hero_select: bool = False) -> Dict[
 
     - 跳过 ``meta`` / ``summary`` 行；
     - ``--skip-hero-select`` 可过滤英雄选择阶段的决策（部分训练流程不喂该阶段）；
-    - 输出 ``obs``(n,3351) float32（前 3227 浮点 + 后 124 卡牌 id），并同时给
+    - 输出 ``obs``(n,3441) float32（前 3317 浮点 + 后 124 卡牌 id），并同时给
       ``features`` float16 / ``cards`` int16 / ``mask`` bool / ``action`` int64 /
       ``turn`` ``tier`` ``gold`` ``episode_id``。
     """

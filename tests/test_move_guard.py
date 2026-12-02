@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 from hsbg.az.train.move_guard import (MOVE_HI, MOVE_LO, MoveGuard,
@@ -207,7 +208,7 @@ class _FakeGame:
         self.turn = int(turn)
 
     def observe(self, seat):
-        return (np.zeros(3227, np.float32).tobytes(),
+        return (np.zeros(OBS_FLOATS, np.float32).tobytes(),
                 np.zeros(124, np.int32).tobytes())
 
     def legal_mask(self, seat):

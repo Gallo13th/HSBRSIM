@@ -193,3 +193,22 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   是纯函数。
 - 验证：`tests/reseed.rs` 5 项、`src/obs.rs` 单测 7 项；Python 侧 `tests/test_rust_engine_ext.py` 9 项、
   `tests/test_infer_search.py` 19 项（临时安装下实测）。
+
+## 2026-12-02 `CardId` 扩容 u16→u32（M0，37.2 升级前置）
+
+- 动机：`CardId` 的实例位占 bit 12..15，基下标上限 4095；37.2 表约 4293 张，4096..4292 会被
+  `BASE_MASK=0x0fff` 静默折回（如 4292→196），`idx()` 指向错误卡且不报错。见 `docs/UPGRADE_37_2_0.md` D1。
+- 改动：`pub struct CardId(pub u32)`；`COPY=0x8000_0000`、`INSTANCE_MASK=0xF000_0000`、
+  `BASE_MASK=0x0FFF_FFFF`；`instance()/instance_ordinal()/copy()/base()/idx()` 的位段从 12 移到 28；
+  全部 `CardId(x as u16)`→u32（`cards.rs` 加载、`script.rs`、`recruit.rs`、`content/*`、`debug.rs`、
+  `guard.rs` 的 `u16::try_from`→`u32`、py 绑定、测试）；`recruit.rs` 两处硬编码 `| 0x8000` 改用
+  `CardId::COPY`。
+- 语义：小 id 的数值/序列化/JSON 不变；实例/副本标记移到高 4 位；`copy()` 仍是 mark 8（ordinal 1）。
+  **旧 `state_json`/fixtures 里带实例标记的 CardId 需要迁移**
+  （`tests/fixtures/empty_mask_trinket.json` 已按 `(old & 0x0fff) | ((old>>12)<<28)` 迁移 123 处）；
+  跨卡表的存档本来就被 `check_loaded` 拒绝。
+- 回归：`src/cards.rs::card_id_layout_supports_base_ids_above_4095`（4095/4096/4292 + 16 ordinal
+  往返 + copy/base/idx）；`cargo test --release -p hsbg-engine --no-fail-fast`：47 targets，
+  957 passed / 0 failed / 1 ignored（2026-12-02）。
+- 后续：data-372 的 p2_372 表落地后替换 `data/cards.json` 并重装；N_CARDS 约 4293 远小于
+  2^28，无需再动 CardId。

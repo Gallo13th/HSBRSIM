@@ -459,7 +459,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 on_attach: Some(|c, me| give_n(c, me.side, "BG36_301t", 1)),
                 on_event: Some(|c, me, e| {
-                    if matches!(e, Event::Discarded { side, card } if *side == me.side
+                    if matches!(e, Event::Discarded { side, card, .. } if *side == me.side
                         && !db().get(*card).is_minion())
                     {
                         give_n(c, me.side, "BG36_301t", 1);

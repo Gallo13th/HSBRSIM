@@ -5,7 +5,7 @@
 1. :func:`load_bc_samples`：读 ``data/firestone_bc/bc_samples.jsonl.gz``，按动作白名单、
    动作下标合法性、MMR 下限过滤，返回 numpy 数组池（含 MMR 权重 / 类别计数 /
    卡牌身份标签）；
-2. :func:`bc_obs_batch`：把样本编码成我们固定 ``3227 floats + 124 cards`` 观测的
+2. :func:`bc_obs_batch`：把样本编码成我们固定 ``3317 floats + 124 cards`` 观测的
    **部分观测**（只填回放可见的槽位：商店 8 槽、手牌 10 槽、棋盘 7 槽、gold/tier/
    health/turn/hero；未知槽位补 0 并写 mask），同时产出 245 动作 -> 9/10 类的
    ``type_ids`` 与卡牌身份标签；
@@ -857,9 +857,9 @@ BC_OBS_LAYOUT: BCObsLayout = _build_bc_obs_layout()
 class BCObsBatch:
     """``bc_obs_batch`` 的输出（可直接喂给模型/BC CE）。"""
 
-    features: np.ndarray        # float32[n, 3227]
+    features: np.ndarray        # float32[n, 3317]
     cards: np.ndarray           # int32[n, 124]
-    feature_mask: np.ndarray    # bool[n, 3227]（True=该特征可信）
+    feature_mask: np.ndarray    # bool[n, 3317]（True=该特征可信）
     card_mask: np.ndarray       # bool[n, 124]（True=该卡槽有已知卡）
     action_mask: np.ndarray     # bool[n, 245]（近似合法动作；含 target）
     action_index: np.ndarray    # int64[n]

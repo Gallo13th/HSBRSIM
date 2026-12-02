@@ -7,6 +7,7 @@ import sys
 from types import SimpleNamespace
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,7 +42,7 @@ def _set_global(f: np.ndarray, name: str, value: float) -> None:
 
 def _features(*, turn=6, tier=3, health=30, gold=20, upgrade_cost=7,
               board=((30, 30), (32, 32), (28, 28), (29, 29))) -> np.ndarray:
-    f = np.zeros(3227, dtype=np.float32)
+    f = np.zeros(OBS_FLOATS, dtype=np.float32)
     _set_global(f, "turn", turn)
     _set_global(f, "tier", tier)
     _set_global(f, "health", health)
@@ -290,7 +291,7 @@ def test_stats_and_aggregate():
 
 # ── 8. PPO batch 冻结 bias 往返（无 torch 依赖）────────────────────────────
 def _record(i: int, *, bias_vec=None, raw_lp=-0.7, mu_lp=-0.5):
-    f = np.zeros(3227, np.float32)
+    f = np.zeros(OBS_FLOATS, np.float32)
     c = np.zeros(124, np.int64)
     m = np.zeros(N_ACTIONS, bool)
     m[int(A_END)] = True

@@ -1,0 +1,3091 @@
+{
+  "schema": "hsbrsim-p2-carddb/1",
+  "generator_version": "1.0.0",
+  "schema_fields_37_2": {
+    "mission": "bool（BACON_MISSION=4607 存在时 true）",
+    "deity": "u8（BACON_OLD_GOD=4744 时 = TAG_SCRIPT_DATA_NUM_1；C'Thun/Y'Shaarj=4、N'Zoth=3）",
+    "bg_cost": "Option<i32>（BACON_OVERRIDE_BG_COST=2437 的值；缺省不输出）",
+    "script_data": "[i32; 6]（TAG_SCRIPT_DATA_NUM_1..6；缺失=0；37.0.2 不存在的新卡总是输出）",
+    "keywords_RESILIENT": "RESILIENT 字符串（引擎 Kw::from_name）",
+    "pools_timewarp": "由 timewarped(BACON_TIMEWARPED=4503) 重算，共 505（456 随从 + 49 法术）"
+  },
+  "meta": {
+    "client_version": "37.2.0.258741",
+    "server_patch": "37.2.0",
+    "source": "HSBRSIM 官方数据 37.2.0.258741 + AutoTavern 37.0.2 compat 条目",
+    "count": 4293,
+    "mapped_count": 4005,
+    "compat_count": 288,
+    "generator": "HSBRSIM tools/p2_data/gen_carddb_372.py v1.0.0",
+    "at_baseline": "37.0.2.256589 (37.0.2)",
+    "bg_data_dir": "data/bg_372",
+    "n_cards": 4294
+  },
+  "commands": {
+    "bg_generate": "python3 tools/generate_bg_data.py --tag 258741 --out data/bg_372",
+    "generate": "python3 tools/p2_data/gen_carddb_372.py",
+    "check": "python3 tools/p2_data/gen_carddb_372.py --check",
+    "report": "python3 tools/p2_data/gen_carddb_372.py --report",
+    "test": "python3 -m pytest tests/test_p2_data_372.py -q"
+  },
+  "source": {
+    "hsbrsim_data_patch": "37.2.0.258741",
+    "bg_data_dir": "data/bg_372",
+    "source_xml": {
+      "path": "reversed/hsdata_258741/CardDefs.Bacon.xml",
+      "sha256": "839b37f3def60aef61380394df2ada5d9731d3d15335f3adc3180955a5b6fe07",
+      "build": "258741",
+      "entity_count": 6173
+    },
+    "card_zhcn_source": "258741 XML <zhCN>（由 tools/generate_bg_data.py 导出到 bg_372）",
+    "hsbrsim_total_bg_cards": 3840,
+    "hsbrsim_pool_minions": 250,
+    "hsbrsim_pool_spells": 80,
+    "hsbrsim_pool_spells_single_player": 77,
+    "hsbrsim_heroes": 120,
+    "hsbrsim_hero_powers": 167,
+    "hsbrsim_trinkets": 409,
+    "hsbrsim_quest_rewards": 73,
+    "hsbrsim_anomalies": 108,
+    "hsbrsim_dark_gifts": 47,
+    "hsbrsim_tavern_spells": 226,
+    "hsbrsim_timewarped": 505,
+    "hsbrsim_card_zhcn": 4126,
+    "old_cards": {
+      "path": "/home/data/users/gaoletian/projects/HSBRSIM/rust/crates/hsbg-engine/data/cards.json",
+      "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
+      "count": 3983
+    },
+    "at_baseline_client_version": "37.0.2.256589",
+    "at_baseline_server_patch": "37.0.2",
+    "at_cards_count": 3983
+  },
+  "counts": {
+    "cards_total": 4293,
+    "mapped": 4005,
+    "compat": 288,
+    "skipped_37_only": 122,
+    "by_kind": {
+      "minion": 2880,
+      "spell": 297,
+      "hero": 145,
+      "hero_power": 178,
+      "trinket_lesser": 200,
+      "trinket_greater": 220,
+      "tavern_spell": 229,
+      "quest": 24,
+      "quest_reward": 73,
+      "dark_gift": 47
+    },
+    "mapped_by_kind": {
+      "minion": 2677,
+      "spell": 264,
+      "hero": 120,
+      "hero_power": 167,
+      "trinket_lesser": 193,
+      "trinket_greater": 216,
+      "tavern_spell": 226,
+      "quest": 22,
+      "quest_reward": 73,
+      "dark_gift": 47
+    },
+    "compat_by_kind": {
+      "minion": 203,
+      "spell": 33,
+      "hero": 25,
+      "hero_power": 11,
+      "trinket_lesser": 7,
+      "trinket_greater": 4,
+      "tavern_spell": 3,
+      "quest": 2,
+      "quest_reward": 0,
+      "dark_gift": 0
+    },
+    "skipped_by_reason": {
+      "anomaly": 108,
+      "ui_button": 14
+    },
+    "pools": {
+      "minion": 256,
+      "tier7": 12,
+      "hero": 120,
+      "spell": 77,
+      "trinket": 234,
+      "timewarp": 505
+    },
+    "pools_single_player": {
+      "minion": 256,
+      "tier7": 12,
+      "hero": 120,
+      "spell": 77,
+      "trinket": 234,
+      "timewarp": 505
+    },
+    "new_vs_at_37_0_2": {
+      "added": [
+        "BG26_055",
+        "BG26_055_G",
+        "BG28_590",
+        "BG28_590_G",
+        "BG36_305",
+        "BG37_001",
+        "BG37_001_G",
+        "BG37_005",
+        "BG37_005_G",
+        "BG37_006",
+        "BG37_006_G",
+        "BG37_007",
+        "BG37_007_G",
+        "BG37_008",
+        "BG37_008_G",
+        "BG37_009",
+        "BG37_009_G",
+        "BG37_011",
+        "BG37_011_G",
+        "BG37_012",
+        "BG37_012_G",
+        "BG37_013",
+        "BG37_013_G",
+        "BG37_014",
+        "BG37_014_G",
+        "BG37_015",
+        "BG37_015_G",
+        "BG37_016",
+        "BG37_016_G",
+        "BG37_018",
+        "BG37_018_G",
+        "BG37_019",
+        "BG37_019_G",
+        "BG37_022",
+        "BG37_022_G",
+        "BG37_023",
+        "BG37_023_G",
+        "BG37_031",
+        "BG37_031_G",
+        "BG37_033",
+        "BG37_033_G",
+        "BG37_034",
+        "BG37_034_G",
+        "BG37_035",
+        "BG37_035_G",
+        "BG37_037",
+        "BG37_037_G",
+        "BG37_038",
+        "BG37_038_G",
+        "BG37_039",
+        "BG37_039_G",
+        "BG37_041",
+        "BG37_041_G",
+        "BG37_042",
+        "BG37_042_G",
+        "BG37_049",
+        "BG37_049_G",
+        "BG37_050",
+        "BG37_050_G",
+        "BG37_051",
+        "BG37_051_G",
+        "BG37_052",
+        "BG37_052_G",
+        "BG37_054",
+        "BG37_054_G",
+        "BG37_110",
+        "BG37_110_G",
+        "BG37_170",
+        "BG37_170_G",
+        "BG37_173",
+        "BG37_173_G",
+        "BG37_176",
+        "BG37_176_G",
+        "BG37_178",
+        "BG37_178_G",
+        "BG37_180",
+        "BG37_180_G",
+        "BG37_181",
+        "BG37_181_G",
+        "BG37_182",
+        "BG37_182_G",
+        "BG37_231",
+        "BG37_231_G",
+        "BG37_232",
+        "BG37_232_G",
+        "BG37_238",
+        "BG37_238_G",
+        "BG37_304",
+        "BG37_304_G",
+        "BG37_311",
+        "BG37_312",
+        "BG37_312_G",
+        "BG37_314",
+        "BG37_314_G",
+        "BG37_318",
+        "BG37_318_G",
+        "BG37_320",
+        "BG37_321",
+        "BG37_321_G",
+        "BG37_322",
+        "BG37_322_G",
+        "BG37_323",
+        "BG37_323_G",
+        "BG37_324",
+        "BG37_324_G",
+        "BG37_325",
+        "BG37_325_G",
+        "BG37_326",
+        "BG37_326_G",
+        "BG37_327",
+        "BG37_327_G",
+        "BG37_328",
+        "BG37_328_G",
+        "BG37_330",
+        "BG37_330_G",
+        "BG37_330_Gt",
+        "BG37_330t",
+        "BG37_400",
+        "BG37_400_G",
+        "BG37_510",
+        "BG37_510_G",
+        "BG37_512",
+        "BG37_512_G",
+        "BG37_514",
+        "BG37_514_G",
+        "BG37_515",
+        "BG37_515_G",
+        "BG37_516",
+        "BG37_516_G",
+        "BG37_521",
+        "BG37_521_G",
+        "BG37_862",
+        "BG37_862_G",
+        "BG37_863",
+        "BG37_863_G",
+        "BG37_864",
+        "BG37_864_G",
+        "BG37_870",
+        "BG37_870_G",
+        "BG37_871",
+        "BG37_871_G",
+        "BG37_876",
+        "BG37_876_G",
+        "BG37_883",
+        "BG37_883_G",
+        "BG37_886",
+        "BG37_886_G",
+        "BG37_887",
+        "BG37_887_G",
+        "BG37_888",
+        "BG37_888_G",
+        "BG37_890",
+        "BG37_891",
+        "BG37_892",
+        "BG37_893",
+        "BG37_894",
+        "BG37_900",
+        "BG37_901",
+        "BG37_Giant_170",
+        "BG37_Giant_170_G",
+        "BG37_Giant_171",
+        "BG37_Giant_171_G",
+        "BG37_Giant_172",
+        "BG37_Giant_172_G",
+        "BG37_Giant_230",
+        "BG37_Giant_230_G",
+        "BG37_Giant_231",
+        "BG37_Giant_231_G",
+        "BG37_Giant_232",
+        "BG37_Giant_232_G",
+        "BG37_Giant_233",
+        "BG37_Giant_233_G",
+        "BG37_Giant_300",
+        "BG37_Giant_300_G",
+        "BG37_Giant_301",
+        "BG37_Giant_301_G",
+        "BG37_Giant_302",
+        "BG37_Giant_302_G",
+        "BG37_Giant_303",
+        "BG37_Giant_303_G",
+        "BG37_Giant_304",
+        "BG37_Giant_304_G",
+        "BG37_Giant_305",
+        "BG37_Giant_305_G",
+        "BG37_Giant_306",
+        "BG37_Giant_306_G",
+        "BG37_Giant_307",
+        "BG37_Giant_307_G",
+        "BG37_Giant_400",
+        "BG37_Giant_400_G",
+        "BG37_Giant_401",
+        "BG37_Giant_401_G",
+        "BG37_Giant_402",
+        "BG37_Giant_402_G",
+        "BG37_Giant_500",
+        "BG37_Giant_500_G",
+        "BG37_Giant_502",
+        "BG37_Giant_502_G",
+        "BG37_Giant_503",
+        "BG37_Giant_503_G",
+        "BG37_Giant_520",
+        "BG37_Giant_520_G",
+        "BG37_Giant_521",
+        "BG37_Giant_521_G",
+        "BG37_Giant_522",
+        "BG37_Giant_522_G",
+        "BG37_Giant_523",
+        "BG37_Giant_523_G",
+        "BG37_Giant_524",
+        "BG37_Giant_524_G",
+        "BG37_Giant_525",
+        "BG37_Giant_525_G",
+        "BG37_Giant_526",
+        "BG37_Giant_526_G",
+        "BG37_Giant_528",
+        "BG37_Giant_528_G",
+        "BG37_Giant_529",
+        "BG37_Giant_529_G",
+        "BG37_Giant_531",
+        "BG37_Giant_531_G",
+        "BG37_Giant_532",
+        "BG37_Giant_532_G",
+        "BG37_Giant_533",
+        "BG37_Giant_533_G",
+        "BG37_Giant_534",
+        "BG37_Giant_534_G",
+        "BG37_Giant_535",
+        "BG37_Giant_535_G",
+        "BG37_Giant_801",
+        "BG37_Giant_801_G",
+        "BG37_Giant_805",
+        "BG37_Giant_805_G",
+        "BG37_Giant_806",
+        "BG37_Giant_806_G",
+        "BG37_Giant_810",
+        "BG37_Giant_810_G",
+        "BG37_Giant_811",
+        "BG37_Giant_811_G",
+        "BG37_Giant_812",
+        "BG37_Giant_812_G",
+        "BG37_Giant_815",
+        "BG37_Giant_815_G",
+        "BG37_Giant_816",
+        "BG37_Giant_816_G",
+        "BG37_Giant_820",
+        "BG37_Giant_820_G",
+        "BG37_Giant_822",
+        "BG37_Giant_822_G",
+        "BG37_Giant_823",
+        "BG37_Giant_823_G",
+        "BG37_Giant_825",
+        "BG37_Giant_825_G",
+        "BG37_Giant_826",
+        "BG37_Giant_826_G",
+        "BG37_Giant_830",
+        "BG37_Giant_830_G",
+        "BG37_Giant_831",
+        "BG37_Giant_831_G",
+        "BG37_Giant_835",
+        "BG37_Giant_835_G",
+        "BG37_Giant_836",
+        "BG37_Giant_836_G",
+        "BG37_Giant_880",
+        "BG37_Giant_882",
+        "BG37_Giant_885",
+        "BG37_Giant_886",
+        "BG37_Giant_887",
+        "BG37_Giant_889",
+        "BG37_Giant_891",
+        "BG37_Giant_891_G",
+        "BG37_Giant_892",
+        "BG37_Giant_892_G",
+        "BG37_Giant_893",
+        "BG37_Giant_893_G",
+        "BG37_Giant_894",
+        "BG37_Giant_894_G",
+        "BG37_Giant_895",
+        "BG37_Giant_895_G",
+        "BG37_Giant_896",
+        "BG37_Giant_896_G",
+        "BG37_Giant_897",
+        "BG37_Giant_897_G",
+        "BG37_Giant_899",
+        "BG37_Giant_899_G",
+        "BG37_Giant_900",
+        "BG37_Giant_900_G",
+        "BG37_Giant_901",
+        "BG37_Giant_901_G",
+        "BG37_Giant_902",
+        "BG37_Giant_902_G",
+        "BG37_Giant_910",
+        "BG37_Giant_910_G",
+        "BG37_Giant_910t",
+        "BG37_Giant_910t2",
+        "BG37_Giant_911",
+        "BG37_Giant_911_G",
+        "BG37_HERO_300",
+        "BG37_HERO_300p",
+        "BG37_HERO_301",
+        "BG37_HERO_301p",
+        "BG37_HeroPowerSpell_000",
+        "BG37_HeroPowerSpell_001",
+        "BG37_HeroPowerSpell_003",
+        "BG37_HeroPowerSpell_004",
+        "BG37_HeroPowerSpell_005",
+        "BGFYM_009",
+        "BGFYM_009_G",
+        "BGS_020s",
+        "BG_UNG_999t2t1",
+        "BG_UNG_999t2t1_G"
+      ],
+      "removed": [],
+      "added_count": 310,
+      "removed_count": 0
+    },
+    "pool_turnover": {
+      "new_bg_cards": 306,
+      "minion": {
+        "old": 252,
+        "new": 250,
+        "out": 110,
+        "in": 108,
+        "brand_new_in": 67,
+        "reentry_in": 41
+      },
+      "spell": {
+        "old": 76,
+        "new": 80,
+        "out": 9,
+        "in": 13,
+        "brand_new_in": 9,
+        "reentry_in": 4
+      },
+      "reentry_minion_ids": [
+        "BG19_010",
+        "BG22_402",
+        "BG23_016",
+        "BG24_003",
+        "BG25_032",
+        "BG26_148",
+        "BG26_159",
+        "BG26_160",
+        "BG26_800",
+        "BG26_867",
+        "BG28_595",
+        "BG29_503",
+        "BG30_103",
+        "BG30_124",
+        "BG30_129",
+        "BG31_300",
+        "BG31_301",
+        "BG31_871",
+        "BG32_172",
+        "BG32_332",
+        "BG32_822",
+        "BG32_891",
+        "BG32_892",
+        "BG33_809",
+        "BG33_826",
+        "BG33_884",
+        "BG33_888",
+        "BG33_893",
+        "BG34_175",
+        "BG34_694",
+        "BG35_143",
+        "BG35_152",
+        "BG35_431",
+        "BG35_432",
+        "BG35_433",
+        "BGS_012",
+        "BGS_071",
+        "BGS_078",
+        "BGS_121",
+        "BG_CFM_315",
+        "BG_TTN_401"
+      ],
+      "reentry_spell_ids": [
+        "BG28_814",
+        "BG33_817",
+        "BG35_149",
+        "EBG_Spell_014"
+      ],
+      "out_minion_ids": [
+        "BG21_004",
+        "BG23_357",
+        "BG25_008",
+        "BG25_009",
+        "BG26_135",
+        "BG26_152",
+        "BG26_175",
+        "BG28_633",
+        "BG28_741",
+        "BG29_816",
+        "BG29_888",
+        "BG30_121",
+        "BG30_125",
+        "BG31_320",
+        "BG31_323",
+        "BG31_326",
+        "BG31_327",
+        "BG31_801",
+        "BG31_803",
+        "BG31_809",
+        "BG31_810",
+        "BG31_812",
+        "BG32_111",
+        "BG32_231",
+        "BG32_324",
+        "BG32_341",
+        "BG32_880",
+        "BG33_155",
+        "BG33_318",
+        "BG33_430",
+        "BG33_828",
+        "BG33_830",
+        "BG33_891",
+        "BG34_140",
+        "BG34_170",
+        "BG34_170t",
+        "BG34_170t2",
+        "BG34_170t3",
+        "BG34_171",
+        "BG34_403",
+        "BG34_405",
+        "BG34_682",
+        "BG34_684",
+        "BG35_123",
+        "BG35_342",
+        "BG35_881",
+        "BG35_882",
+        "BG36_101",
+        "BG36_102",
+        "BG36_103",
+        "BG36_104",
+        "BG36_108",
+        "BG36_112",
+        "BG36_114",
+        "BG36_115",
+        "BG36_180",
+        "BG36_181",
+        "BG36_200",
+        "BG36_201",
+        "BG36_202",
+        "BG36_206",
+        "BG36_207",
+        "BG36_208",
+        "BG36_209",
+        "BG36_210",
+        "BG36_211",
+        "BG36_240",
+        "BG36_241",
+        "BG36_242",
+        "BG36_243",
+        "BG36_300",
+        "BG36_318",
+        "BG36_320",
+        "BG36_330",
+        "BG36_331",
+        "BG36_332",
+        "BG36_341",
+        "BG36_342",
+        "BG36_343",
+        "BG36_345",
+        "BG36_346",
+        "BG36_356",
+        "BG36_360",
+        "BG36_362",
+        "BG36_364",
+        "BG36_366",
+        "BG36_367",
+        "BG36_369",
+        "BG36_370",
+        "BG36_372",
+        "BG36_503",
+        "BG36_506",
+        "BG36_511",
+        "BG36_514",
+        "BG36_515",
+        "BG36_523",
+        "BG36_524",
+        "BG36_621",
+        "BG36_700",
+        "BG36_701",
+        "BG36_703",
+        "BG36_733",
+        "BG36_764",
+        "BG36_848",
+        "BG36_849",
+        "BG36_851",
+        "BG36_853",
+        "BGS_034",
+        "BGS_040",
+        "BGS_116"
+      ],
+      "out_spell_ids": [
+        "BG28_603",
+        "BG28_604",
+        "BG31_880",
+        "BG31_890",
+        "BG31_892",
+        "BG34_689",
+        "BG36_246",
+        "BG36_301t",
+        "BG36_371"
+      ],
+      "note": "旧池 = 冻结的 data/bg_*.json（37.0.0.255790）；新池 = data/bg_372 有效池文件（已按旧口径剔除 NAGA）。p2 的 minion 池按 D7 官方 tag 额外加入 BG31_330（+1），所以 p2 minion=256，而本表的 new=250。"
+    },
+    "timewarp_source_tag_4503": 505,
+    "timewarp_in_pool": 505,
+    "card_zhcn_entries": 4293,
+    "index_map": {
+      "old_count": 3983,
+      "new_count": 4293,
+      "old_n_cards": 3984,
+      "new_n_cards": 4294,
+      "kept": 3983,
+      "moved": 3434,
+      "moved_frac": 0.862164,
+      "removed": 0,
+      "added": 310,
+      "shift_min": 0,
+      "shift_max": 310,
+      "shift_mean": 69.837,
+      "shift_median": 4,
+      "old_ids_at_or_above_4096": 0,
+      "new_ids_at_or_above_4096": 197,
+      "cardid_base_capacity": 4096
+    },
+    "new_schema_fields": {
+      "mission": 30,
+      "deity": 6,
+      "bg_cost": 2,
+      "script_data": 1650,
+      "resilient_keyword": 10
+    }
+  },
+  "pool_scope": {
+    "note": "单人池口径：37.2 池子文件给的是“客户端池子标记”。已按 P2-C 审计剔除 3 张Duos-only 法术；按 AT 机制（flow.rs::PARADOX_VARIANTS）修正 Dark Paradox：base BG36_360 不入池（−1）、5 个形态入池（+5）；timewarp 从 37.2 官方tag 4503 全量重算（不再继承 37.0.2 的 253 条）。",
+    "raw_pool_files": {
+      "minion_effective": 250,
+      "minion_raw": 279,
+      "minion_duos_excluded": 28,
+      "minion_naga_excluded": 1,
+      "minion_p2_pool": 256,
+      "spell_effective": 80,
+      "spell_raw": 80,
+      "spell_duos_excluded": 0,
+      "hero": 120,
+      "timewarp_tag_4503": 505
+    },
+    "effective_single_player": {
+      "minion": 256,
+      "tier7": 12,
+      "hero": 120,
+      "spell": 77,
+      "trinket": 234,
+      "timewarp": 505
+    },
+    "dark_paradox": {
+      "base": "BG36_360",
+      "variants": [
+        {
+          "id": "BG36_360t3",
+          "tier": 2,
+          "at_expected_tier": 2
+        },
+        {
+          "id": "BG36_360t4",
+          "tier": 5,
+          "at_expected_tier": 5
+        },
+        {
+          "id": "BG36_360t5",
+          "tier": 4,
+          "at_expected_tier": 4
+        },
+        {
+          "id": "BG36_360t6",
+          "tier": 3,
+          "at_expected_tier": 3
+        },
+        {
+          "id": "BG36_360t9",
+          "tier": 6,
+          "at_expected_tier": 6
+        }
+      ],
+      "basis": "AutoTavern flow.rs::PARADOX_VARIANTS（base 不入池；每局随机 1 个形态进池）",
+      "note": "37 源把 base 标为池内、token 不标；此处按 AT 机制约定映射，tier/数值保持 37 值",
+      "base_applied": true
+    },
+    "timewarp": {
+      "source_tag": 4503,
+      "source_count": 505,
+      "pool_count": 505,
+      "policy": "258741 官方 BACON_TIMEWARPED 全量入 pools.timewarp；不再从上游继承",
+      "ids_sha256": "6d35f1dcdf5891e8223020fbdb04d83a1037d93057e86ddb88d2a12d01cc2e8f"
+    },
+    "naga": {
+      "decision": "official_pool_tag_D7",
+      "exclude_from_single_player_pool": false,
+      "official_pool_tag_ids": [
+        "BG31_330"
+      ],
+      "excluded_ids": [],
+      "raw_pool_flags": {
+        "minion": {
+          "raw": 279,
+          "duos_excluded": 28,
+          "naga_excluded": 1,
+          "effective": 250
+        },
+        "spell": {
+          "raw": 80,
+          "duos_excluded": 0,
+          "effective": 80
+        }
+      },
+      "note": "37.2 忠实口径：按官方 IS_BACON_POOL_MINION tag。258741 只有 BG31_330（NAGA/DEMON，tier 1）带该 tag，已进 minion 池；Duos 独占（BGDUO/is_duos_only）仍单独剔除。"
+    },
+    "trinket": {
+      "pool_count": 234,
+      "source": "37.0.2 baseline pools.trinket（rust/crates/hsbg-engine/data/cards.json；234 张）",
+      "note": "37.2 没有官方 trinket offering 表，池成员沿用 37.0.2 基线；本次无新增饰品。"
+    },
+    "excluded_duos_only": {
+      "ids": [
+        "BG31_242",
+        "BG31_243",
+        "BG31_244"
+      ],
+      "count": 3,
+      "rule": "文本拆分后没有第二段（无单人变体）且匹配 /(?i)\\bteammate\\b|\\bpass (?:a|an|one)\\b/",
+      "evidence": [
+        "docs/PORTING_37_PLAN.md §2.4（P2-C 审计）/ §4.5",
+        "37.0.2 上游 cards.json 中 BG31_242/243/244 均为 pools=[]、reachable=false",
+        "这 3 张在 37 与 37.0.2 数据中都没有金卡形式（无 _G id）"
+      ]
+    }
+  },
+  "field_provenance": {
+    "id": "T1:37",
+    "dbf": "T1:37",
+    "kind": "T1:37(card_type/池子/flag)",
+    "name": "T1:37.2",
+    "name_zh": "T1:258741 XML <zhCN> + T2:37.0.2 缺失兜底",
+    "tier": "T1:tech_level",
+    "atk": "T1:atk",
+    "hp": "T1:health",
+    "armor": "T1:heroes.armor",
+    "cost": "T1:cost + T1:BACON_OVERRIDE_BG_COST",
+    "races": "T1:card_race+race_tags",
+    "assoc": "T1:subset_*(随从减去 races) + T3:37.0.2 精确继承",
+    "keywords": "T1:flags(含 37.2 RESILIENT/MISSION/AURA/END_OF_TURN/STEALTH) + 文本规则",
+    "golden": "T1:triple_upgrade_id + T2:链接目标缺失时用 37.0.2 补",
+    "normal": "T1:triple_base_id + T2:同上",
+    "pools": "T1:池子文件(minion/tier7/spell/hero，剔除 Duos-only) + T1:timewarp tag 4503 + T2:trinket",
+    "pool_tag": "T3:37.0.2 客户端 IS_BACON_POOL_MINION 原值（37.2 无权威值）",
+    "reachable": "T1:池内为真 + T2:37.0.2 reachable",
+    "text": "T1:37.2 text(占位符/变体/复数标记规范化)",
+    "text_zh": "T1:258741 XML <zhCN> + T2:37.0.2 缺失兜底",
+    "text_alt": "T1:'@' 变体拆分 + T3:37.0.2(有变体且文本对齐时)",
+    "text_alt_zh": "T1:258741 XML 变体 + T2:37.0.2 缺失兜底",
+    "hero_power": "T1:hero_power_dbf + T3:37.0.2",
+    "buddy": "T1:companion_id + T3:37.0.2",
+    "spellcraft": "T1:spellcraft_id + T3:37.0.2",
+    "spellcraft_spell": "T1:被 spellcraft 链接指向 + T3:37.0.2",
+    "quest_goal": "T1:quest_progress_total + T3:37.0.2",
+    "reward_card": "T1:reward_dbf_id + T3:37.0.2",
+    "window": "T3:37.0.2",
+    "prize_tier": "T3:37.0.2",
+    "tw_types": "T2:37.0.2",
+    "tw_weight": "T2:37.0.2",
+    "tw_min_minions": "T2:37.0.2",
+    "lobby_req": "T1:酒馆法术 subset_* + T3:37.0.2(ABERRATION 门控等)",
+    "mission": "T1:BACON_MISSION(4607)",
+    "deity": "T1:BACON_OLD_GOD(4744)+TAG_SCRIPT_DATA_NUM_1 阈值",
+    "bg_cost": "T1:BACON_OVERRIDE_BG_COST(2437)",
+    "script_data": "T1:TAG_SCRIPT_DATA_NUM_1..6（固定 6 个数，缺失=0）"
+  },
+  "field_coverage": {
+    "races": {
+      "non_default": 2270,
+      "total": 4005
+    },
+    "assoc": {
+      "non_default": 429,
+      "total": 4005
+    },
+    "keywords": {
+      "non_default": 1916,
+      "total": 4005
+    },
+    "golden": {
+      "non_default": 1324,
+      "total": 4005
+    },
+    "normal": {
+      "non_default": 1312,
+      "total": 4005
+    },
+    "pools": {
+      "non_default": 1192,
+      "total": 4005
+    },
+    "text_zh": {
+      "non_default": 3819,
+      "total": 4005
+    },
+    "pool_tag": {
+      "non_default": 341,
+      "total": 4005
+    },
+    "hero_power": {
+      "non_default": 120,
+      "total": 4005
+    },
+    "buddy": {
+      "non_default": 109,
+      "total": 4005
+    },
+    "prize_tier": {
+      "non_default": 32,
+      "total": 4005
+    },
+    "reward_card": {
+      "non_default": 5,
+      "total": 4005
+    },
+    "quest_goal": {
+      "non_default": 43,
+      "total": 4005
+    },
+    "spellcraft_spell": {
+      "non_default": 69,
+      "total": 4005
+    },
+    "spellcraft": {
+      "non_default": 70,
+      "total": 4005
+    },
+    "window": {
+      "non_default": 47,
+      "total": 4005
+    },
+    "tw_types": {
+      "non_default": 93,
+      "total": 4005
+    },
+    "tw_weight": {
+      "non_default": 143,
+      "total": 4005
+    },
+    "tw_min_minions": {
+      "non_default": 3,
+      "total": 4005
+    },
+    "text_alt": {
+      "non_default": 190,
+      "total": 4005
+    },
+    "text_alt_zh": {
+      "non_default": 187,
+      "total": 4005
+    },
+    "lobby_req": {
+      "non_default": 67,
+      "total": 4005
+    },
+    "mission": {
+      "non_default": 30,
+      "total": 4005
+    },
+    "deity": {
+      "non_default": 6,
+      "total": 4005
+    },
+    "bg_cost": {
+      "non_default": 2,
+      "total": 4005
+    },
+    "script_data": {
+      "non_default": 1650,
+      "total": 4005
+    }
+  },
+  "t2_inherited": {
+    "fields": [
+      "pools.trinket",
+      "reachable",
+      "window",
+      "prize_tier",
+      "tw_types",
+      "tw_weight",
+      "tw_min_minions",
+      "lobby_req(ABERRATION 门控)",
+      "golden/normal(目标缺失时补齐)",
+      "name_zh(37.2 XML 缺失时)/text_zh(37.2 XML 缺失时)"
+    ],
+    "counts": {
+      "name_zh": 1,
+      "text_zh_inherited": 3,
+      "text_zh_aligned_replaced": 0,
+      "text_alt_zh": 0,
+      "golden": 18,
+      "normal": 6,
+      "lobby_req": 16
+    }
+  },
+  "t3_inherited_meta": {
+    "note": "AutoTavern 机制实现依赖的“客户端元数据”；37 官方数据没有权威等价来源，对两版本共享 id 从 37.0.2 上游 cards.json 继承（不改变 37 数值/文本/原名）。pool_tag 为精确继承（含 0 值），其余字段仅在上游有非默认值时继承；text_alt/text_alt_zh 还要求与 37 文本/中文逐字对齐（避免错贴变体）。",
+    "source": "AutoTavern 37.0.2 cards.json（crates/taverngym/data/cards.json，只读）",
+    "shared_mapped_ids": 4005,
+    "exact_fields": [
+      "pool_tag"
+    ],
+    "inherit_when_at_non_default_fields": [
+      "lobby_req",
+      "assoc",
+      "window",
+      "buddy",
+      "hero_power",
+      "reward_card",
+      "spellcraft",
+      "spellcraft_spell",
+      "prize_tier",
+      "quest_goal",
+      "text_alt",
+      "text_alt_zh"
+    ],
+    "fields": {
+      "pool_tag": {
+        "at_non_default": 274,
+        "applied": 3695,
+        "changed": 172,
+        "already_equal": 3523,
+        "coverage": 0.922597
+      },
+      "lobby_req": {
+        "at_non_default": 59,
+        "applied": 59,
+        "changed": 0,
+        "already_equal": 59,
+        "coverage": 0.014732
+      },
+      "assoc": {
+        "at_non_default": 398,
+        "applied": 398,
+        "changed": 9,
+        "already_equal": 389,
+        "coverage": 0.099376
+      },
+      "window": {
+        "at_non_default": 47,
+        "applied": 47,
+        "changed": 0,
+        "already_equal": 47,
+        "coverage": 0.011735
+      },
+      "buddy": {
+        "at_non_default": 109,
+        "applied": 109,
+        "changed": 0,
+        "already_equal": 109,
+        "coverage": 0.027216
+      },
+      "hero_power": {
+        "at_non_default": 118,
+        "applied": 118,
+        "changed": 0,
+        "already_equal": 118,
+        "coverage": 0.029463
+      },
+      "reward_card": {
+        "at_non_default": 5,
+        "applied": 5,
+        "changed": 0,
+        "already_equal": 5,
+        "coverage": 0.001248
+      },
+      "spellcraft": {
+        "at_non_default": 70,
+        "applied": 70,
+        "changed": 0,
+        "already_equal": 70,
+        "coverage": 0.017478
+      },
+      "spellcraft_spell": {
+        "at_non_default": 69,
+        "applied": 69,
+        "changed": 0,
+        "already_equal": 69,
+        "coverage": 0.017228
+      },
+      "prize_tier": {
+        "at_non_default": 32,
+        "applied": 32,
+        "changed": 0,
+        "already_equal": 32,
+        "coverage": 0.00799
+      },
+      "quest_goal": {
+        "at_non_default": 42,
+        "applied": 42,
+        "changed": 1,
+        "already_equal": 41,
+        "coverage": 0.010487
+      },
+      "text_alt": {
+        "at_non_default": 14,
+        "applied": 13,
+        "changed": 0,
+        "already_equal": 13,
+        "coverage": 0.003246
+      },
+      "text_alt_zh": {
+        "at_non_default": 123,
+        "applied": 113,
+        "changed": 0,
+        "already_equal": 113,
+        "coverage": 0.028215
+      }
+    }
+  },
+  "mechanism_meta": {
+    "note": "Rust 引擎机制断言所需的派生计数（可直接对照 cards.rs/mechanics.rs 测试）",
+    "pool_counts": {
+      "minion": 256,
+      "tier7": 12,
+      "hero": 120,
+      "spell": 77,
+      "trinket": 234,
+      "timewarp": 505
+    },
+    "strict_pool_tag_eligible_minions": {
+      "filter": "pools.minion && pool_tag <= 1（strict_pool_tag 默认 true）",
+      "count": 255
+    },
+    "pool_tag_gt_1_ids": [
+      "BG25_013"
+    ],
+    "dark_paradox": {
+      "base": "BG36_360",
+      "variants": [
+        {
+          "id": "BG36_360t3",
+          "tier": 2,
+          "at_expected_tier": 2
+        },
+        {
+          "id": "BG36_360t4",
+          "tier": 5,
+          "at_expected_tier": 5
+        },
+        {
+          "id": "BG36_360t5",
+          "tier": 4,
+          "at_expected_tier": 4
+        },
+        {
+          "id": "BG36_360t6",
+          "tier": 3,
+          "at_expected_tier": 3
+        },
+        {
+          "id": "BG36_360t9",
+          "tier": 6,
+          "at_expected_tier": 6
+        }
+      ],
+      "basis": "AutoTavern flow.rs::PARADOX_VARIANTS（base 不入池；每局随机 1 个形态进池）",
+      "note": "37 源把 base 标为池内、token 不标；此处按 AT 机制约定映射，tier/数值保持 37 值",
+      "base_applied": true
+    },
+    "lobby_req_non_default_count": 67,
+    "lobby_req_ids": [
+      "BG28_600",
+      "BG28_601",
+      "BG28_602",
+      "BG28_603",
+      "BG28_604",
+      "BG28_606",
+      "BG28_607",
+      "BG28_609",
+      "BG28_698",
+      "BG31_819",
+      "BG31_891",
+      "BG31_892",
+      "BG32_337",
+      "BG32_814",
+      "BG32_815",
+      "BG33_112",
+      "BG33_248",
+      "BG33_811",
+      "BG33_812",
+      "BG33_813",
+      "BG33_814",
+      "BG33_815",
+      "BG33_817",
+      "BG33_819",
+      "BG33_898",
+      "BG33_899",
+      "BG34_444",
+      "BG34_689",
+      "BG34_888",
+      "BG34_889",
+      "BG34_990",
+      "BG34_HeroPowerSpell_016",
+      "BG34_Treasure_950",
+      "BG34_Treasure_951",
+      "BG35_149",
+      "BG35_910",
+      "BG35_911",
+      "BG35_922",
+      "BG36_246",
+      "BG36_301t",
+      "BG36_303",
+      "BG36_371",
+      "BG36_880",
+      "BG36_HERO_000",
+      "BG36_MagicItem_400",
+      "BG36_MagicItem_402",
+      "BG36_MagicItem_403",
+      "BG36_MagicItem_403t",
+      "BG36_MagicItem_404",
+      "BG36_MagicItem_404t",
+      "BG36_MagicItem_406",
+      "BG36_MagicItem_416",
+      "BG36_MagicItem_417",
+      "BG36_MagicItem_418",
+      "BG36_MagicItem_430",
+      "BG36_MagicItem_600",
+      "BG36_MagicItem_602",
+      "BG36_MagicItem_606",
+      "BG36_MagicItem_852",
+      "BG37_311",
+      "BG37_320",
+      "BG37_890",
+      "BG37_891",
+      "BG37_892",
+      "BG37_893",
+      "BG37_894",
+      "BG37_900"
+    ]
+  },
+  "unmapped": {
+    "note": "37 数据没有来源、且上游也没有的字段一律省略（Rust serde default），不编造",
+    "fields": [
+      {
+        "field": "kind:anomaly/ui_button",
+        "reason": "AutoTavern CardKind 只有 10 个取值，不含异变/UI 按钮",
+        "count": 122
+      },
+      {
+        "field": "keywords:TRIGGER_VISUAL/DISCOVER",
+        "reason": "37.2 无对应布尔 flag；文本启发式误报率高（DISCOVER 精确率 16%），不映射"
+      },
+      {
+        "field": "quest_goal 的奖励计数",
+        "reason": "37.2 只有 quest_progress_total（任务目标），奖励计数无来源"
+      },
+      {
+        "field": "text_alt 第 3 段及以后",
+        "reason": "上游 schema 只有一段 text_alt；多段变体只保留前两段"
+      },
+      {
+        "field": "|4(...) 复数标记（无前置数字时）",
+        "reason": "无法判定单复数，按复数渲染"
+      },
+      {
+        "field": "override_bg_cost / mission / old_god / subset_aberration",
+        "reason": "已折入 cost/keywords/assoc（RAW schema 无独立字段；引擎后续可加字段）"
+      }
+    ]
+  },
+  "diff_vs_at_37_0_2": {
+    "shared_ids": 3695,
+    "shared_by_kind": {
+      "dark_gift": 47,
+      "hero": 118,
+      "hero_power": 165,
+      "minion": 2393,
+      "quest": 22,
+      "quest_reward": 73,
+      "spell": 263,
+      "tavern_spell": 205,
+      "trinket_greater": 216,
+      "trinket_lesser": 193
+    },
+    "removed_count": 288,
+    "removed_by_kind": {
+      "hero": 25,
+      "hero_power": 11,
+      "minion": 203,
+      "quest": 2,
+      "spell": 33,
+      "tavern_spell": 3,
+      "trinket_greater": 4,
+      "trinket_lesser": 7
+    },
+    "removed_by_pool": {},
+    "removed_ids": [
+      "AT_121",
+      "AV_113t3t2",
+      "BAR_073",
+      "BG22_HERO_007t",
+      "BGDUO20_GEM_No_Impact",
+      "BGDUO31_201",
+      "BGDUO31_201_G",
+      "BGDUO31_201s",
+      "BGDUO31_202",
+      "BGDUO31_202_G",
+      "BGDUO31_202s",
+      "BGDUO31_203",
+      "BGDUO31_203_G",
+      "BGDUO31_205",
+      "BGDUO31_205_G",
+      "BGDUO31_205_gs",
+      "BGDUO31_205s",
+      "BGDUO31_206",
+      "BGDUO31_206_G",
+      "BGDUO31_206_Gs",
+      "BGDUO31_206s",
+      "BGDUO31_207",
+      "BGDUO31_207_G",
+      "BGDUO31_207_Gs",
+      "BGDUO31_207s",
+      "BGDUO31_208",
+      "BGDUO31_208_G",
+      "BGDUO31_208_Teammate_Trigger",
+      "BGDUO31_209",
+      "BGDUO31_209_G",
+      "BGDUO31_209t",
+      "BGDUO31_209t_G",
+      "BGDUO31_210",
+      "BGDUO31_210_G",
+      "BGDUO31_210s",
+      "BGDUO31_211",
+      "BGDUO31_211_G",
+      "BGDUO31_212",
+      "BGDUO31_212_G",
+      "BGDUO33_140",
+      "BGDUO33_140_G",
+      "BGDUO33_150",
+      "BGDUO33_150_G",
+      "BGDUO33_150t",
+      "BGDUO33_150t2",
+      "BGDUO_100",
+      "BGDUO_100_G",
+      "BGDUO_104",
+      "BGDUO_104_G",
+      "BGDUO_105",
+      "BGDUO_105_G",
+      "BGDUO_107",
+      "BGDUO_107_G",
+      "BGDUO_107_Gs",
+      "BGDUO_107s",
+      "BGDUO_108",
+      "BGDUO_108_G",
+      "BGDUO_109",
+      "BGDUO_109_G",
+      "BGDUO_109_Gs",
+      "BGDUO_109s",
+      "BGDUO_110",
+      "BGDUO_110_G",
+      "BGDUO_110_Gs",
+      "BGDUO_110s",
+      "BGDUO_111",
+      "BGDUO_111_G",
+      "BGDUO_112",
+      "BGDUO_112_G",
+      "BGDUO_113",
+      "BGDUO_114",
+      "BGDUO_114_G",
+      "BGDUO_115",
+      "BGDUO_115_G",
+      "BGDUO_117",
+      "BGDUO_117_G",
+      "BGDUO_118",
+      "BGDUO_118_G",
+      "BGDUO_118_Gs",
+      "BGDUO_118s",
+      "BGDUO_119",
+      "BGDUO_119_G",
+      "BGDUO_119s",
+      "BGDUO_120",
+      "BGDUO_120_G",
+      "BGDUO_120_Gt",
+      "BGDUO_120t",
+      "BGDUO_121",
+      "BGDUO_121_G",
+      "BGDUO_121_Gs",
+      "BGDUO_121s",
+      "BGDUO_122",
+      "BGDUO_122_G",
+      "BGDUO_123",
+      "BGDUO_124",
+      "BGDUO_125",
+      "BGDUO_125_G",
+      "BGDUO_700",
+      "BGDUO_700_G",
+      "BGDUO_701",
+      "BGDUO_701_G",
+      "BGDUO_701_Gs",
+      "BGDUO_701s",
+      "BGDUO_Anomaly_003t",
+      "BGDUO_Anomaly_007t",
+      "BGDUO_HERO_100",
+      "BGDUO_HERO_100_Buddy",
+      "BGDUO_HERO_100_Buddy_G",
+      "BGDUO_HERO_100p",
+      "BGDUO_HERO_101",
+      "BGDUO_HERO_101_Buddy",
+      "BGDUO_HERO_101_Buddy_G",
+      "BGDUO_HERO_101p",
+      "BGDUO_HERO_104",
+      "BGDUO_HERO_104_Buddy",
+      "BGDUO_HERO_104_Buddy_G",
+      "BGDUO_HERO_104p",
+      "BGDUO_HERO_222",
+      "BGDUO_HERO_222_Buddy",
+      "BGDUO_HERO_222_Buddy_G",
+      "BGDUO_HERO_222p",
+      "BGDUO_HERO_222t",
+      "BGDUO_HERO_223",
+      "BGDUO_HERO_223_Buddy",
+      "BGDUO_HERO_223_Buddy_G",
+      "BGDUO_HERO_223p",
+      "BGDUO_MagicItem_001",
+      "BGDUO_MagicItem_002",
+      "BGDUO_MagicItem_002t",
+      "BGDUO_MagicItem_002t2",
+      "BGDUO_MagicItem_003",
+      "BGDUO_MagicItem_004",
+      "BGDUO_MagicItem_005",
+      "BGDUO_MagicItem_006",
+      "BGDUO_MagicItem_007",
+      "BGDUO_MagicItem_008",
+      "BGDUO_MagicItem_009",
+      "BGDUO_MagicItem_010",
+      "BGDUO_MagicItem_010t",
+      "BGS_039",
+      "BG_BT_258",
+      "BG_BT_258_G",
+      "BG_OG_044",
+      "BG_OG_044_G",
+      "BG_OG_145",
+      "BG_OG_145_G",
+      "BG_OG_256",
+      "BG_TSC_069",
+      "BG_TSC_069_G",
+      "BG_TTN_732",
+      "BG_TTN_732_G",
+      "BG_UNG_073",
+      "BOT_218",
+      "BOT_218t",
+      "BOT_445",
+      "BOT_445t",
+      "BOT_537",
+      "BOT_537t",
+      "CFM_610",
+      "CFM_816",
+      "CORE_EX1_059",
+      "CORE_EX1_564",
+      "CORE_GVG_085",
+      "CORE_LOOT_013",
+      "CORE_YOD_026",
+      "CORE_tt_004",
+      "CRED_379",
+      "CRED_666",
+      "DAL_088t2",
+      "DAL_742",
+      "DAL_743t",
+      "EX1_062",
+      "EX1_093",
+      "EX1_162",
+      "EX1_170",
+      "EX1_185",
+      "EX1_506",
+      "EX1_506a",
+      "EX1_509",
+      "EX1_554t",
+      "EX1_564",
+      "EX1_577",
+      "EX1_finkle",
+      "FP1_010",
+      "GIL_655",
+      "GVG_021",
+      "GVG_055",
+      "GVG_062",
+      "GVG_085",
+      "GVG_106",
+      "HM_BG_001",
+      "ICC_029",
+      "ICC_032",
+      "ICC_038",
+      "ICC_092",
+      "ICC_094",
+      "ICC_099",
+      "ICC_099_Puzzle",
+      "ICC_858",
+      "JAIL_800hp2",
+      "KAR_005a",
+      "KAR_095",
+      "KAR_702",
+      "LOE_012",
+      "LOOT_013",
+      "OG_216",
+      "OG_216a",
+      "OG_300",
+      "PVPDR_YOP_WarPalT1",
+      "RLK_070",
+      "RLK_070t",
+      "RLK_117",
+      "RLK_119",
+      "RLK_538",
+      "RLK_824",
+      "RLK_833",
+      "RLK_833t",
+      "RLK_912",
+      "RLK_957",
+      "RLK_958",
+      "RLK_Prologue_EX1_185",
+      "RLK_Prologue_RLK_070",
+      "RLK_Prologue_RLK_070t",
+      "RLK_Prologue_RLK_957",
+      "TB_BaconShopBob",
+      "TB_BaconShopBob_TWT",
+      "TB_BaconShop_HERO_10_Tutorial",
+      "TB_BaconShop_HERO_11_Tutorial",
+      "TB_BaconShop_HERO_14_Tutorial",
+      "TB_BaconShop_HERO_19",
+      "TB_BaconShop_HERO_22_Tutorial",
+      "TB_BaconShop_HERO_27_Tutorial",
+      "TB_BaconShop_HERO_30",
+      "TB_BaconShop_HERO_30_Tutorial",
+      "TB_BaconShop_HERO_31",
+      "TB_BaconShop_HERO_35_Tutorial",
+      "TB_BaconShop_HERO_37_Tutorial",
+      "TB_BaconShop_HERO_47",
+      "TB_BaconShop_HERO_59t",
+      "TB_BaconShop_HERO_61",
+      "TB_BaconShop_HERO_Deathwhisper",
+      "TB_BaconShop_HERO_KelThuzad",
+      "TB_BaconShop_HERO_PH",
+      "TB_BaconUps_004",
+      "TB_BaconUps_006",
+      "TB_BaconUps_006t",
+      "TB_BaconUps_008",
+      "TB_BaconUps_025",
+      "TB_BaconUps_027t",
+      "TB_BaconUps_034",
+      "TB_BaconUps_044",
+      "TB_BaconUps_045t",
+      "TB_BaconUps_049",
+      "TB_BaconUps_049t",
+      "TB_BaconUps_059",
+      "TB_BaconUps_059t",
+      "TB_BaconUps_061",
+      "TB_BaconUps_066",
+      "TB_BaconUps_072",
+      "TB_BaconUps_136",
+      "TB_BaconUps_152",
+      "TB_BaconUps_153",
+      "TB_BaconUps_309",
+      "TB_BaconUps_309t",
+      "THD_011hp",
+      "THD_018hp",
+      "THD_108hp2",
+      "TLC_817t",
+      "TLC_817t2",
+      "TLC_817t5",
+      "TRL_232",
+      "TRL_232t",
+      "ULDA_Finley_HP1t",
+      "ULD_179",
+      "ULD_205",
+      "ULD_275",
+      "UNG_010",
+      "UNG_037",
+      "UNG_201t",
+      "UNG_999t2t1",
+      "VAN_EX1_554t",
+      "VAN_EX1_564",
+      "VAN_EX1_577",
+      "VAN_EX1_finkle",
+      "VAN_skele21",
+      "WON_340",
+      "YOD_026",
+      "tt_004"
+    ],
+    "compare_note": "列表字段按集合比较（顺序无语义）；可选字段缺失等价 schema 默认值",
+    "changed_fields": {
+      "kind": {
+        "changed": 1,
+        "by_kind": {
+          "quest": 1
+        },
+        "examples": [
+          {
+            "id": "BG24_Quest_328",
+            "kind": "quest",
+            "old": "spell",
+            "new": "quest"
+          }
+        ]
+      },
+      "tier": {
+        "changed": 45,
+        "by_kind": {
+          "minion": 44,
+          "tavern_spell": 1
+        },
+        "examples": [
+          {
+            "id": "BG21_024",
+            "kind": "minion",
+            "old": 4,
+            "new": 2
+          },
+          {
+            "id": "BG21_024_G",
+            "kind": "minion",
+            "old": 4,
+            "new": 2
+          },
+          {
+            "id": "BG26_523",
+            "kind": "minion",
+            "old": 5,
+            "new": 6
+          },
+          {
+            "id": "BG26_523_G",
+            "kind": "minion",
+            "old": 5,
+            "new": 6
+          },
+          {
+            "id": "BG28_595",
+            "kind": "minion",
+            "old": 6,
+            "new": 5
+          },
+          {
+            "id": "BG28_595_G",
+            "kind": "minion",
+            "old": 6,
+            "new": 5
+          },
+          {
+            "id": "BG30_124",
+            "kind": "minion",
+            "old": 4,
+            "new": 5
+          },
+          {
+            "id": "BG30_124_G",
+            "kind": "minion",
+            "old": 4,
+            "new": 5
+          },
+          {
+            "id": "BG30_129",
+            "kind": "minion",
+            "old": 5,
+            "new": 6
+          },
+          {
+            "id": "BG30_129_G",
+            "kind": "minion",
+            "old": 5,
+            "new": 6
+          },
+          {
+            "id": "BG31_301",
+            "kind": "minion",
+            "old": 4,
+            "new": 5
+          },
+          {
+            "id": "BG31_301_G",
+            "kind": "minion",
+            "old": 4,
+            "new": 5
+          }
+        ]
+      },
+      "atk": {
+        "changed": 38,
+        "by_kind": {
+          "minion": 38
+        },
+        "examples": [
+          {
+            "id": "BG21_024",
+            "kind": "minion",
+            "old": 2,
+            "new": 1
+          },
+          {
+            "id": "BG21_024_G",
+            "kind": "minion",
+            "old": 4,
+            "new": 2
+          },
+          {
+            "id": "BG32_235",
+            "kind": "minion",
+            "old": 1,
+            "new": 2
+          },
+          {
+            "id": "BG32_235_G",
+            "kind": "minion",
+            "old": 2,
+            "new": 4
+          },
+          {
+            "id": "BG32_237",
+            "kind": "minion",
+            "old": 3,
+            "new": 4
+          },
+          {
+            "id": "BG32_237_G",
+            "kind": "minion",
+            "old": 6,
+            "new": 8
+          },
+          {
+            "id": "BG32_821",
+            "kind": "minion",
+            "old": 6,
+            "new": 8
+          },
+          {
+            "id": "BG32_821_G",
+            "kind": "minion",
+            "old": 12,
+            "new": 16
+          },
+          {
+            "id": "BG32_860",
+            "kind": "minion",
+            "old": 4,
+            "new": 3
+          },
+          {
+            "id": "BG32_860_G",
+            "kind": "minion",
+            "old": 8,
+            "new": 6
+          },
+          {
+            "id": "BG32_891",
+            "kind": "minion",
+            "old": 5,
+            "new": 4
+          },
+          {
+            "id": "BG32_891_G",
+            "kind": "minion",
+            "old": 10,
+            "new": 8
+          }
+        ]
+      },
+      "hp": {
+        "changed": 52,
+        "by_kind": {
+          "minion": 52
+        },
+        "examples": [
+          {
+            "id": "BG21_024",
+            "kind": "minion",
+            "old": 4,
+            "new": 3
+          },
+          {
+            "id": "BG21_024_G",
+            "kind": "minion",
+            "old": 8,
+            "new": 6
+          },
+          {
+            "id": "BG24_003",
+            "kind": "minion",
+            "old": 8,
+            "new": 12
+          },
+          {
+            "id": "BG24_003_G",
+            "kind": "minion",
+            "old": 16,
+            "new": 24
+          },
+          {
+            "id": "BG25_032",
+            "kind": "minion",
+            "old": 1,
+            "new": 2
+          },
+          {
+            "id": "BG25_032_G",
+            "kind": "minion",
+            "old": 2,
+            "new": 4
+          },
+          {
+            "id": "BG26_523",
+            "kind": "minion",
+            "old": 4,
+            "new": 8
+          },
+          {
+            "id": "BG26_523_G",
+            "kind": "minion",
+            "old": 8,
+            "new": 16
+          },
+          {
+            "id": "BG31_149",
+            "kind": "minion",
+            "old": 3,
+            "new": 2
+          },
+          {
+            "id": "BG31_149_G",
+            "kind": "minion",
+            "old": 6,
+            "new": 4
+          },
+          {
+            "id": "BG32_235",
+            "kind": "minion",
+            "old": 2,
+            "new": 4
+          },
+          {
+            "id": "BG32_235_G",
+            "kind": "minion",
+            "old": 4,
+            "new": 8
+          }
+        ]
+      },
+      "armor": {
+        "changed": 1,
+        "by_kind": {
+          "hero": 1
+        },
+        "examples": [
+          {
+            "id": "TB_BaconShop_HERO_29",
+            "kind": "hero",
+            "old": 20,
+            "new": 12
+          }
+        ]
+      },
+      "cost": {
+        "changed": 2028,
+        "by_kind": {
+          "hero_power": 1,
+          "minion": 1999,
+          "tavern_spell": 4,
+          "trinket_greater": 11,
+          "trinket_lesser": 13
+        },
+        "examples": [
+          {
+            "id": "BG19_010",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG19_010_G",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG19_010_Gt",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG19_010t",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_100",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_100_G",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_101",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_101_G",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_102",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_102_G",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_103",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          },
+          {
+            "id": "BG20_103_G",
+            "kind": "minion",
+            "old": 0,
+            "new": 3
+          }
+        ]
+      },
+      "races": {
+        "changed": 7,
+        "by_kind": {
+          "minion": 6,
+          "trinket_lesser": 1
+        },
+        "examples": [
+          {
+            "id": "BG32_MagicItem_416",
+            "kind": "trinket_lesser",
+            "old": [
+              "MURLOC"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG34_Giant_032",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "ELEMENTAL"
+            ]
+          },
+          {
+            "id": "BG34_Giant_032_G",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "ELEMENTAL"
+            ]
+          },
+          {
+            "id": "BG34_Giant_064",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "DRAGON"
+            ]
+          },
+          {
+            "id": "BG34_Giant_064_G",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "DRAGON"
+            ]
+          },
+          {
+            "id": "BG34_Giant_205",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "ALL"
+            ]
+          },
+          {
+            "id": "BG34_Giant_205_G",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "ALL"
+            ]
+          }
+        ],
+        "detail": {
+          "added_ALL": 2,
+          "added_DRAGON": 2,
+          "added_ELEMENTAL": 2,
+          "dropped_MURLOC": 1
+        }
+      },
+      "assoc": {
+        "changed": 21,
+        "by_kind": {
+          "hero": 2,
+          "hero_power": 1,
+          "tavern_spell": 3,
+          "trinket_greater": 10,
+          "trinket_lesser": 5
+        },
+        "examples": [
+          {
+            "id": "BG36_301t",
+            "kind": "tavern_spell",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_303",
+            "kind": "tavern_spell",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_371",
+            "kind": "tavern_spell",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_HERO_000",
+            "kind": "hero",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_400",
+            "kind": "trinket_lesser",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_402",
+            "kind": "trinket_lesser",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_403",
+            "kind": "trinket_lesser",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_403t",
+            "kind": "trinket_greater",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_404",
+            "kind": "trinket_lesser",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_404t",
+            "kind": "trinket_greater",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_406",
+            "kind": "trinket_greater",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          },
+          {
+            "id": "BG36_MagicItem_416",
+            "kind": "trinket_greater",
+            "old": [],
+            "new": [
+              "ABERRATION"
+            ]
+          }
+        ],
+        "detail": {
+          "added_ABERRATION": 20,
+          "added_BEAST": 1
+        }
+      },
+      "keywords": {
+        "changed": 1384,
+        "by_kind": {
+          "dark_gift": 2,
+          "hero_power": 68,
+          "minion": 946,
+          "quest": 13,
+          "quest_reward": 47,
+          "spell": 12,
+          "tavern_spell": 12,
+          "trinket_greater": 148,
+          "trinket_lesser": 136
+        },
+        "examples": [
+          {
+            "id": "BG20_102",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_102_G",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_103",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_103_G",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_106",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_106_G",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_203",
+            "kind": "minion",
+            "old": [
+              "TAUNT",
+              "TRIGGER_VISUAL"
+            ],
+            "new": [
+              "TAUNT"
+            ]
+          },
+          {
+            "id": "BG20_203_G",
+            "kind": "minion",
+            "old": [
+              "TAUNT",
+              "TRIGGER_VISUAL"
+            ],
+            "new": [
+              "TAUNT"
+            ]
+          },
+          {
+            "id": "BG20_204",
+            "kind": "minion",
+            "old": [
+              "DIVINE_SHIELD",
+              "TRIGGER_VISUAL",
+              "WINDFURY"
+            ],
+            "new": [
+              "DIVINE_SHIELD",
+              "WINDFURY"
+            ]
+          },
+          {
+            "id": "BG20_204_G",
+            "kind": "minion",
+            "old": [
+              "DIVINE_SHIELD",
+              "TRIGGER_VISUAL",
+              "WINDFURY"
+            ],
+            "new": [
+              "DIVINE_SHIELD",
+              "WINDFURY"
+            ]
+          },
+          {
+            "id": "BG20_206",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG20_206_G",
+            "kind": "minion",
+            "old": [
+              "TRIGGER_VISUAL"
+            ],
+            "new": []
+          }
+        ],
+        "detail": {
+          "added_BATTLECRY": 2,
+          "added_CHOOSE_ONE": 11,
+          "added_DIVINE_SHIELD": 1,
+          "added_END_OF_TURN_TRIGGER": 20,
+          "added_REBORN": 1,
+          "added_START_OF_COMBAT": 5,
+          "added_TAUNT": 2,
+          "dropped_AVENGE": 2,
+          "dropped_BATTLECRY": 4,
+          "dropped_CHOOSE_ONE": 3,
+          "dropped_DISCOVER": 29,
+          "dropped_END_OF_TURN_TRIGGER": 2,
+          "dropped_InvisibleDeathrattle": 5,
+          "dropped_MAGNETIC": 1,
+          "dropped_QUEST": 8,
+          "dropped_SECRET": 2,
+          "dropped_SIDE_QUEST": 2,
+          "dropped_START_OF_COMBAT": 13,
+          "dropped_TAUNT": 2,
+          "dropped_TRIGGER_VISUAL": 1314,
+          "dropped_TWINSPELL": 1
+        }
+      },
+      "pools": {
+        "changed": 281,
+        "by_kind": {
+          "hero": 2,
+          "minion": 258,
+          "tavern_spell": 21
+        },
+        "examples": [
+          {
+            "id": "BG19_010",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "minion"
+            ]
+          },
+          {
+            "id": "BG21_004",
+            "kind": "minion",
+            "old": [
+              "minion"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG22_402",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "minion"
+            ]
+          },
+          {
+            "id": "BG22_HERO_007",
+            "kind": "hero",
+            "old": [],
+            "new": [
+              "hero"
+            ]
+          },
+          {
+            "id": "BG23_016",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "minion"
+            ]
+          },
+          {
+            "id": "BG23_357",
+            "kind": "minion",
+            "old": [
+              "minion"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG23_HERO_304",
+            "kind": "hero",
+            "old": [],
+            "new": [
+              "hero"
+            ]
+          },
+          {
+            "id": "BG24_003",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "minion"
+            ]
+          },
+          {
+            "id": "BG25_008",
+            "kind": "minion",
+            "old": [
+              "minion"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG25_009",
+            "kind": "minion",
+            "old": [
+              "minion"
+            ],
+            "new": []
+          },
+          {
+            "id": "BG25_032",
+            "kind": "minion",
+            "old": [],
+            "new": [
+              "minion"
+            ]
+          },
+          {
+            "id": "BG25_034",
+            "kind": "minion",
+            "old": [
+              "tier7"
+            ],
+            "new": [
+              "minion",
+              "tier7"
+            ]
+          }
+        ],
+        "detail": {
+          "added_hero": 2,
+          "added_minion": 53,
+          "added_spell": 7,
+          "added_timewarp": 101,
+          "dropped_minion": 109,
+          "dropped_spell": 9
+        }
+      },
+      "reachable": {
+        "changed": 401,
+        "by_kind": {
+          "hero": 2,
+          "minion": 355,
+          "tavern_spell": 44
+        },
+        "examples": [
+          {
+            "id": "BG22_402",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG22_HERO_007",
+            "kind": "hero",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG23_016",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG23_HERO_304",
+            "kind": "hero",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG24_003",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG25_032",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG26_148",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG26_159",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG26_160",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG26_800",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG26_867",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "BG28_595",
+            "kind": "minion",
+            "old": false,
+            "new": true
+          }
+        ]
+      },
+      "text": {
+        "changed": 140,
+        "by_kind": {
+          "hero_power": 6,
+          "minion": 120,
+          "spell": 5,
+          "tavern_spell": 3,
+          "trinket_greater": 4,
+          "trinket_lesser": 2
+        },
+        "examples": [
+          {
+            "id": "BG21_024",
+            "kind": "minion",
+            "old": "Divine Shield After a friendly minion loses Divine Shield, give it +2/+2 permanently.",
+            "new": "Divine Shield After a friendly minion loses Divine Shield, give it +1 Attack permanently."
+          },
+          {
+            "id": "BG21_024_G",
+            "kind": "minion",
+            "old": "Divine Shield After a friendly minion loses Divine Shield, give it +4/+4 permanently.",
+            "new": "Divine Shield After a friendly minion loses Divine Shield, give it +2 Attack permanently."
+          },
+          {
+            "id": "BG22_402",
+            "kind": "minion",
+            "old": "Venomous. Start of Combat: For each of your minion types gain +5/+5, Windfury, Reborn, or Taunt.",
+            "new": "Venomous. Start of Combat: For each of your minion types, gain +5/+5 and a random Bonus Keyword."
+          },
+          {
+            "id": "BG22_402_G",
+            "kind": "minion",
+            "old": "Venomous. Start of Combat: For each of your minion types gain +5/+5, Windfury, Reborn, or Taunt, twice.",
+            "new": "Venomous. Start of Combat: For each of your minion types, gain +5/+5 and a random Bonus Keyword, twice."
+          },
+          {
+            "id": "BG22_HERO_000p_Alt",
+            "kind": "hero_power",
+            "old": "Remove a minion in the Tavern. When you have space next combat, fire it at a random enemy minion.",
+            "new": "Remove a minion in the Tavern. Once you have space next combat, fire it at a random enemy minion."
+          },
+          {
+            "id": "BG22_HERO_002p",
+            "kind": "hero_power",
+            "old": "When you have space in combat, summon a copy of your highest-Attack minion. (Unlocks on Turn 7.)",
+            "new": "Once you have space each combat, summon a copy of your highest-Attack minion. (Unlocks on Turn 7.)"
+          },
+          {
+            "id": "BG22_HERO_003p",
+            "kind": "hero_power",
+            "old": "When you have space in combat, summon a copy of your highest-Health minion. (Unlocks on Turn 7.)",
+            "new": "Once you have space each combat, summon a copy of your highest-Health minion. (Unlocks on Turn 7.)"
+          },
+          {
+            "id": "BG23_017",
+            "kind": "minion",
+            "old": "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+1 this game.",
+            "new": "Battlecry and Deathrattle: Your Blood Gems give an extra +1/+1 this game."
+          },
+          {
+            "id": "BG23_017_G",
+            "kind": "minion",
+            "old": "Battlecry and Deathrattle: Your Blood Gems give an extra +4/+2 this game.",
+            "new": "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+2 this game."
+          },
+          {
+            "id": "BG23_HERO_201p",
+            "kind": "hero_power",
+            "old": "When you have space in combat, summon a 2/2 Tentacle with Taunt. (Gains +1/+1 after you sell a minion!)",
+            "new": "Once you have space each combat, summon a 2/2 Tentacle with Taunt. (Gains +1/+1 after you sell a minion!)"
+          },
+          {
+            "id": "BG24_003",
+            "kind": "minion",
+            "old": "At the end of your turn, give your Dragons +1 Attack and improve this.",
+            "new": "At the end of your turn, give your Dragons +2/+2 and improve this."
+          },
+          {
+            "id": "BG24_003_G",
+            "kind": "minion",
+            "old": "At the end of your turn, give your Dragons +1 Attack and improve this.",
+            "new": "At the end of your turn, give your Dragons +4/+4 and improve this."
+          }
+        ]
+      },
+      "text_zh": {
+        "changed": 132,
+        "by_kind": {
+          "hero_power": 6,
+          "minion": 113,
+          "spell": 5,
+          "tavern_spell": 3,
+          "trinket_greater": 3,
+          "trinket_lesser": 2
+        },
+        "examples": [
+          {
+            "id": "BG21_024",
+            "kind": "minion",
+            "old": "圣盾。在一个友方随从失去圣盾后，使其永久获得+2/+2。",
+            "new": "圣盾。在一个友方随从失去圣盾后，使其永久获得+1攻击力。"
+          },
+          {
+            "id": "BG21_024_G",
+            "kind": "minion",
+            "old": "圣盾。在一个友方随从失去圣盾后，使其永久获得+4/+4。",
+            "new": "圣盾。在一个友方随从失去圣盾后，使其永久获得+2攻击力。"
+          },
+          {
+            "id": "BG22_402",
+            "kind": "minion",
+            "old": "烈毒。战斗开始时：你每有一个随从类型，便从+5/+5，风怒，复生或嘲讽中获得一项。",
+            "new": "烈毒。战斗开始时：你每有一个随从类型，获得+5/+5和一个随机额外关键词。"
+          },
+          {
+            "id": "BG22_402_G",
+            "kind": "minion",
+            "old": "烈毒。战斗开始时：你每有一个随从类型，便从+5/+5，风怒，复生或嘲讽中获得一项。触发两次。",
+            "new": "烈毒。战斗开始时：你每有一个随从类型，获得+5/+5和一个随机额外关键词，触发两次。"
+          },
+          {
+            "id": "BG22_HERO_000p_Alt",
+            "kind": "hero_power",
+            "old": "移除一个酒馆中的随从。下场战斗中，当你有空位时，随机对一个敌方随从发射该随从。",
+            "new": "移除一个酒馆中的随从。下场战斗中，一旦你有空位，随机对一个敌方随从发射该随从。"
+          },
+          {
+            "id": "BG22_HERO_002p",
+            "kind": "hero_power",
+            "old": "当你在战斗中有空位时，召唤你攻击力最高的随从的一个复制。（第7回合解锁。）",
+            "new": "一旦你在战斗中有空位，召唤你攻击力最高的随从的一个复制。（第7回合解锁。）"
+          },
+          {
+            "id": "BG22_HERO_003p",
+            "kind": "hero_power",
+            "old": "当你在战斗中有空位时，召唤你生命值最高的随从的一个复制。（第7回合解锁。）",
+            "new": "一旦你在战斗中有空位，召唤你生命值最高的随从的一个复制。（第7回合解锁。）"
+          },
+          {
+            "id": "BG23_017",
+            "kind": "minion",
+            "old": "战吼，亡语：在本局对战中，你的鲜血宝石使随从额外获得+2/+1。",
+            "new": "战吼，亡语：在本局对战中，你的鲜血宝石使随从额外获得+1/+1。"
+          },
+          {
+            "id": "BG23_017_G",
+            "kind": "minion",
+            "old": "战吼，亡语：在本局对战中，你的鲜血宝石使随从额外获得+4/+2。",
+            "new": "战吼，亡语：在本局对战中，你的鲜血宝石使随从额外获得+2/+2。"
+          },
+          {
+            "id": "BG23_HERO_201p",
+            "kind": "hero_power",
+            "old": "在战斗中，当你有空位时，召唤一条2/2并具有嘲讽的触须。（在你出售一个随从后获得+1/+1！）",
+            "new": "一旦你在战斗中有空位，召唤一条2/2并具有嘲讽的触须。（在你出售一个随从后获得+1/+1！）"
+          },
+          {
+            "id": "BG24_003",
+            "kind": "minion",
+            "old": "在你的回合结束时，使你的龙获得+1攻击力并提升此效果。",
+            "new": "在你的回合结束时，使你的龙获得+2/+2并提升此效果。"
+          },
+          {
+            "id": "BG24_003_G",
+            "kind": "minion",
+            "old": "在你的回合结束时，使你的龙获得+1攻击力并提升此效果。",
+            "new": "在你的回合结束时，使你的龙获得+4/+4并提升此效果。"
+          }
+        ]
+      },
+      "text_alt": {
+        "changed": 142,
+        "by_kind": {
+          "hero_power": 19,
+          "minion": 91,
+          "spell": 3,
+          "tavern_spell": 7,
+          "trinket_greater": 12,
+          "trinket_lesser": 10
+        },
+        "examples": [
+          {
+            "id": "BG20_HERO_280p5",
+            "kind": "hero_power",
+            "old": null,
+            "new": "Once per turn, after you buy 3 minions, get a plain copy of one of them. (Done!)"
+          },
+          {
+            "id": "BG21_018",
+            "kind": "minion",
+            "old": null,
+            "new": "Whenever this gains Attack from other sources, gain +0/+1."
+          },
+          {
+            "id": "BG21_018_G",
+            "kind": "minion",
+            "old": null,
+            "new": "Whenever this gains Attack from other sources, gain +0/+1 twice."
+          },
+          {
+            "id": "BG21_HERO_000p",
+            "kind": "hero_power",
+            "old": null,
+            "new": "Give 1 random friendly minions +1/+1. Passive: After each combat, choose an improvement."
+          },
+          {
+            "id": "BG22_HERO_007p",
+            "kind": "hero_power",
+            "old": null,
+            "new": "When your warband reaches 30 total Attack, begin your Naga Conquest. (0 left!)"
+          },
+          {
+            "id": "BG22_HERO_200p",
+            "kind": "hero_power",
+            "old": null,
+            "new": "After 9 friendly minions die, get a random Mech. (9 left!)"
+          },
+          {
+            "id": "BG25_033",
+            "kind": "minion",
+            "old": null,
+            "new": "Avenge (4): This minion sells for 1 more Gold. (Sells for 0 extra Gold!)"
+          },
+          {
+            "id": "BG25_033_G",
+            "kind": "minion",
+            "old": null,
+            "new": "Avenge (4): This minion sells for 2 more Gold. (Sells for 0 extra Gold!)"
+          },
+          {
+            "id": "BG26_176",
+            "kind": "minion",
+            "old": null,
+            "new": "After you play a Tier 6 minion, give your minions +1/+2."
+          },
+          {
+            "id": "BG26_176_G",
+            "kind": "minion",
+            "old": null,
+            "new": "After you play a Tier 6 minion, give your minions +2/+4."
+          },
+          {
+            "id": "BG26_199",
+            "kind": "minion",
+            "old": null,
+            "new": "At the end of every 2 turns, get a plain copy of the minion to the left of this. (End of this turn!)"
+          },
+          {
+            "id": "BG26_199_G",
+            "kind": "minion",
+            "old": null,
+            "new": "At the end of every 2 turns, get a plain copy of adjacent minions. (End of this turn!)"
+          }
+        ]
+      },
+      "text_alt_zh": {
+        "changed": 39,
+        "by_kind": {
+          "hero_power": 2,
+          "minion": 34,
+          "spell": 1,
+          "tavern_spell": 1,
+          "trinket_lesser": 1
+        },
+        "examples": [
+          {
+            "id": "BG26_814",
+            "kind": "minion",
+            "old": null,
+            "new": "战吼：使一个海盗获得+0/+2。（在本回合中你每花费一枚铸币都会提升！）"
+          },
+          {
+            "id": "BG26_814_G",
+            "kind": "minion",
+            "old": null,
+            "new": "战吼：使一个海盗获得+0/+2，触发两次。（在本回合中你每花费一枚铸币都会提升！）"
+          },
+          {
+            "id": "BG27_HERO_801p2",
+            "kind": "hero_power",
+            "old": null,
+            "new": "被动 对战开始时，发现一个等级7的随从，在你花掉60枚铸币后才可使用。（已完成！）"
+          },
+          {
+            "id": "BG30_103",
+            "kind": "minion",
+            "old": null,
+            "new": "使命：一旦本随从在战斗中存活，获取一份三连奖励。（已完成！）"
+          },
+          {
+            "id": "BG30_103_G",
+            "kind": "minion",
+            "old": null,
+            "new": "使命：一旦本随从在战斗中存活，获取2份三连奖励。（已完成！）"
+          },
+          {
+            "id": "BG31_329",
+            "kind": "minion",
+            "old": null,
+            "new": "嘲讽。每2个回合，在回合结束时，随机获取一张抉择牌。（就是这回合！）"
+          },
+          {
+            "id": "BG31_329_G",
+            "kind": "minion",
+            "old": null,
+            "new": "嘲讽。每2个回合，在回合结束时，随机获取2张抉择牌。（就是这回合！）"
+          },
+          {
+            "id": "BG31_924",
+            "kind": "minion",
+            "old": null,
+            "new": "塑造法术：直到下个回合，使一个随从获得+1/+1。（施放0/3个法术即可提升！）"
+          },
+          {
+            "id": "BG31_924_G",
+            "kind": "minion",
+            "old": null,
+            "new": "塑造法术：直到下个回合，使一个随从获得+2/+2。（施放0/3个法术即可提升！）"
+          },
+          {
+            "id": "BG31_925",
+            "kind": "minion",
+            "old": null,
+            "new": "亡语：使你的所有纳迦获得+2/+1。（施放0/3个法术即可提升！）"
+          },
+          {
+            "id": "BG31_925_G",
+            "kind": "minion",
+            "old": null,
+            "new": "亡语：使你的所有纳迦获得+4/+2。（施放0/3个法术即可提升！）"
+          },
+          {
+            "id": "BG31_928",
+            "kind": "minion",
+            "old": null,
+            "new": "进击：对目标造成2点伤害。（施放0/4个法术即可提升！）"
+          }
+        ]
+      }
+    }
+  },
+  "cross_validation_vs_at_37_0_2": {
+    "note": "以 37.0.2 上游 cards.json 为参照真值，统计 37 映射结果在共享 id 上的一致性",
+    "scalar_fields": {
+      "name": {
+        "same": 3695,
+        "total": 3695
+      },
+      "tier": {
+        "same": 3650,
+        "total": 3695
+      },
+      "atk": {
+        "same": 3657,
+        "total": 3695
+      },
+      "hp": {
+        "same": 3643,
+        "total": 3695
+      },
+      "armor": {
+        "same": 3694,
+        "total": 3695
+      },
+      "golden": {
+        "same": 3695,
+        "total": 3695
+      },
+      "normal": {
+        "same": 3695,
+        "total": 3695
+      },
+      "pool_tag": {
+        "same": 3695,
+        "total": 3695
+      },
+      "hero_power": {
+        "same": 3695,
+        "total": 3695
+      },
+      "buddy": {
+        "same": 3695,
+        "total": 3695
+      },
+      "spellcraft": {
+        "same": 3695,
+        "total": 3695
+      },
+      "quest_goal": {
+        "same": 3695,
+        "total": 3695
+      },
+      "reward_card": {
+        "same": 3695,
+        "total": 3695
+      }
+    },
+    "set_fields": {
+      "races": {
+        "same": 3688,
+        "total": 3695
+      },
+      "assoc": {
+        "same": 3674,
+        "total": 3695
+      },
+      "lobby_req": {
+        "same": 3695,
+        "total": 3695
+      },
+      "keywords": {
+        "same": 2311,
+        "total": 3695
+      },
+      "pools": {
+        "same": 3414,
+        "total": 3695
+      },
+      "tw_types": {
+        "same": 3695,
+        "total": 3695
+      }
+    },
+    "flag_keyword_precision": {
+      "BATTLECRY": {
+        "tp": 320,
+        "fp": 2,
+        "fn": 4
+      },
+      "DEATHRATTLE": {
+        "tp": 390,
+        "fp": 0,
+        "fn": 0
+      },
+      "TAUNT": {
+        "tp": 172,
+        "fp": 2,
+        "fn": 2
+      },
+      "DIVINE_SHIELD": {
+        "tp": 121,
+        "fp": 1,
+        "fn": 0
+      },
+      "WINDFURY": {
+        "tp": 35,
+        "fp": 0,
+        "fn": 0
+      },
+      "REBORN": {
+        "tp": 55,
+        "fp": 1,
+        "fn": 0
+      },
+      "MAGNETIC": {
+        "tp": 52,
+        "fp": 0,
+        "fn": 1
+      },
+      "VENOMOUS": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 0
+      },
+      "POISONOUS": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0
+      },
+      "AVENGE": {
+        "tp": 118,
+        "fp": 0,
+        "fn": 2
+      },
+      "START_OF_COMBAT": {
+        "tp": 166,
+        "fp": 5,
+        "fn": 13
+      },
+      "BACON_RALLY": {
+        "tp": 144,
+        "fp": 0,
+        "fn": 0
+      },
+      "CHOOSE_ONE": {
+        "tp": 33,
+        "fp": 11,
+        "fn": 3
+      },
+      "QUEST": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 8
+      },
+      "RESILIENT": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "END_OF_TURN_TRIGGER": {
+        "tp": 215,
+        "fp": 20,
+        "fn": 2
+      },
+      "AURA": {
+        "tp": 155,
+        "fp": 0,
+        "fn": 0
+      },
+      "STEALTH": {
+        "tp": 21,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "text_en": {
+      "same": 3555,
+      "total": 3695,
+      "rate": 0.96211
+    },
+    "text_zh": {
+      "same": 3383,
+      "total": 3515,
+      "rate": 0.96245,
+      "available_both": 3515
+    }
+  },
+  "timewarp": {
+    "source_tag": 4503,
+    "source_count": 505,
+    "pool_count": 505,
+    "ids_sha256": "6d35f1dcdf5891e8223020fbdb04d83a1037d93057e86ddb88d2a12d01cc2e8f",
+    "note": "37.2 起 timewarp 池由 258741 XML 的 BACON_TIMEWARPED 全量重算；旧 37.0.2 的 253 条仅作对照"
+  },
+  "index_map": {
+    "schema": "hsbg.card_index_map.v1",
+    "file": "index_map.json",
+    "old": {
+      "path": "/home/data/users/gaoletian/projects/HSBRSIM/rust/crates/hsbg-engine/data/cards.json",
+      "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
+      "count": 3983
+    },
+    "new": {
+      "path": "data/p2_372/cards_372.json",
+      "sha256": "e06dbc282763256d89e03abea86c4708847080fa659bfa705d209808d4f153cf",
+      "count": 4293
+    },
+    "stats": {
+      "old_count": 3983,
+      "new_count": 4293,
+      "old_n_cards": 3984,
+      "new_n_cards": 4294,
+      "kept": 3983,
+      "moved": 3434,
+      "moved_frac": 0.862164,
+      "removed": 0,
+      "added": 310,
+      "shift_min": 0,
+      "shift_max": 310,
+      "shift_mean": 69.837,
+      "shift_median": 4,
+      "old_ids_at_or_above_4096": 0,
+      "new_ids_at_or_above_4096": 197,
+      "cardid_base_capacity": 4096
+    }
+  },
+  "card_zhcn": {
+    "file": "card_zhcn_372.json",
+    "count": 4293,
+    "source": "258741 XML <zhCN> + T2 兜底",
+    "sha256": "4390fe92585c30910d46b118668d67ef2e317babe5221d81a65db26d9076b574"
+  },
+  "script_ids": {
+    "extracted": "AutoTavern src/content/*.rs 注册元组 + src/**/*.rs 的 cardid!/.id()",
+    "counts": {
+      "registration": 1302,
+      "registration_const": 23,
+      "cardid": 88,
+      "db_id": 35,
+      "union": 1330
+    },
+    "missing": [],
+    "unresolved_const_idents": []
+  },
+  "checks": {
+    "problems": [],
+    "ok": true,
+    "counts": {
+      "cards": 4293,
+      "kinds": {
+        "dark_gift": 47,
+        "hero": 145,
+        "hero_power": 178,
+        "minion": 2880,
+        "quest": 24,
+        "quest_reward": 73,
+        "spell": 297,
+        "tavern_spell": 229,
+        "trinket_greater": 220,
+        "trinket_lesser": 200
+      },
+      "mapped": 4005,
+      "compat": 288,
+      "skipped_37_only": 122
+    },
+    "pool_coverage": {
+      "minion": 255,
+      "spell": 77,
+      "hero": 120,
+      "trinket": 409
+    },
+    "duos_only": [
+      "BG31_242",
+      "BG31_243",
+      "BG31_244"
+    ],
+    "timewarp": {
+      "source_count": 505,
+      "pool_count": 505,
+      "missing": [],
+      "not_pooled": [],
+      "tag": 4503
+    },
+    "bgduo": {
+      "total_in_table": 135,
+      "bad_pool_or_reachable": []
+    },
+    "paradox": {
+      "base": "BG36_360",
+      "variants": [
+        {
+          "id": "BG36_360t3",
+          "tier": 2,
+          "at_expected_tier": 2
+        },
+        {
+          "id": "BG36_360t4",
+          "tier": 5,
+          "at_expected_tier": 5
+        },
+        {
+          "id": "BG36_360t5",
+          "tier": 4,
+          "at_expected_tier": 4
+        },
+        {
+          "id": "BG36_360t6",
+          "tier": 3,
+          "at_expected_tier": 3
+        },
+        {
+          "id": "BG36_360t9",
+          "tier": 6,
+          "at_expected_tier": 6
+        }
+      ],
+      "basis": "AutoTavern flow.rs::PARADOX_VARIANTS（base 不入池；每局随机 1 个形态进池）",
+      "note": "37 源把 base 标为池内、token 不标；此处按 AT 机制约定映射，tier/数值保持 37 值",
+      "base_applied": true
+    },
+    "pool_eligible_strict": {
+      "filter": "pools.minion && pool_tag <= 1（Rust strict_pool_tag 默认开启）",
+      "count": 255,
+      "excluded_ids": [
+        "BG25_013"
+      ]
+    },
+    "script_ids_checked": 1330,
+    "script_ids_missing": [],
+    "content_literals_missing": [],
+    "duos_only_ids": [
+      "BG31_242",
+      "BG31_243",
+      "BG31_244"
+    ],
+    "duos_pool_exclusions": [
+      "BG31_242",
+      "BG31_243",
+      "BG31_244"
+    ]
+  },
+  "outputs_sha256": {
+    "card_zhcn_372.json": "4390fe92585c30910d46b118668d67ef2e317babe5221d81a65db26d9076b574",
+    "cards_372.json": "e06dbc282763256d89e03abea86c4708847080fa659bfa705d209808d4f153cf",
+    "index_map.json": "aa6c74c5bb78a706c348e356be64c5044976bc577ae88bdf80af1fc8651f4fec"
+  }
+}

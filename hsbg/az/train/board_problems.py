@@ -1477,7 +1477,7 @@ class BoardProblemPool:
     §4.1 定义的结果标注口径。绝对强度仍保留在 ``strength_after`` 里供报告。
     """
 
-    features: np.ndarray      # f32[n, 3227]
+    features: np.ndarray      # f32[n, 3317]
     cards: np.ndarray         # int32[n, 124]
     mask: np.ndarray          # bool[n, 245]
     turn: np.ndarray          # int16[n]
@@ -1699,7 +1699,7 @@ def load_problem_pool(path: str = DEFAULT_PROBLEM_PATH, *,
 class BoardProblemBatch:
     """一批题目（``problem_obs_batch`` 的输出；只有被采样到的行）。"""
 
-    features: np.ndarray          # f32[n, 3227]
+    features: np.ndarray          # f32[n, 3317]
     cards: np.ndarray             # int32[n, 124]
     mask: np.ndarray              # bool[n, 245]
     soft: np.ndarray              # f32[n, 245]（参考解软标签，行和为 1 或全 0）

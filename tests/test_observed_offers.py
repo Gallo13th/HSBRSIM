@@ -40,7 +40,7 @@ from hsbg.env.obs_std import (
 def make_step(*, shop=(), choice=(), board=(), gold=10.0, turn=5, tier=3,
               health=30.0, action=A_END, mask_extra=(), accepted=True,
               pre_visible=None, state_hash="h0", step_id=0):
-    """构造一步真实观测（features 3227 / cards 124 / mask 245）。"""
+    """构造一步真实观测（features 3317 / cards 124 / mask 245）。"""
     f = np.zeros(OBS_FLOATS, np.float32)
     f[GLOBAL_FIELD_INDEX["turn"]] = float(turn) / 20.0
     f[GLOBAL_FIELD_INDEX["gold"]] = float(gold) / 10.0

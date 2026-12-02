@@ -198,7 +198,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Harbinger Aph'lass: whenever you discard a card, give your Deity +2/+1 (+4/+2) and
+        // Harbinger Aph'lass: whenever you discard a card, give your Deity +1/+1 (+2/+2) and
         // improve this (each improvement adds the base again).
         (
             "BGFYM_005",
@@ -210,15 +210,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     let k = me
                         .g()
                         .saturating_add(c.minion(me.eid).map_or(0, |m| m.counter));
-                    buff_deity(c, me.side, 2 * k, k);
+                    buff_deity(c, me.side, k, k);
                     c.counter_perm(me.side, me.eid, me.g());
                 }),
                 listens: ev::DISCARDED,
                 flags: flag::IMPROVES,
-                // "Whenever you discard a card, give your Deity +2/+1 and improve this."
+                // "Whenever you discard a card, give your Deity +1/+1 and improve this."
                 shown: Some(|_, sh| {
                     let k = sh.g().saturating_add(sh.counter());
-                    vec![2 * k, k]
+                    vec![k, k]
                 }),
                 ..E
             },

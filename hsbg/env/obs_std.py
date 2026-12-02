@@ -1,33 +1,36 @@
-"""标准观测 profile（AutoTavern / TavernGym 3227 floats + 124 cards）。
+"""标准观测 profile（AutoTavern / TavernGym layout v2：3317 floats + 124 cards）。
 
 背景与目标
 ----------
-P2 决策：HSBRSIM 的**标准观测 profile** 采用 AutoTavern（AT）TavernGym 的
-固定观测编码——``features``（3227 个 f32）+ ``cards``（124 个 i32 卡牌
-embedding 下标），与上游 ``taverngym.layout()`` 逐项一致，从而：
+P2 决策：HSBRSIM 的**标准观测 profile** 在 AutoTavern（AT）TavernGym
+layout v1 的基础上扩展为 **HSBRSIM layout v2**——``features``（3317 个 f32）+
+``cards``（124 个 i32 卡牌 embedding 下标）。37.2 起新增 RESILIENT 关键词位
+（第 13 位），因此 ``OBS_FLOATS`` 从 3227 变为 3317、``MINION_F`` 31→32、
+``ITEM_F`` 40→41；**上游 AT 1.0.0 仍是 layout v1（3227）**，两者不再逐位一致。
 
-1. 与 AT 引擎/策略/数据**逐位可比**（同数据版本下同一浮点块/卡牌槽位含义相同）；
+1. 与 ``hsbg_engine`` **同 build + 同数据版本**时逐位可比（同一浮点块/卡牌槽位含义相同）；
 2. 固定形状观测便于统一策略编码器与向量化训练；
-3. 训练/搜索只使用这一套 3227+124 观测；旧实体 token 观测已删除。
+3. 训练/搜索只使用这一套 3317+124 观测；旧实体 token 观测已删除。
 
-本模块**不依赖** numpy 以外的第三方库；常量来自 AutoTavern 源码
-``crates/taverngym/src/obs.rs``（TavernGym v1.0.0），
-金标测试 ``tests/test_obs_std.py`` 逐项对照 ``hsbg_engine.layout()`` /
+本模块**不依赖** numpy 以外的第三方库；layout v1 的常量来自 AutoTavern 源码
+``crates/taverngym/src/obs.rs``（TavernGym v1.0.0），layout v2 是 hsbg_engine 的
+fork 扩展（RESILIENT 追加在关键词末位，现有 12 位不动）。金标测试
+``tests/test_obs_std.py`` 逐项对照 ``hsbg_engine.layout()`` /
 ``OBS_FLOATS`` / ``OBS_CARDS`` / ``N_CARDS``。
 
 数据版本契约（重要）
 --------------------
-* **布局**（3227 / 124 及各块宽度、字段语义）由**引擎实现**决定，同一
-  taverngym 版本内固定；
+* **布局**（3317 / 124 及各块宽度、字段语义）由**引擎实现**决定，同一
+  hsbg_engine build 内固定；
 * **卡牌 id 词表**由**数据版本**决定：``cards[i]`` 是"卡牌 embedding 下标"
   （``CardId + 1``，0 = 空槽），下标 → 卡 id 的映射来自该构建的
-  ``crates/taverngym/data/cards.json``（36.6.3 构建 ``N_CARDS=3984``，含空位，
-  实际 3983 张）。引擎数据基线是 37.0.2.256589（卡表 3983 张，ID 与顺序同 37.0.0），**跨数据版本时卡牌下标
-  不可直接比较/复用**（需要按卡 id 重新映射；映射表由数据管线提供）。
-* 因此"与 AT 逐位可比"的严格条件是：**同引擎版本 + 同数据版本**（或已完成
-  卡牌 id 对齐）。浮点块的**位置**含义跨版本稳定，卡牌块的**内容**不稳定。
+  ``cards.json``。37.2.0.258741 是 4293 卡 + 空位（``N_CARDS=4294``）；
+  旧基线 37.0.2.256589 是 3983 卡 + 空位（``N_CARDS=3984``）。**跨数据版本时卡牌下标
+  不可直接比较/复用**（需要按卡 id 重新映射；见 ``hsbg.az.train.card_index_map``）。
+* 因此"逐位可比"的严格条件是：**同引擎 build + 同数据版本**（或已完成
+  卡牌 id 对齐）。浮点块的**位置**含义在同一 build 内稳定，卡牌块的**内容**不稳定。
 
-浮点块（features，3227）
+浮点块（features，3317）
 ------------------------
 ==========  =======  ==========================================
 块           宽度     内容
@@ -35,12 +38,12 @@ embedding 下标），与上游 ``taverngym.layout()`` 逐项一致，从而：
 global       53       全局标量（42 项标量 + 11 个 lobby 种族位）
 quests       3×2      3 个任务槽（present, progress/goal）
 pending      9        pending 种类 one-hot（9 类）
-board        7×31     己方棋盘随从（``MINION_F=31``）
-hand         10×40    手牌物品（``ITEM_F=40``，随从/法术）
-shop         8×40     酒馆物品（``ITEM_F=40``，含当前价格）
-choices      16×40    选择选项（``ITEM_F=40``）
+board        7×32     己方棋盘随从（``MINION_F=32``）
+hand         10×41    手牌物品（``ITEM_F=41``，随从/法术）
+shop         8×41     酒馆物品（``ITEM_F=41``，含当前价格）
+choices      16×41    选择选项（``ITEM_F=41``）
 opponents    7×9      对手公开摘要（``OPP_F=9``）
-opp_boards   7×7×31   与各对手上一场见到的战团（7 对手 × 7 随从）
+opp_boards   7×7×32   与各对手上一场见到的战团（7 对手 × 7 随从）
 ==========  =======  ==========================================
 
 卡牌块（cards，124）：hero(1) + hero_power(2) + deity(1) + pending_source(1)
@@ -56,12 +59,13 @@ opp_boards   7×7×31   与各对手上一场见到的战团（7 对手 × 7 随
 数组），不复制数据（``copy=True`` 可显式复制）。非法长度/dtype 抛
 ``ValueError``。
 
-与 AT 的可比性契约（摘要）
---------------------------
-1. ``layout()`` 的 32 项（名称+数值）与 ``taverngym.layout()`` **逐项相等**；
-2. ``OBS_FLOATS=3227``、``OBS_CARDS=124``、``N_ACTIONS=245`` 与上游一致；
-3. 各浮点块切片偏移与上游 ``obs.rs`` 的 ``push_*`` 顺序一致；
-4. 卡牌块偏移与上游 ``OBS_CARDS`` 注释顺序一致；
+与引擎 layout v2 的可比性契约（摘要）
+------------------------------------
+1. ``layout()`` 的 32 项（名称+数值）与 ``hsbg_engine.layout()`` **逐项相等**；
+2. ``OBS_FLOATS=3317``、``OBS_CARDS=124``、``N_ACTIONS=245`` 与 hsbg_engine layout v2 一致
+   （上游 AT 1.0.0 仍是 layout v1=3227，跨布局不可逐位比较）；
+3. 各浮点块切片偏移与 hsbg_engine ``obs.rs`` 的 ``push_*`` 顺序一致；
+4. 卡牌块偏移与 hsbg_engine ``OBS_CARDS`` 注释顺序一致；
 5. 同数据版本下 ``cards`` 下标可直接互认；跨数据版本必须重映射（见上）。
 """
 
@@ -96,13 +100,14 @@ from hsbg.env.action_space_std import (
 )
 
 __all__ = [
-    # 布局常量（与 taverngym.layout() 逐项一致）
+    # 布局常量（与 hsbg_engine layout v2 逐项一致）
     "MINION_F", "ITEM_F", "GLOBAL_F", "N_QUESTS", "QUEST_F", "N_SECRETS",
     "OPP_F", "N_OPP", "PENDING_KINDS", "N_SHOP", "N_BOARD", "N_HAND",
     "N_CHOICE", "N_POS", "N_POWERS", "N_ACTIONS", "OBS_FLOATS", "OBS_CARDS",
     "N_LOBBIES", "RACES_COUNT",
     # 卡牌词表
     "EMPTY_CARD_INDEX", "N_CARDS_REFERENCE", "N_CARDS_NOTE",
+    "LAYOUT_VERSION", "PRIV_FLOATS_REFERENCE", "PRIV_CARDS_REFERENCE",
     # layout()
     "LAYOUT_ITEMS", "layout", "LAYOUT",
     # 浮点块
@@ -132,12 +137,15 @@ __all__ = [
 
 
 # ══════════════════════════════════════════════════════════════════════
-# 布局常量（与 taverngym.layout() 逐项一致；顺序 = 上游 layout() 顺序）
+# 布局常量（与 hsbg_engine layout v2 逐项一致；顺序 = hsbg_engine layout() 顺序）
+# 注意：v2 的 MINION_F/ITEM_F/OBS_FLOATS 与上游 AT v1 不同，races 之后字段有 +1 偏移。
 # ══════════════════════════════════════════════════════════════════════
 
-#: 单个随从块宽度：8 头字段 + 12 关键词位 + 11 种族位 = 31
-MINION_F = 8 + 12 + 11
-#: 单个物品块宽度：9 头字段 + MINION_F = 40
+#: 单个随从块宽度：8 头字段 + 13 关键词位 + 11 种族位 = 32（layout v2）。
+#: v1（37.0.2）是 8 + 12 + 11 = 31；v2（37.2）把 RESILIENT 追加为第 13 个关键词位
+#: （bit 12，现有 12 位不动），于是 races 从 offset 20 后移到 21..31，MINION_F 31→32。
+MINION_F = 8 + 13 + 11
+#: 单个物品块宽度：9 头字段 + MINION_F = 41
 ITEM_F = 9 + MINION_F
 #: 全局标量块宽度：42 标量 + 11 lobby 种族位 = 53
 GLOBAL_F = 42 + 11
@@ -189,17 +197,24 @@ N_LOBBIES = RACES_COUNT
 
 #: 卡牌 embedding 下标 0 = 空槽；``cards[i] = CardId + 1``
 EMPTY_CARD_INDEX = 0
-#: 当前 37.0.2.256589 构建的 ``hsbg_engine.N_CARDS``（= 3983 张卡 + 空位 0）。
+#: 当前 37.2.0.258741 构建的 ``hsbg_engine.N_CARDS``（= 4293 张卡 + 空位 0）。
 #: **数据版本相关**：换数据包/重编引擎后该值会变；运行时应优先读
 #: ``hsbg_engine.N_CARDS``，本常量仅作文档基线。
-N_CARDS_REFERENCE = 3984
+#: 旧值（layout v1 / 37.0.2.256589）：3984（3983 卡 + 空位）。
+N_CARDS_REFERENCE = 4294
 N_CARDS_NOTE = (
-    "N_CARDS = 1 + 当前构建卡表大小（0 号为空槽）：37.0.2.256589 构建 = 3983 张卡 + 空位 = 3984，"
-    "旧基线 36.6.3.253932 的 N_CARDS 同为 3984。两版卡表总数相同但**内容/顺序不同**，"
-    "因此 cards 下标不能跨数据版本复用，必须按卡 id 重新映射。"
+    "N_CARDS = 1 + 当前构建卡表大小（0 号为空槽）：37.2.0.258741 = 4293 张卡 + 空位 = 4294；"
+    "旧基线 37.0.2.256589 = 3983 张卡 + 空位 = 3984。卡表总数与顺序都变了，"
+    "因此 cards 下标不能跨数据版本复用，必须按卡 id 重新映射（hsbg.az.train.card_index_map）。"
 )
 
-#: ``layout()`` 的 32 项（名称, 数值）——顺序与上游 ``taverngym.layout()`` 相同。
+#: 观测布局版本：v1 = 37.0.2（3227/124/MINION_F 31）；v2 = 37.2（3317/124/MINION_F 32）。
+LAYOUT_VERSION = "hsbg.obs.layout.v2"
+#: 特权观测（critic）布局参考：v1 4440；v2 4559。实际值以 hsbg_engine.PRIV_FLOATS 为准。
+PRIV_FLOATS_REFERENCE = 4559
+PRIV_CARDS_REFERENCE = 231
+
+#: ``layout()`` 的 32 项（名称, 数值）——顺序与 ``hsbg_engine.layout()`` 相同（v2 数值与上游 AT v1 不同）。
 LAYOUT_ITEMS: Tuple[Tuple[str, int], ...] = (
     ("MINION_F", MINION_F),
     ("ITEM_F", ITEM_F),
@@ -239,7 +254,7 @@ LAYOUT: Dict[str, int] = dict(LAYOUT_ITEMS)
 
 
 def layout() -> Tuple[Tuple[str, int], ...]:
-    """AT ``taverngym.layout()`` 的等价物（32 项，逐项相同；返回 tuple 副本）。"""
+    """``hsbg_engine.layout()`` 的等价物（32 项，逐项相同；返回 tuple 副本）。"""
     return LAYOUT_ITEMS
 
 
@@ -391,7 +406,7 @@ GLOBAL_FIELD_SCALE: Dict[str, float] = {
 #: lobby 种族位在 global 块内的起点（42..52）
 GLOBAL_LOBBY_RACES_START = 42
 
-# ── minion 块（MINION_F=31）──
+# ── minion 块（MINION_F=32）──
 MINION_PRESENT = 0
 MINION_ATK = 1
 MINION_HP = 2
@@ -401,9 +416,10 @@ MINION_GOLDEN = 5
 MINION_ATTACHED = 6
 MINION_SHIELD_HITS = 7
 MINION_KEYWORDS = 8
-MINION_RACES = MINION_KEYWORDS + 12
+#: layout v2：13 个关键词位（RESILIENT 追加为 bit 12），races 从 21 开始。
+MINION_RACES = MINION_KEYWORDS + 13
 
-# ── item 块（ITEM_F=40 = 9 头字段 + minion 子块）──
+# ── item 块（ITEM_F=41 = 9 头字段 + minion 子块）──
 ITEM_PRESENT = 0
 ITEM_IS_MINION = 1
 ITEM_COST = 2
@@ -430,17 +446,18 @@ OPP_PLACEMENT = 6    # /8
 OPP_IS_LAST = 7
 OPP_IS_NEXT = 8
 
-# ── 顺序表（bit / one-hot / kind 顺序，全部与上游一致）──
+# ── 顺序表（bit / one-hot / kind 顺序；前 12 关键词与上游一致，RESILIENT 为 v2 追加）──
 #: 种族位顺序（``Races::NAMES``）
 RACE_NAMES: Tuple[str, ...] = (
     "BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC",
     "PIRATE", "QUILBOAR", "UNDEAD", "ABERRATION", "NAGA",
 )
-#: 关键词位顺序（``Kw::NAMES``）
+#: 关键词位顺序（``Kw::NAMES``）：layout v2 在末尾追加 RESILIENT（bit 12）；
+#: 现有 12 位（bit 0..11）与 37.0.2 逐位一致。
 KEYWORD_NAMES: Tuple[str, ...] = (
     "TAUNT", "DIVINE_SHIELD", "WINDFURY", "REBORN", "VENOMOUS", "POISONOUS",
     "STEALTH", "MAGNETIC", "MEGA_WINDFURY", "CLEAVE", "IMMUNE",
-    "IMMUNE_ATTACKING",
+    "IMMUNE_ATTACKING", "RESILIENT",
 )
 #: pending 种类 one-hot 顺序（``PENDING_KINDS=9``）
 PENDING_KIND_NAMES: Tuple[str, ...] = (
@@ -533,7 +550,7 @@ def decode_blocks(
     参数
     ----
     features : bytes | bytearray | memoryview | np.ndarray | Sequence[float]
-        ``OBS_FLOATS=3227`` 个 f32；bytes 按 little-endian 解释（上游
+        ``OBS_FLOATS=3317`` 个 f32；bytes 按 little-endian 解释（上游
         ``Game.observe()`` 返回的原始字节可直接传入）。
     cards : bytes | bytearray | memoryview | np.ndarray | Sequence[int]
         ``OBS_CARDS=124`` 个 i32 卡牌 embedding 下标（little-endian 字节）。
@@ -578,8 +595,8 @@ def _validate_layout() -> None:
     if GLOBAL_F != len(GLOBAL_FIELD_NAMES) + RACES_COUNT:
         raise AssertionError(
             f"GLOBAL_F={GLOBAL_F} != 42 + {RACES_COUNT}")
-    if OBS_FLOATS != 3227:
-        raise AssertionError(f"OBS_FLOATS={OBS_FLOATS} != 3227")
+    if OBS_FLOATS != 3317:
+        raise AssertionError(f"OBS_FLOATS={OBS_FLOATS} != 3317（layout v2）")
     if OBS_CARDS != 124:
         raise AssertionError(f"OBS_CARDS={OBS_CARDS} != 124")
     if len(PENDING_KIND_NAMES) != PENDING_KINDS:

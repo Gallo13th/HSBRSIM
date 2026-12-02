@@ -404,6 +404,14 @@ impl Game {
             TargetSpec::AnyNoDivineShield => any(&|m| !m.has(crate::types::Kw::DIVINE_SHIELD)),
             TargetSpec::BuddyNonGolden => any(&|m| other(m) && gildable_buddy(m)),
             TargetSpec::Hand => pl.hand.iter().any(crate::recruit::discardable),
+            TargetSpec::HandMinion => pl.hand.iter().any(|h| h.item.as_minion().is_some()),
+            TargetSpec::HandStatSpell => pl.hand.iter().any(|h| match &h.item {
+                crate::state::Item::Spell { card, data } => {
+                    crate::content::is_tavern_spell_instance(*card, *data)
+                        && crate::script::is_stat_spell(*card)
+                }
+                crate::state::Item::Minion(_) => false,
+            }),
             TargetSpec::FriendlyHas(h) => board(&|m| other(m) && minion_has(m, h)),
             TargetSpec::FriendlyRallyTriggerable => {
                 board(&|m| other(m) && minion_has(m, Hook::Rally) && !rally_untriggerable(m.card))

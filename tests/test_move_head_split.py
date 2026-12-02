@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import numpy as np
+from hsbg.az.train.common import OBS_CARDS, OBS_FLOATS  # noqa: E402
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -38,7 +39,7 @@ def _net(**kw):
 
 def _inputs(b: int = 3, seed: int = 0):
     g = torch.Generator().manual_seed(seed)
-    features = torch.randn(b, 3227, generator=g)
+    features = torch.randn(b, OBS_FLOATS, generator=g)
     cards = torch.zeros(b, 124, dtype=torch.long)
     return features, cards
 

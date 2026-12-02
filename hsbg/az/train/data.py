@@ -3,7 +3,7 @@
 样本 schema（对齐 docs/AZ_MCTS_SELFPLAY_DESIGN.md §8.1，初期 smoke 用 numpy 数组）：
 
 ```text
-features f32[N,3227]  cards i16[N,124]  masks u8[N,245]
+features f32[N,3317]  cards i16[N,124]  masks u8[N,245]
 pi       f16[N,245]   （搜索 visit 分布；非搜索策略为 one-hot）
 actions  u16[N]       ranks u8[N]（1..8，0=未知/截断）
 utility  f32[N]       seat u8[N]  turn i16[N]  game_id i64[N]  source u8[N]

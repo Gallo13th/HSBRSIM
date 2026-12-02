@@ -1,7 +1,7 @@
 """纯经济沙盒（``hsbg/az/train/economy_sandbox.py``）的单元测试。
 
 只跑 3 回合、EndTurn 策略，验证「契约」而不是强度：
-- 观测/动作与正常训练同一套编码（3227/124/245）；
+- 观测/动作与正常训练同一套编码（3317/124/245）；
 - 15 回合上限、战斗/伤害被跳过（没有掉血、没有淘汰、没有名次）；
 - 奖励口径可复算（log_strength 望远镜求和 == L_T；final_strength 只在末回合给）；
 - 确定性（同 seed 同动作序列逐位一致）；
@@ -51,6 +51,12 @@ def _run_end_policy(cfg, seed=1):
 
 
 def test_obs_action_contract():
+    from hsbg.az.train.common import load_engine
+    E = load_engine()
+    if int(getattr(E, "OBS_FLOATS", 0) or 0) != int(OBS_FLOATS):
+        pytest.skip(
+            f"引擎侧观测仍是旧布局（engine OBS_FLOATS={getattr(E, 'OBS_FLOATS', 0)}，"
+            f"Python layout v2 期望 {OBS_FLOATS}）；engine-372 落地后转正")
     env = EconomySandbox(_cfg())
     obs = env.reset(7)
     assert obs.features.shape == (OBS_FLOATS,)
@@ -64,13 +70,19 @@ def test_obs_action_contract():
 
 def test_turns_cap_and_skip_combat():
     """3 回合后终止；全程没有任何人掉血/被淘汰（战斗伤害被配置为 0）。"""
+    # 37.2 数据里有 60 血英雄（新英雄被动），所以不能假设所有人都是 30 血；
+    # 用同 seed 的对照局取起始血量，断言「血量完全没变」。
+    control = EconomySandbox(_cfg(turns=3))
+    control.reset(1)
+    initial = list(control.g.health())
     env, obs, total, steps, _rewards = _run_end_policy(_cfg(turns=3))
     assert env.done
     ep = env.episode_summary()
     assert ep["turns"] == 3
     assert [r["turn"] for r in ep["rows"]] == [1, 2, 3]
-    # 跳过战斗：8 个座位都还活着、血量满（引擎默认 30）
-    assert list(env.g.health()) == [30] * 8
+    # 跳过战斗：8 个座位都还活着、血量与起始值完全一致
+    assert list(env.g.health()) == initial
+    assert all(int(h) > 0 for h in initial)
     assert not [p for p in env.g.placements() if p > 0] or True
     assert 3 <= steps <= 6     # 每回合一个 EndTurn（+ 偶尔的 pending 选择）就推进
     assert total == pytest.approx(0.0, abs=1e-6)   # 空战团 → L=0

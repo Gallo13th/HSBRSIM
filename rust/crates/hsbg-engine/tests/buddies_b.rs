@@ -21,6 +21,7 @@ fn game(seed: u64) -> Game {
         g.players[p].quests.clear();
         g.players[p].counters.clear();
         g.players[p].max_gold_bonus = 0;
+        g.players[p].skipping = false; // Faelin / A. F. Kay (37.2 hero pool may pick them)
         g.players[p].board.clear();
         g.players[p].powers.clear();
         g.players[p].set_hero_power(0, cid("TB_BaconShop_HP_035"));

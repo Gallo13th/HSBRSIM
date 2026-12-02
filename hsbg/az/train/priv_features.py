@@ -1,6 +1,6 @@
 """特权 critic 离线检验用的紧凑特征（``docs/RL_FORMALIZATION.md`` §17 的 S3）。
 
-把 3227 维观测与 4440 维特权观测压成几十到一百多个可解释的量，喂给 ``特征 → MLP(3×512) → 8 类名次``
+把 3317 维观测与 4559 维特权观测压成几十到一百多个可解释的量，喂给 ``特征 → MLP(3×512) → 8 类名次``
 的 critic，用来回答「critic 用全量信息能把 ``Var(u − V)`` 降多少」。
 
 - :func:`obs_compact`：**观测侧**（actor 也看得到的量）：自己的战团汇总、手牌数、金币、等级、血量、
@@ -8,7 +8,7 @@
 - :func:`priv_compact`：**特权侧**（``Game.observe_privileged``，只给 critic）：每个对手**真实**战团的同样
   汇总、手牌数、等级、血量、是否下个对手；全部对手的最小/平均/最大真实强度、下个对手的真实强度、
   自己相对下个对手的比值；共享卡池的余量。
-- :func:`priv_minions` / :func:`priv_hands`：DeepSets critic (c) 的原始输入（对手真实随从 31 维、手牌 40 维）。
+- :func:`priv_minions` / :func:`priv_hands`：DeepSets critic (c) 的原始输入（对手真实随从 32 维、手牌 41 维）。
 
 切片只用 ``hsbg.env.obs_std`` 的 ``MINION_F`` / ``ITEM_F`` / ``N_BOARD`` / ``N_HAND`` / ``N_OPP`` 加上
 ``docs/ENGINE.md``「特权观测」一节的固定头部长度（全局 9、对手头部 16），不抄别的数字。
@@ -219,7 +219,7 @@ OBS_COMPACT_NAMES: List[str] = []
 
 # ── 特权侧 ────────────────────────────────────────────────────────────────
 def _split_priv(priv_f: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """``[n, PRIV_FLOATS]`` → ``(global[n,9], head[n,N_OPP,16], board[n,N_OPP,N_BOARD,31], hand[n,N_OPP,N_HAND,40])``。"""
+    """``[n, PRIV_FLOATS]`` → ``(global[n,9], head[n,N_OPP,16], board[n,N_OPP,N_BOARD,32], hand[n,N_OPP,N_HAND,41])``。"""
     pf = np.asarray(priv_f, dtype=np.float64)
     n = pf.shape[0]
     if pf.shape[1] != PRIV_FLOATS:
@@ -242,7 +242,7 @@ def opponent_real_strength(priv_f: Any) -> np.ndarray:
 
 
 def priv_minions(priv_f: Any) -> Tuple[np.ndarray, np.ndarray]:
-    """DeepSets 输入：对手真实随从 ``[n, N_OPP, N_BOARD, 31]`` 与存在掩码 ``[n, N_OPP, N_BOARD]``。"""
+    """DeepSets 输入：对手真实随从 ``[n, N_OPP, N_BOARD, 32]`` 与存在掩码 ``[n, N_OPP, N_BOARD]``。"""
     _g, _h, board, _hand = _split_priv(priv_f)
     return board, board[..., O.MINION_PRESENT] > 0.5
 

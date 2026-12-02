@@ -31,6 +31,13 @@ pub enum ModKind {
     Magnetic,
 }
 
+/// A custom "Deathrattle: summon `n` copies of `card`" (no enchantment card id needed).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SummonDr {
+    pub card: CardId,
+    pub n: u8,
+}
+
 /// A minion instance (on a board, in a hand, or in the tavern).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Minion {
@@ -65,6 +72,12 @@ pub struct Minion {
     pub triple_reward: bool,
     /// Generic per-instance script counter ("improve this", countdowns).
     pub counter: i32,
+    /// Mission progress (37.2): qualifying events seen so far.
+    #[serde(default)]
+    pub mission_progress: i32,
+    /// Mission completed once; a triple resets it (`Minion::reset_mission` / `merge_golden`).
+    #[serde(default)]
+    pub mission_done: bool,
     /// State of this minion's Dark Gift (Steady Growth stage, Affinity / Replication turns).
     #[serde(default)]
     pub gift_data: i32,
@@ -122,6 +135,15 @@ pub struct Minion {
     /// Deathrattles gained from other cards (Fish of N'Zoth); only their Deathrattle runs.
     #[serde(default)]
     pub gained_dr: Vec<CardId>,
+    /// Temporary Deathrattles ("copy its Deathrattle until next turn"), combined with
+    /// `temp_dr_until` (the owner's turn at whose start they end; 0 = none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub temp_dr: Vec<CardId>,
+    #[serde(default)]
+    pub temp_dr_until: u32,
+    /// Custom "Deathrattle: summon N copies of card" attached without an enchantment id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summon_dr: Vec<SummonDr>,
     /// Stat change history for debugging / the UI (empty unless logging).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<StatMod>,
@@ -151,6 +173,8 @@ impl Minion {
             pool_parts: Vec::new(),
             triple_reward: d.is_golden(),
             counter: 0,
+            mission_progress: 0,
+            mission_done: false,
             gift_data: 0,
             first_play_reward_used: false,
             pbonus_atk: 0,
@@ -178,7 +202,19 @@ impl Minion {
             cycle: 0,
             cycle_turn: 0,
             gained_dr: Vec::new(),
+            temp_dr: Vec::new(),
+            temp_dr_until: 0,
+            summon_dr: Vec::new(),
             mods: Vec::new(),
+        }
+    }
+
+    /// A triple of a Mission minion can complete its Mission again: a finished one starts over,
+    /// unfinished partial progress is kept (the caller sets `mission_progress` before calling).
+    pub fn reset_mission(&mut self) {
+        if self.mission_done {
+            self.mission_done = false;
+            self.mission_progress = 0;
         }
     }
 
@@ -570,6 +606,29 @@ pub struct PlayerStats {
     /// Extra stats Tavern spells give.
     pub spell_atk: i32,
     pub spell_hp: i32,
+    /// Damage your hero has taken this game (armor included; rewinds undo it).
+    #[serde(default)]
+    pub damage_taken_total: i32,
+    /// "Your <type> have +a/+h this game (wherever they are)": (Races.0, atk, hp); stacks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub race_bonus: Vec<(u16, i32, i32)>,
+    /// Minions bought this turn (BG37_HERO_300p Strategic Edge).
+    #[serde(default)]
+    pub minions_bought_turn: i32,
+    /// Ancestral Automatons summoned this game (BG_TTN_401 "each other ... you've summoned").
+    #[serde(default)]
+    pub automatons_summoned: i32,
+    /// Growing Ooze improvement steps (each discarded Ooze makes future ones +2/+1 bigger).
+    #[serde(default)]
+    pub growing_ooze_bonus: i32,
+    /// "Minions in the Tavern from Tier N and below have +a/+h this game" (BG35_152):
+    /// (max tier, +atk, +hp); applies only to Tavern instances.
+    #[serde(default)]
+    pub tavern_tier_max: u8,
+    #[serde(default)]
+    pub tavern_tier_atk: i32,
+    #[serde(default)]
+    pub tavern_tier_hp: i32,
     /// Stats for minions in the Tavern (all / Elementals).
     pub tavern_atk: i32,
     /// Current held Trinket aura, separate from permanent Tavern growth.
@@ -915,6 +974,12 @@ pub struct Player {
     /// trinket rules 2026-04-06).
     #[serde(default)]
     pub hand_queue: Vec<Item>,
+    /// Per-hand-spell extra stats (Squirky): (hand id, +atk, +hp) consumed by the cast.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hand_spell_bonus: Vec<(EntityId, i32, i32)>,
+    /// "The next Battlecry minion you buy costs (1) less" stacks (Future Fighter).
+    #[serde(default)]
+    pub next_battlecry_discount: i32,
     /// What each waiting card keeps for when it reaches the hand, in step with
     /// `hand_queue` (a list of another length is stale and ignored).
     #[serde(default)]
@@ -1114,6 +1179,8 @@ impl Player {
             owed: Vec::new(),
             hand_queue: Vec::new(),
             hand_queue_marks: Vec::new(),
+            hand_spell_bonus: Vec::new(),
+            next_battlecry_discount: 0,
             chronum_saved: 0,
             chronum_balance: 0,
             chronum_granted_turn: 0,

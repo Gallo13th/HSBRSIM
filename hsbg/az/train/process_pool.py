@@ -8,7 +8,7 @@
 
 1. 每轮重新 spawn 全部 worker（spawn 启动 + CUDA context + 17M 模型加载），
    单轮固定开销极大；
-2. 每轮把 ``records``（数万条 × 3227 floats 的 dict 列表）直接经 Pool 的管道回传，
+2. 每轮把 ``records``（数万条 × 3317 floats 的 dict 列表）直接经 Pool 的管道回传，
    单轮几十 MB，父进程一旦来不及读就断管道；
 3. ``with Pool(...)`` 退出即 terminate，worker 的 feeder 线程还在 ``put``。
 
