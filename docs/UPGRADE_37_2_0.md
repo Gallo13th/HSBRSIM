@@ -25,9 +25,9 @@
 
 **最终状态（2026-12-02 收尾）**
 - 16 项系统全部落地；池覆盖守卫 `tests/upg372_pool_guard.rs` 已转正（非 ignore）：
-  标准池 + timewarp 池全部 implemented，**只剩 3 张 design gap**（白名单带原因）：
-  - `BG34_Treasure_902/966`：上一局 warband 的跨局快照（训练/批量模拟无跨局语义）；
-  - `BG37_Giant_910`：猜测下个对手 warband 的交互 UI（引擎无猜测/提交层）。
+  标准池 + timewarp 池**全部 implemented（无白名单）**。原 3 张 design gap 已实现：
+  `Game.set_last_warband` 跨局战队快照（Thief/Master Thief）+ Holmes 的 Discover 猜测
+  （`tests/upg372_design_gaps.rs`）。
 - 引擎测试：`cargo test --release -p hsbg-engine --no-fail-fast` → **60 targets，1269 passed / 0 failed / 2 ignored**。
 - Python 数据/测试迁移：人类库/comp 规格按 `index_map` remap（`tools/migrate_human_library_372.py`，0 unmapped）；
   全量 pytest 实测 **23 项失败，全部落在暂停前已知失败（22）∪ 共享卡 OOM**，**无新增失败**；

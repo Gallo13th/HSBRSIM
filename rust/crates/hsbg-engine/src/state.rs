@@ -943,6 +943,19 @@ pub struct Scouted {
 /// (minion, Attack, maximum Health) as last looked at (`Ctx::mishmash_sync`).
 pub type SeenStats = Vec<(EntityId, i32, i32)>;
 
+/// 上一局对战结束时的战队条目（跨局状态）。
+///
+/// 引擎本身不产生「上一局」语义；由模拟环境在开局前通过 `Game.set_last_warband` 注入
+/// （训练默认空）。Timewarped Thief / Master Thief 用它实现「从上一局战队中发现」。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastWarbandEntry {
+    pub card: CardId,
+    pub atk: i32,
+    pub hp: i32,
+    /// 关键词位（`Kw::0`；只保留随从实例上真实带有的关键词）。
+    pub kw: u32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Player {
     pub id: PlayerId,

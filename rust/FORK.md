@@ -276,9 +276,14 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   `tests/upg372_pool_guard.rs`（非 ignore）池覆盖：标准池全 implemented，
   仅 3 张 design gap（BG34_Treasure_902/966 跨局 warband 快照、BG37_Giant_910 猜测 UI）。
 
-### 37.2 已知 design gap（当前引擎设计无对应机制，显式登记而非静默白板）
+### 37.2 跨局/隐藏信息类卡（引擎扩展，2026-12-02）
 
-- `BG34_Treasure_902` / `BG34_Treasure_966`（Timewarped Master Thief / Thief）：
-  “上一局 warband 快照”——训练/批量模拟没有跨局持久化语义，未实现。
-- `BG37_Giant_910`（Timewarped Holmes）：猜测下个对手 warband 的 UI 交互，引擎无猜测/提交交互层，未实现。
-- 上述卡保持未注册（不进池的有效行为），`upg372_pool_guard` 的白名单带原因；补实现需要新设计（跨局状态 / 交互 API）。
+- **跨局战队快照 API**：`Game.last_warband: Vec<LastWarbandEntry>`（serde default；`LastWarbandEntry{card,atk,hp,kw}`）、
+  `Game::set_last_warband(&[(CardId,atk,hp,kw)])` / `clear_last_warband()`，Python `Game.set_last_warband(entries)`。
+  引擎本身不产生「上一局」语义，由模拟环境在开局前注入（**训练默认空**）。
+  `BG34_Treasure_902/966`（Timewarped Master Thief / Thief）用它做 Discover：空快照时显式 no-op。
+- **猜测交互**：`BG37_Giant_910`（Timewarped Holmes）Activate(0)：选项 = 下个对手**上一次可见**战队的至多 3 张卡；
+  `Script::discover_pick` 在结算时检查所选卡是否仍在该对手**当前**战队，命中才获得复制（否则消耗）。
+  使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
+- 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
+  `tests/upg372_design_gaps.rs`（5 条）。

@@ -31,20 +31,6 @@ fn pool_of(c: &hsbg_engine::cards::CardDef) -> Vec<&'static str> {
     v
 }
 
-/// 37.2 引擎设计之外的 3 张卡（已在 docs/UPGRADE_37_2_0.md / rust/FORK.md 登记）：
-/// - BG34_Treasure_902 / 966：上一局 warband 的跨局快照（训练/批量模拟无「上一局」语义）
-/// - BG37_Giant_910：猜测对手隐藏 warband 的 UI 交互（引擎无猜测/提交交互）
-const DESIGN_GAPS: [&str; 4] = [
-    "BG34_Treasure_902",
-    "BG34_Treasure_966",
-    "BG37_Giant_910",
-    "BG37_Giant_910_G",
-];
-
-fn is_design_gap(id: &str) -> bool {
-    DESIGN_GAPS.contains(&id)
-}
-
 #[test]
 fn every_pool_card_is_implemented() {
     let d = db();
@@ -78,14 +64,14 @@ fn every_pool_card_is_implemented() {
             continue;
         }
         if c.pools.timewarp {
-            if !script::implemented(c.cid) && !is_design_gap(&c.id) {
+            if !script::implemented(c.cid) {
                 missing_timewarp.push(tag.clone());
             }
-        } else if is_trinket && !script::implemented(c.cid) && !is_design_gap(&c.id) {
+        } else if is_trinket && !script::implemented(c.cid) {
             missing_trinket.push(tag.clone());
-        } else if is_minion && !script::implemented(c.cid) && !is_design_gap(&c.id) {
+        } else if is_minion && !script::implemented(c.cid) {
             missing_minion.push(tag.clone());
-        } else if is_spell && !script::implemented(c.cid) && !is_design_gap(&c.id) {
+        } else if is_spell && !script::implemented(c.cid) {
             missing_spell.push(tag.clone());
         }
     }

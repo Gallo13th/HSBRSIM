@@ -320,6 +320,7 @@ impl Game {
             card_table: d.fingerprint,
             pairs: vec![],
             turn_alive: 0,
+            last_warband: vec![],
             log: vec![],
             last_frames: vec![],
         };

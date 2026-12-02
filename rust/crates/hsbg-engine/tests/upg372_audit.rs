@@ -25,20 +25,7 @@ use hsbg_engine::{Game, RulesConfig};
 /// 规则：
 /// - 缺口卡修好后应从这里删掉（测试会打印 stale 提示，但不因此失败）；
 /// - 出现不在白名单里的新缺口时，覆盖断言失败。
-const KNOWN_GAPS: &[(&str, &str)] = &[
-    (
-        "BG37_Giant_170",
-        "『When you sell this, get a Magnetic Satellite with this minion's Bonus Keywords and stats』：Engine 已给 `Event::Sold` 加 atk/hp/kw，可用 SOLD 事件实现（现已可解锁）；upg372_tw3 仍标 BLOCKED，待其 owner 补（本审计不代写）",
-    ),
-    (
-        "BG37_Giant_307",
-        "『get a random Chromadrake and trigger its Battlecry』需要触发刚入手牌的 Battlecry（engine 无）",
-    ),
-    (
-        "BG37_Giant_910",
-        "『Activate (0): Guess which minion is in your next opponent's warband』需要猜测/提交交互（engine 无）",
-    ),
-];
+const KNOWN_GAPS: &[(&str, &str)] = &[];
 
 fn is_pool_card(d: &CardDef) -> bool {
     d.pools.minion

@@ -284,6 +284,31 @@ impl PyGame {
         Ok(d)
     }
 
+    /// 注入「上一局对战」的战队快照（跨局状态；Timewarped Thief / Master Thief 用）。
+    ///
+    /// `entries` = `[[card:int, atk:int, hp:int, kw:int], ...]`（card 为当前卡表 cid；
+    /// 传空列表等于清空）。训练默认空；连续对局/人类环境在开局前调用。
+    fn set_last_warband(&mut self, entries: &Bound<'_, PyAny>) -> PyResult<()> {
+        let mut items: Vec<(hsbg_engine::cards::CardId, i32, i32, u32)> = Vec::new();
+        for item in entries.try_iter()? {
+            let item = item?;
+            let seq: Vec<i64> = item.extract()?;
+            if seq.len() != 4 {
+                return Err(PyValueError::new_err(
+                    "each entry must be [card, atk, hp, kw]",
+                ));
+            }
+            items.push((
+                hsbg_engine::cards::CardId(seq[0] as u32),
+                seq[1] as i32,
+                seq[2] as i32,
+                seq[3] as u32,
+            ));
+        }
+        self.g.set_last_warband(&items);
+        Ok(())
+    }
+
     /// 人类战团（board-only）注入：只替换某座位的 `board`（+ 可选 `tier`）。
     ///
     /// `minions` = `[[card:int, atk:int, hp:int], ...]`（按位置从左到右，长度 ≤ 棋盘上限）；
