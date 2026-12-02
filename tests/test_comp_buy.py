@@ -58,7 +58,8 @@ def test_must_buy_when_committed():
     """场上已有某阵容核心 ⇒ 商店出现同阵容核心时必须买（mask 只剩它）。"""
     spec = _spec()
     grow = [(i, spec.card_name[i]) for i in spec.grow if spec.card_comp.get(i)]
-    core_a, _ = grow[0]
+    # 37.2 的 comp 数据里有的卡同时属于两个阵容；选一个单一承诺的核心
+    core_a = next(i for i, _ in grow if len(spec.card_comp[i]) == 1)
     comps = spec.card_comp[core_a]
     # 找一个同阵容、不同卡的第二个核心
     core_b = next(i for i, _ in grow if i != core_a and (spec.card_comp.get(i) or set()) & comps)
@@ -72,7 +73,8 @@ def test_must_buy_when_committed():
 def test_release_when_low_health():
     spec = _spec()
     grow = [(i, spec.card_name[i]) for i in spec.grow if spec.card_comp.get(i)]
-    core_a, _ = grow[0]
+    # 37.2 的 comp 数据里有的卡同时属于两个阵容；选一个单一承诺的核心
+    core_a = next(i for i, _ in grow if len(spec.card_comp[i]) == 1)
     comps = spec.card_comp[core_a]
     core_b = next(i for i, _ in grow if i != core_a and (spec.card_comp.get(i) or set()) & comps)
     g = CompBuyBias(_cfg())
@@ -84,7 +86,8 @@ def test_release_when_low_health():
 def test_release_when_late_turn_or_too_many_copies():
     spec = _spec()
     grow = [(i, spec.card_name[i]) for i in spec.grow if spec.card_comp.get(i)]
-    core_a, _ = grow[0]
+    # 37.2 的 comp 数据里有的卡同时属于两个阵容；选一个单一承诺的核心
+    core_a = next(i for i, _ in grow if len(spec.card_comp[i]) == 1)
     comps = spec.card_comp[core_a]
     core_b = next(i for i, _ in grow if i != core_a and (spec.card_comp.get(i) or set()) & comps)
     g = CompBuyBias(_cfg(late=10))
@@ -125,8 +128,11 @@ def test_release_when_two_comps_committed():
 
 
 def test_no_target_is_identity_and_disabled():
+    spec = _spec()
+    # 37.2 的卡表里 900/901 可能正好是 comp 目标；显式选两个非目标 code
+    free = [i for i in range(1, 4000) if i not in spec.card_name][:2]
     g = CompBuyBias(_cfg())
-    f, c, m = _obs(shop_ids=[900, 901], health=30, turn=5)
+    f, c, m = _obs(shop_ids=free, health=30, turn=5)
     out, biased = g.rewrite(f, c, m)
     assert not biased and out is m
     g2 = CompBuyBias(_cfg(bias=0.0))

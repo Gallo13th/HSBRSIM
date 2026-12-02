@@ -292,7 +292,8 @@ def test_soft_max_per_turn(tmp_path):
 def test_real_spec_loads():
     spec = CompPlanSpec(REAL_SPEC)
     assert len(spec.comps) == 31
-    assert len(spec.cards) > 100
+    # 37.2 轮换后 comp_bias 只收 in_pool 卡（约 68 张），不再有 37.0.2 的 100+。
+    assert len(spec.cards) > 50
     assert set(spec.amp_mech) == {"布莱恩·铜须", "达卡莱附魔师", "提图斯·瑞文戴尔"}
     assert spec.comps["04"]["beneficiary"]["value"] == "ELEMENTAL"
     # 16 的循环含酒馆法术（闪亮的戒指）

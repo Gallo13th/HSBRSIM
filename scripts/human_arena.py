@@ -537,6 +537,12 @@ DEITY_RULES: Dict[str, Dict[str, Any]] = {
         "source_ref": "engine.rs::check_deity + content/mod.rs::deity_awakened",
         "golden_mult": 2,
     },
+    "BGFYM_009": {
+        "awaken": "唤醒恩佐斯：把它召唤到己方战场最右侧（属性 = 面板 atk/hp；金卡使用金色卡）",
+        "after_awaken": "恩佐斯被唤醒后可以再次沉睡并在同一场战斗中再次被唤醒（37.2 起；有 16 次唤醒上限）",
+        "source_ref": "engine.rs::check_deity + Ctx::deity_to_sleep（N'Zoth 同 combat 再唤醒）",
+        "golden_mult": 2,
+    },
     "BGFYM_011": {
         "awaken": "唤醒亚煞极：把它召唤到己方战场最右侧（属性 = 面板 atk/hp；金卡使用金色卡）",
         "deathrattle": "召唤你在本场战斗中死亡的前 2 个畸变怪（金卡 4 个），"

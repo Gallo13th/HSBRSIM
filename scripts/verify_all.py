@@ -7,8 +7,8 @@
 2. python_tests      pytest tests（AZ/标准动作观测/数据/Rust 适配）
 3. engine_smoke      8 局全 bot 对局（hsbg_engine）
 4. tavernbench       vendored TavernBench 数据 + 评分复现（26/26）
-5. data_check        37.0.0 生成链（模型输入表的来源）与生成器一致（缺上游 checkout 时 SKIP；
-                     引擎用的 37.0.2.256589 数据不在此列）
+5. data_check_372    37.2.0.258741 数据链（data/bg_372 → data/p2_372）与生成器一致（--check 幂等）
+5b. data_check       37.0.0 历史生成链（冻结表）与生成器一致（缺上游 checkout 时 SKIP）
 6. az_smoke          MCTS 搜索 + 1 局自对弈 + 1 epoch（--fast 时 SKIP）
 
 用法：
@@ -98,6 +98,7 @@ def main(argv=None) -> int:
         "print('ok')\n"
     )], 180, None))
     gates.append(("tavernbench", [py, "scripts/run_tavernbench.py", "--check"], 120, None))
+    gates.append(("data_check_372", [py, "tools/p2_data/gen_carddb_372.py", "--check"], 120, None))
     at_root = Path(os.environ.get("HSBRSIM_AT_ROOT", str(ROOT.parent / "AutoTavern")))
     if (at_root / "crates" / "taverngym" / "data" / "cards.json").is_file():
         gates.append(("data_check", [py, "tools/p2_data/gen_carddb_37.py", "--check"], 120,

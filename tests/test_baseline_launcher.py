@@ -96,10 +96,22 @@ def _files_present(manifest):
                for section in ("files", "inputs") for e in manifest[section].values())
 
 
+#: 37.2 换表后，旧 SOTA 清单（37.0.2 引擎 + 37.0.0 人类库）的输入哈希必然失效；
+#: 清单本身冻结保留，新基线见 data/baseline_sota_372.json。这里断言「失效的恰好是这些输入」。
+_SHA_MISMATCHES_AFTER_37_2 = {
+    "inputs.human_boards",
+    "inputs.human_boards_eval_default",
+    "inputs.engine_cards",
+}
+
+
 def test_check_file_hashes(manifest):
     if not _files_present(manifest):
         pytest.skip("基线权重或本地输入不在这台机器上（runs/、*.jsonl 未入库）")
-    assert baseline.check(manifest, {}, hashes=True) == []
+    errs = baseline.check(manifest, {}, hashes=True)
+    assert errs, "37.2 换表后旧基线的输入哈希不应再全部匹配"
+    bad = {e.split(":")[0].strip() for e in errs}
+    assert bad == _SHA_MISMATCHES_AFTER_37_2, errs
 
 
 def test_cli_check(manifest):
@@ -107,7 +119,10 @@ def test_cli_check(manifest):
         pytest.skip("基线权重或本地输入不在这台机器上")
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "baseline.py"), "check"],
                        capture_output=True, text=True, cwd=ROOT)
-    assert r.returncode == 0, r.stdout + r.stderr
+    # 37.2：旧基线冻结，check 如实报输入哈希失效（不伪造通过）
+    assert r.returncode != 0, r.stdout + r.stderr
+    for key in _SHA_MISMATCHES_AFTER_37_2:
+        assert key in r.stdout, (key, r.stdout)
 
 
 def test_launcher_check_and_dry_run(manifest):
@@ -116,7 +131,8 @@ def test_launcher_check_and_dry_run(manifest):
         pytest.skip("没有 bash，或基线文件不在这台机器上")
     sh = os.path.join(ROOT, "scripts", "train_baseline.sh")
     r = subprocess.run([bash, sh, "--check"], capture_output=True, text=True, cwd=ROOT)
-    assert r.returncode == 0, r.stdout + r.stderr
+    # 37.2：launcher --check 会如实拒绝旧基线（输入哈希失效）
+    assert r.returncode != 0 and "sha256" in (r.stdout + r.stderr), r.stdout + r.stderr
     env = dict(os.environ, OUT="runs/_baseline_dry_run", SEED="1", STOP_DECISIONS="1000000",
                HSBRSIM_FORCE_UPGRADE="1", HSBG_TIER_UPGRADE_DISCOUNT="5")
     # dry-run 不创建目录、不训练；继承来的 HSBRSIM_FORCE_UPGRADE=1 必须被白名单覆盖回 0

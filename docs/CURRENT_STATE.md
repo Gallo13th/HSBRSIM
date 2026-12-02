@@ -194,6 +194,21 @@ runs/az_stage300m_b13_base.pt                      （来源无记录）
 
 ## 7. 门禁现状
 
+> **37.2 更新（2026-12-02）**：cargo 全绿（60 targets / 1269 passed / 0 failed / 2 ignored），
+> TavernBench 26/26，池覆盖守卫通过（3 张 design gap 白名单：Treasure 902/966 跨局快照、
+> Holmes 910 猜测 UI）。pytest 在 37.2 数据迁移后收敛到「暂停前已知失败 ∪ OOM ∪ 新登记项」，
+> 详见下表；`verify_all` 的 python_tests 仍因这些已知项返回非零（与 2026-11-28 相同口径）。
+
+| 37.2 后的 pytest 已知失败 | 项数 | 原因 |
+|---|---:|---|
+| test_sandbox_* | 9 | 暂停前已知（沙盒模块行为断言，非引擎主路径） |
+| test_human_arena_ui/undo/v2 | 6 | 暂停前已知（断言旧 HTML 文本） |
+| test_az_ppo（roundtrip） | 1 | 暂停前已知（PPOConfig 重建） |
+| test_ceiling_aux | 1 | 暂停前已知（1 维 vs 4 维头） |
+| test_eval_aggregate / test_panel_sharded | 5 | 共享卡 OOM（换空闲卡可过） |
+| **合计** | **22–23（一次全量实测 23）** | 37.2 迁移完成后**无新增失败**（37.0.2 人类库/下标/comp 数据已迁移） |
+
+
 | 项 | 现状 |
 |---|---|
 | `cargo test --release --no-fail-fast -p hsbg-engine` | 0 项失败（`f141946` 之后引擎没有改动） |

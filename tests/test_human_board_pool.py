@@ -30,13 +30,24 @@ hsbg_engine = pytest.importorskip(
 HB = pytest.importorskip("hsbg.az.train.human_board_pool",
                          reason="hsbg.az.train.human_board_pool 不可用")
 
+
+
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    for _row in _json.loads(hsbg_engine.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
 ROOT = Path(__file__).resolve().parents[1]
 REAL_JSONL = ROOT / "data" / "real_library" / "library_real_degraded.jsonl"
 N_PLAYERS = 8
 
 #: 真实卡表里确定是 minion 的两张卡（bg 数据 37.0.0）。
-CARD_A = 824
-CARD_B = 992
+
+CARD_A = _cid("BG28_300")
+CARD_B = _cid("BG29_611")
 
 #: 允许出现的引擎拒绝原因（都是「该座位本回合不可注入」的正常情况）。
 EXPECTED_REJECTS = {"already_ended", "pending_choice", "not_alive", "dying"}
@@ -239,7 +250,7 @@ def test_board_filtering_counts_and_drops(tmp_path: Path):
                 assert a >= 0 and h >= 1
     # 坏行（非 JSON）单独计数，不影响其它行。
     p2 = tmp_path / "bad.jsonl"
-    p2.write_text('{"turn": 3, "board": [{"card": 824, "atk": 1, "hp": 1}]}\n{not json\n',
+    p2.write_text('{"turn": 3, "board": [{"card": %d, "atk": 1, "hp": 1}]}\n{not json\n' % CARD_A,
                   encoding="utf-8")
     pool2 = HB.HumanBoardPool(str(p2))
     assert pool2.bad_lines == 1 and pool2.kept == 1

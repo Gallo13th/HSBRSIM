@@ -32,6 +32,16 @@ pytest.importorskip("hsbg_engine", reason="hsbg_engine 未安装")
 torch = pytest.importorskip("torch", reason="torch 未安装")
 import hsbg_engine as E  # noqa: E402
 
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    for _row in _json.loads(E.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
+
+
 from hsbg.az.train import human_board_pool as HB  # noqa: E402
 from hsbg.az.train import learner_strength as LS  # noqa: E402
 from hsbg.az.train import parallel_collect as PC  # noqa: E402
@@ -43,7 +53,7 @@ from hsbg.az.train.runlog import aggregate_injection, slim_collect  # noqa: E402
 
 CAP_ENV = "HSBRSIM_HUMAN_BOARD_CAP_JSON"
 #: 真实卡表里确定是 minion 的两张卡（与 tests/test_human_board_pool.py 相同）。
-CARD_A, CARD_B = 824, 992
+CARD_A, CARD_B = _cid("BG28_300"), _cid("BG29_611")
 MULTS = LS.DEFAULT_SEAT_MULTIPLIERS
 #: inject_turn 在目标强度模式下的三个新参数。
 NEW_KWARGS = ("strength_table", "strength_factor", "seat_multipliers", "resolve_pending")

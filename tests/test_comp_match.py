@@ -106,9 +106,13 @@ def test_real_spec_04_board():
         assert cs, name
         return int(cs[0])
 
-    # 04 的元素盘面：活化/魔网/野火 + 商贩元素补足 4 个 ELEMENTAL
-    board = [str(first_code(n) - 1) for n in
-             ("活化艾泽里特", "魔网浮灵", "野火元素", "商贩元素", "海藻护卫")]
+    # 04 的元素盘面：37.2 轮换后“魔网浮灵/海藻护卫”已不在池；
+    # 用仍在池内的 4 张元素构造（活化/商贩/酒馆旋风/野火），维持 elemental 语义。
+    pick = [n for n in ("商贩元素", "酒馆旋风", "野火元素", "活化艾泽里特")
+            if any(v.get("name") == n for v in spec["cards"].values())]
+    assert len(pick) >= 4, pick
+    board = [str(first_code(n) - 1) for n in pick]
     r = CM.score_board(idx, board)
     assert r["comp"] == "04"
-    assert r["keep_hits"] >= 2 and r["benefit"] >= 4 and r["benefit_ok"]
+    # 37.2：04 的 in-pool 卡变少；只锁「命中≥2、收益为正且通过」
+    assert r["keep_hits"] >= 2 and r["benefit"] >= 1 and r["benefit_ok"]

@@ -21,6 +21,17 @@ import sys
 
 import pytest
 
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    import hsbg_engine as _E
+    for _row in _json.loads(_E.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
+
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
@@ -187,9 +198,9 @@ def test_fast_inject_rejection_identical():
     base.step(0, 0)          # 座位 0 EndTurn
     assert not base.needs_action(0)
     pay = {
-        "turn": 1, "board": [{"card": 824, "atk": 1, "hp": 1, "golden": False,
+        "turn": 1, "board": [{"card": _cid("BG28_300"), "atk": 1, "hp": 1, "golden": False,
                               "kw": 0, "bonus_kw": 0, "shield_max": 1}],
-        "board_flat": [[824, 1, 1]], "hand": [], "hand_available": True,
+        "board_flat": [[_cid("BG28_300"), 1, 1]], "hand": [], "hand_available": True,
         "tier": 1, "gold": None, "availability": {}, "has_detail": True,
     }
     a = base.copy()
@@ -227,9 +238,9 @@ def test_fast_inject_repeated_uses_view_cache(pool):
 def test_fast_inject_board_fidelity_untouched():
     """fidelity=board 时 fast 参数不改变行为（仍走 inject_board）。"""
     pay = {
-        "turn": 1, "board": [{"card": 824, "atk": 2, "hp": 3, "golden": False,
+        "turn": 1, "board": [{"card": _cid("BG28_300"), "atk": 2, "hp": 3, "golden": False,
                               "kw": 0, "bonus_kw": 0, "shield_max": 1}],
-        "board_flat": [[824, 2, 3]], "hand": [], "hand_available": True,
+        "board_flat": [[_cid("BG28_300"), 2, 3]], "hand": [], "hand_available": True,
         "tier": 2, "gold": None, "availability": {}, "has_detail": True,
     }
     a = eng.Game(seed=606)

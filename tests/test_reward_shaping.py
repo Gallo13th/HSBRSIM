@@ -23,6 +23,17 @@ import sys
 import numpy as np
 import pytest
 
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    import hsbg_engine as _E
+    for _row in _json.loads(_E.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
+
+
 from hsbg.az.train.common import (N_ACTIONS, OBS_CARDS, OBS_FLOATS,
                                   utility_from_rank)
 from hsbg.az.train.ppo import (CollectConfig, build_batch_from_arrays,
@@ -171,7 +182,7 @@ def _engine_game_with_board():
         if game.is_over():
             break
         if game.needs_action(0):
-            res = game.inject_board(0, [[824, 7, 9], [1641, 12, 3]], tier=5)
+            res = game.inject_board(0, [[_cid("BG28_300"), 7, 9], [_cid("BG32_236_G"), 12, 3]], tier=5)
             if bool(res.get("applied")):
                 applied = True
                 break

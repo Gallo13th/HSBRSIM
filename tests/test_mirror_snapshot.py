@@ -207,6 +207,7 @@ def test_eid_unique_after_injection():
     cleans = clean_seats(g)
     assert len(cleans) >= 3
     targets = cleans[:3]
+    pre_eids = set(global_eids(g))
     snaps, src_eids = [], set()
     used_sources = set()
     for target in targets:
@@ -227,7 +228,9 @@ def test_eid_unique_after_injection():
     # 新实体的 EID 必须重新分配（不能复用源帧的 EID）
     for target, _ in snaps:
         got = {int(m["eid"]) for m in seat_json(g, target)["board"]}
-        assert got and not (got & src_eids), "注入实体必须用 alloc_eid 重新分配"
+        # EID 是局内编号：跨局源帧的 eid 与本局数值重合是合法的；
+        # 真正的要求是「注入实体用本局 alloc_eid 重新分配」= 不与注入前本局 eid 冲突。
+        assert got and not (got & pre_eids), "注入实体必须用本局 alloc_eid 重新分配"
     assert g.invariant_violations() == []
 
 

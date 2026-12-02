@@ -21,7 +21,18 @@ import random
 
 import pytest
 
+
 hsbg_engine = pytest.importorskip("hsbg_engine")
+
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    import hsbg_engine as _E
+    for _row in _json.loads(_E.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
 
 from hsbg.az.train import human_obs_full as HOF  # noqa: E402
 from hsbg.az.train.human_board_pool import (  # noqa: E402
@@ -58,9 +69,9 @@ def live_game(seed: int = 7, turns: int = 1) -> "hsbg_engine.Game":
 def _payload(**kw):
     base = {
         "schema": "hsbg.human_state_quasi_full", "schema_version": 1, "turn": 1,
-        "board": [{"card": 1389, "atk": 3, "hp": 4, "golden": False, "kw": 0,
+        "board": [{"card": _cid("BG31_803"), "atk": 3, "hp": 4, "golden": False, "kw": 0,
                    "bonus_kw": 0, "shield_max": 1}],
-        "board_flat": [[1389, 3, 4]],
+        "board_flat": [[_cid("BG31_803"), 3, 4]],
         "hand": [], "hand_available": False, "tier": None, "gold": None,
         "availability": {}, "has_detail": True,
     }
@@ -189,9 +200,9 @@ def test_board_only_library_degrades_gracefully():
 
 def test_board_fidelity_is_bit_identical_to_inject_board():
     pay = _payload(
-        board=[{"card": 1389, "atk": 3, "hp": 4, "golden": False, "kw": 0,
+        board=[{"card": _cid("BG31_803"), "atk": 3, "hp": 4, "golden": False, "kw": 0,
                 "bonus_kw": 0, "shield_max": 1}],
-        board_flat=[[1389, 3, 4]],
+        board_flat=[[_cid("BG31_803"), 3, 4]],
         tier=4,
     )
     g1 = live_game(seed=21)

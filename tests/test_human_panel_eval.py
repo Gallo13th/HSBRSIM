@@ -56,6 +56,24 @@ def _subprocess_env() -> dict:
     return env
 
 
+
+def _checkpoint_matches_engine() -> bool:
+    """37.2：SOTA checkpoint 还是 3983/3984 卡；未按 index_map remap 前不能加载（M5）。"""
+    try:
+        import torch
+        import hsbg_engine as E
+        ck = torch.load(CKPT, map_location="cpu", weights_only=True)
+        sd = ck.get("state_dict") if isinstance(ck, dict) else None
+        if not isinstance(sd, dict):
+            return False
+        for k, v in sd.items():
+            if "card" in k and hasattr(v, "shape") and len(v.shape) >= 1:
+                if "weight" in k or "static" in k or "text" in k:
+                    return int(v.shape[0]) == int(E.N_CARDS)
+        return False
+    except Exception:  # noqa: BLE001
+        return False
+
 def _run_panel(tmp_path: Path, quantile: str, *, baseline_bot: int = 0,
                seed_base: int = 100000, games: int = 8,
                bootstrap: int = 200) -> dict:
@@ -63,6 +81,8 @@ def _run_panel(tmp_path: Path, quantile: str, *, baseline_bot: int = 0,
     pytest.importorskip("hsbg_engine", reason="hsbg_engine 未安装")
     if not CKPT.is_file():
         pytest.skip(f"checkpoint 不存在: {CKPT}")
+    if not _checkpoint_matches_engine():
+        pytest.skip("37.2：SOTA checkpoint 仍是 3984 卡；需先按 index_map remap（M5）")
     if not REAL_JSONL.is_file():
         pytest.skip("真实人类战团库不存在")
     out = tmp_path / f"human_{quantile}_{baseline_bot}.json"

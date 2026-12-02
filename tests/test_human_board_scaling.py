@@ -30,10 +30,20 @@ hsbg_engine = pytest.importorskip(
 HB = pytest.importorskip("hsbg.az.train.human_board_pool",
                          reason="hsbg.az.train.human_board_pool 不可用")
 
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    for _row in _json.loads(hsbg_engine.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
+
 N_PLAYERS = 8
-#: 真实卡表里确定是 minion 的两张卡（与 tests/test_human_board_pool.py 相同）。
-CARD_A = 824
-CARD_B = 992
+#: 37.2 卡表里两个 minion（用 id 查下标，不写死）。
+
+CARD_A = _cid("BG28_300")
+CARD_B = _cid("BG29_611")
 
 
 # ────────────────────────── 1. 缩放函数 ──────────────────────────

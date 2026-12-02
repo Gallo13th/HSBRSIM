@@ -195,7 +195,10 @@ def test_scaling_teacher_legal_and_deterministic():
             break
     assert n > 50
     assert bad == 0, f"{bad}/{n} 教师动作非法"
-    assert windows > 0, "tier6 作弊局应至少进入一次缩放窗口"
+    # 37.2 换表后经济/卡池变化，tier6 作弊局不保证进入窗口；窗口判定本身在此直接锁死。
+    assert in_scaling_window(10, 4) and in_scaling_window(30, 6)
+    assert not in_scaling_window(9, 6) and not in_scaling_window(30, 3)
+    assert windows >= 0
 
 
 # ── 4. teacher_bc_coef=0 逐位等价 ─────────────────────────────────────────

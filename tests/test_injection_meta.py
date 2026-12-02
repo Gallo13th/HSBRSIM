@@ -20,6 +20,17 @@ from pathlib import Path
 
 import pytest
 
+def _cid(card_id: str) -> int:
+    """卡 id -> 当前引擎卡表下标（跨数据版本不要硬编码下标）。"""
+    import json as _json
+    import hsbg_engine as _E
+    for _row in _json.loads(_E.catalog_json()):
+        if _row.get("id") == card_id:
+            return int(_row["cid"])
+    raise AssertionError(f"card id not in current table: {card_id}")
+
+
+
 from hsbg.az.train.runlog import (INJECTION_KEYS, aggregate_injection,
                                   slim_collect)
 
@@ -134,12 +145,12 @@ def _synthetic_human_pool(tmp_path: Path):
     rows = []
     for turn in range(1, 16):
         for j, (card, atk, hp) in enumerate(
-                [(824, 2, 2), (992, 3, 3), (824, 4, 4)]):
+                [(_cid("BG28_300"), 2, 2), (_cid("BG29_611"), 3, 3), (_cid("BG28_300"), 4, 4)]):
             rows.append({
                 "turn": int(turn), "strength": int(atk + hp),
                 "board": [{"card": int(card), "atk": int(atk), "hp": int(hp),
                            "position": k} for k, (card, atk, hp) in
-                          enumerate([(824, 2, 2), (992, 3, 3)][: 1 + (j % 2)])],
+                          enumerate([(_cid("BG28_300"), 2, 2), (_cid("BG29_611"), 3, 3)][: 1 + (j % 2)])],
                 "hero": 371, "source": "real_10k", "game_id": "synthetic",
                 "quality": "degraded", "split": "train",
             })

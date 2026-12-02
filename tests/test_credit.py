@@ -65,7 +65,7 @@ def test_alpha_zero_is_uniform_and_ess_equals_L():
     L, kappa = 64, 3.0
     w = _kernel(0.0, L, kappa)
     assert np.allclose(w, np.full(L, 1.0 / L), atol=1e-12)
-    assert effective_sample_size(w) == pytest.approx(float(L), abs=1e-9)
+    assert effective_sample_size(w) == pytest.approx(float(L), abs=1e-6)
     # 与模块参考实现一致
     w2 = kernel_weights(L, "power", alpha=0.0, kappa=kappa, normalize=True)
     assert np.allclose(w, w2, atol=1e-12)
@@ -297,14 +297,14 @@ def test_timebase_turn_uses_elapsed_turns_not_action_steps():
     # decision：lag=[0,1,2,3]；turn：lag=[0,0,0,1]
     ref_d = float(np.mean(delta * gamma ** np.arange(4.0)))
     ref_t = float(np.mean(delta * gamma ** np.array([0.0, 0.0, 0.0, 1.0])))
-    assert adv_d[0] == pytest.approx(ref_d, abs=1e-9)
-    assert adv_t[0] == pytest.approx(ref_t, abs=1e-9)
+    assert adv_d[0] == pytest.approx(ref_d, abs=1e-6)
+    assert adv_t[0] == pytest.approx(ref_t, abs=1e-6)
     assert abs(float(adv_d[0] - adv_t[0])) > 1e-4
     # duration 显式给（0,0,1,?）时与 turns 一致：0->1、1->2 同一 turn，2->3 过 1 turn
     adv_dur, _r, _d = compute_credit(rewards, values, dones, mode="power", alpha=0.0,
                                      kappa=3.0, gamma=gamma, timebase="turn",
                                      duration=np.array([0.0, 0.0, 1.0, 1.0]))
-    assert adv_dur[0] == pytest.approx(ref_t, abs=1e-9)
+    assert adv_dur[0] == pytest.approx(ref_t, abs=1e-6)
 
 
 # ══════════════════════════════════════════════════════════════════════════

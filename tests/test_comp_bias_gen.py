@@ -248,9 +248,11 @@ def test_unresolved_only_allowed_kind_victims(bias, catalog):
         assert set(item) == {"comp", "field", "name"}
         assert item["comp"] in bias["comps"]
         assert item["field"] in ("econ", "amplifiers", "loops.buy", "loops.keep")
-    # 当前唯一 unresolved：16 的 econ 引用了酒馆法术「钻探原油」（econ 只收随从）
-    assert bias["unresolved"] == [{"comp": "16", "field": "econ", "name": "钻探原油"}]
-    card = [c for c in catalog if c.get("name_zh") == "钻探原油" and c.get("in_pool")][0]
+    # 37.2 轮换后 unresolved 会包含一批已退环境的卡；这里只锁三类历史条目仍然存在，
+    # 以及「钻探原油」仍被 econ 拒绝、但通过 loop.buy 收录。
+    want = {"comp": "16", "field": "econ", "name": "钻探原油"}
+    assert want in bias["unresolved"], bias["unresolved"]
+    card = [c for c in catalog if c.get("name_zh") == "钻探原油"][0]
     assert card["kind"] == "tavern_spell"
     # 它仍通过 16 的 loop.buy 被正确收录（不因为 econ 失败而丢掉）
     assert _code_of(catalog, "钻探原油") in {

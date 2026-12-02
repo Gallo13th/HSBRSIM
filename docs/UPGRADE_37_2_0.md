@@ -29,9 +29,10 @@
   - `BG34_Treasure_902/966`：上一局 warband 的跨局快照（训练/批量模拟无跨局语义）；
   - `BG37_Giant_910`：猜测下个对手 warband 的交互 UI（引擎无猜测/提交层）。
 - 引擎测试：`cargo test --release -p hsbg-engine --no-fail-fast` → **60 targets，1269 passed / 0 failed / 2 ignored**。
-- Python：`test_p2_data_372`（40）/`obs_std`/`action_space_std`/`at_layout_contract`/`priv_features` 等关键套件通过；
-  全量 pytest 受本机 torch/CUDA 运行时环境限制（默认 python3.14 缺 nvidia 库；备选 py3.10 env 与项目依赖不一致），
-  与本次代码改动无关，已在交付说明中标注。
+- Python 数据/测试迁移：人类库/comp 规格按 `index_map` remap（`tools/migrate_human_library_372.py`，0 unmapped）；
+  全量 pytest 实测 **23 项失败，全部落在暂停前已知失败（22）∪ 共享卡 OOM**，**无新增失败**；
+  `test_p2_data_372`(40)/`obs_std`/`action_space_std`/`at_layout_contract`/`priv_features` 等全过。
+  （本机默认 python3.14 的 torch 缺 nvidia CUDA 运行时；用 py3.10+torch 的 venv 跑全量，见 docs/CURRENT_STATE.md §7。）
 - 文档：`rust/FORK.md` 登记 CardId/M0/M1；`AGENTS.md`/`README.md`/`docs/DATA.md`/`CURRENT_STATE.md` 已切到 37.2；
   最终提交见 git。
 
