@@ -286,9 +286,9 @@ impl PyGame {
 
     /// 注入「上一局对战」的战队快照（跨局状态；Timewarped Thief / Master Thief 用）。
     ///
-    /// `entries` = `[[card:int, atk:int, hp:int, kw:int], ...]`（card 为当前卡表 cid；
-    /// 传空列表等于清空）。训练默认空；连续对局/人类环境在开局前调用。
-    fn set_last_warband(&mut self, entries: &Bound<'_, PyAny>) -> PyResult<()> {
+    /// `seat` 为 0..n 的座位号；`entries` = `[[card:int, atk:int, hp:int, kw:int], ...]`
+    /// （card 为当前卡表 cid；传空列表等于清空）。训练默认空；连续对局/人类环境在开局前调用。
+    fn set_last_warband(&mut self, seat: usize, entries: &Bound<'_, PyAny>) -> PyResult<()> {
         let mut items: Vec<(hsbg_engine::cards::CardId, i32, i32, u32)> = Vec::new();
         for item in entries.try_iter()? {
             let item = item?;
@@ -305,7 +305,7 @@ impl PyGame {
                 seq[3] as u32,
             ));
         }
-        self.g.set_last_warband(&items);
+        self.g.set_last_warband(seat, &items);
         Ok(())
     }
 

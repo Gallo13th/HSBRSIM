@@ -70,7 +70,7 @@ fn timewarped_thief_without_last_warband_is_a_noop() {
 #[test]
 fn master_thief_discovers_from_injected_last_warband_keeping_stats_and_keywords() {
     let mut g = game(370202);
-    g.set_last_warband(&[
+    g.set_last_warband(0, &[
         (cid("BG25_001"), 7, 9, Kw::TAUNT.0),
         (cid("BG19_010"), 3, 2, Kw::REBORN.0),
     ]);
@@ -94,7 +94,7 @@ fn master_thief_discovers_from_injected_last_warband_keeping_stats_and_keywords(
 #[test]
 fn thief_sets_discovered_stats_to_twenty_twenty() {
     let mut g = game(370203);
-    g.set_last_warband(&[(cid("BG25_001"), 1, 2, Kw::DIVINE_SHIELD.0)]);
+    g.set_last_warband(0, &[(cid("BG25_001"), 1, 2, Kw::DIVINE_SHIELD.0)]);
     give(&mut g, "BG34_Treasure_966");
     play_first(&mut g, "BG34_Treasure_966");
     let opts = discover_options(&g);

@@ -34,7 +34,10 @@ fn pick_distinct(c: &mut Ctx, cards: Vec<CardId>, n: usize) -> Vec<CardId> {
 /// 跨局快照由环境通过 `Game.set_last_warband` 注入；默认空（训练）时无目标、不发生任何事。
 /// `set_stats = Some((a,h))` 时把选项的属性改为固定值（Thief: 20/20），关键词仍保留。
 fn timewarped_thief(c: &mut Ctx, me: Me, set_stats: Option<(i32, i32)>) {
-    let entries: Vec<crate::state::LastWarbandEntry> = c.g.last_warband.clone();
+    let entries: Vec<crate::state::LastWarbandEntry> = c
+        .player_ref(me.side)
+        .map(|p| p.last_warband.clone())
+        .unwrap_or_default();
     if entries.is_empty() {
         return;
     }

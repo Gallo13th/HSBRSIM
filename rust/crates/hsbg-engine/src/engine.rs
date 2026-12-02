@@ -114,10 +114,7 @@ pub struct Game {
     /// context, regardless of how many effects subsequently hit that same guard.
     #[serde(default, skip_serializing_if = "diagnostic_is_zero")]
     pub truncated_recruit_contexts: u32,
-    /// 上一局对战结束时的战队快照（跨局状态；训练默认空，由环境注入）。
-    /// 见 `state::LastWarbandEntry` 与 `Game::set_last_warband`。
-    #[serde(default)]
-    pub last_warband: Vec<crate::state::LastWarbandEntry>,
+
     /// A driver failure, distinct from normal game over / max-turn rankings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_reason: Option<StoppedReason>,
@@ -177,17 +174,21 @@ impl Game {
         &self.uidx
     }
 
-    /// 注入「上一局战队」快照（跨局状态）。训练默认空；人类/连续对局环境在开局前调用。
-    pub fn set_last_warband(&mut self, entries: &[(CardId, i32, i32, u32)]) {
-        self.last_warband = entries
-            .iter()
-            .map(|&(card, atk, hp, kw)| crate::state::LastWarbandEntry { card, atk, hp, kw })
-            .collect();
+    /// 按座位注入「上一局战队」快照（跨局状态）。训练默认空；连续对局/人类环境在开局前调用。
+    pub fn set_last_warband(&mut self, seat: PlayerId, entries: &[(CardId, i32, i32, u32)]) {
+        if let Some(p) = self.players.get_mut(seat) {
+            p.last_warband = entries
+                .iter()
+                .map(|&(card, atk, hp, kw)| crate::state::LastWarbandEntry { card, atk, hp, kw })
+                .collect();
+        }
     }
 
-    /// 清空「上一局战队」快照。
-    pub fn clear_last_warband(&mut self) {
-        self.last_warband.clear();
+    /// 清空某座位的「上一局战队」快照。
+    pub fn clear_last_warband(&mut self, seat: PlayerId) {
+        if let Some(p) = self.players.get_mut(seat) {
+            p.last_warband.clear();
+        }
     }
 
     pub fn log(&mut self, f: impl FnOnce() -> String) {

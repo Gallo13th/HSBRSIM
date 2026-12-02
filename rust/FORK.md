@@ -278,9 +278,10 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
 
 ### 37.2 跨局/隐藏信息类卡（引擎扩展，2026-12-02）
 
-- **跨局战队快照 API**：`Game.last_warband: Vec<LastWarbandEntry>`（serde default；`LastWarbandEntry{card,atk,hp,kw}`）、
-  `Game::set_last_warband(&[(CardId,atk,hp,kw)])` / `clear_last_warband()`，Python `Game.set_last_warband(entries)`。
-  引擎本身不产生「上一局」语义，由模拟环境在开局前注入（**训练默认空**）。
+- **跨局战队快照 API**：`Player.last_warband: Vec<LastWarbandEntry>`（每个座位各自一条；serde default；
+  `LastWarbandEntry{card,atk,hp,kw}`）、`Game::set_last_warband(seat, &[(CardId,atk,hp,kw)])` /
+  `clear_last_warband(seat)`，Python `Game.set_last_warband(seat, entries)`。
+  引擎本身不产生「上一局」语义，由模拟环境在开局前按座位注入（**训练默认空**）。
   `BG34_Treasure_902/966`（Timewarped Master Thief / Thief）用它做 Discover：空快照时显式 no-op。
 - **猜测交互**：`BG37_Giant_910`（Timewarped Holmes）Activate(0)：选项 = 下个对手**上一次可见**战队的至多 3 张卡；
   `Script::discover_pick` 在结算时检查所选卡是否仍在该对手**当前**战队，命中才获得复制（否则消耗）。

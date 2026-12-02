@@ -396,8 +396,8 @@ def test_observe_privileged_hand_cost_is_the_card_table_cost():
 def test_set_last_warband_roundtrips_through_state_json():
     """37.2 跨局状态：Game.set_last_warband 注入的上一局战队会被 state_json 保存。"""
     g = hsbg_engine.Game(seed=3702)
-    g.set_last_warband([[0, 1, 2, 0], [1, 3, 4, 0]])
+    g.set_last_warband(0, [[0, 1, 2, 0], [1, 3, 4, 0]])
     st = json.loads(g.state_json())
-    assert [e["card"] for e in st["last_warband"]] == [0, 1]
-    assert st["last_warband"][0]["atk"] == 1
-    assert st["last_warband"][1]["hp"] == 4
+    assert [e["card"] for e in st["players"][0]["last_warband"]] == [0, 1]
+    assert st["players"][0]["last_warband"][0]["atk"] == 1
+    assert st["players"][0]["last_warband"][1]["hp"] == 4

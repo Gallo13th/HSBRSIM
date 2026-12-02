@@ -1072,6 +1072,9 @@ pub struct Player {
     pub next_opponent: Option<PlayerId>,
     #[serde(default)]
     pub next_is_ghost: bool,
+    /// 上一局对战结束时的战队快照（跨局状态，由环境按座位注入；默认空）。
+    #[serde(default)]
+    pub last_warband: Vec<LastWarbandEntry>,
     /// Board at the end of the last recruit phase (ghost snapshot / scouting).
     pub last_board: Vec<Minion>,
     /// The warband this player took into the most recent *completed* combat round.
@@ -1225,6 +1228,7 @@ impl Player {
             recent_opponents: Vec::new(),
             next_opponent: None,
             next_is_ghost: false,
+            last_warband: Vec::new(),
             last_board: Vec::new(),
             seen_board: Vec::new(),
             scouted: Vec::new(),
