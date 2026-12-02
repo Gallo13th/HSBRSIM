@@ -23,6 +23,10 @@ use crate::state::ShopSlot;
 
 const KNOCKOFF: &str = "BG30_802";
 const WONDROUS: &str = "BG24_Reward_313";
+/// 37.2 Timewarped Wisdomball: "Your Refreshes this turn will occasionally be helpful."
+/// No official probability exists; use 50% per Refresh of the turn it was cast (same as
+/// Wondrous Wisdomball's steady-state rule).
+const WISDOMBALL: &str = "BG37_Giant_887";
 const CHROMIE: &str = "TB_BaconShop_HERO_57_Buddy";
 const PAGE: usize = 7;
 const UTILITY_PAGE: [&str; 7] = [
@@ -51,6 +55,11 @@ const OUTCOMES: [(u8, u64); 11] = [
 
 /// Whether this Refresh is helpful; uses up the source that made it so.
 fn take_source(c: &mut Ctx, side: Side) -> bool {
+    // 37.2 Timewarped Wisdomball: armed for the current turn, then rolls per Refresh.
+    let wis = cid(WISDOMBALL);
+    if c.card_data(side, wis) > 0 && c.card_data(side, wis) == c.g.turn as i32 {
+        return c.g.rng.below(100) < 50;
+    }
     let knockoff = cid(KNOCKOFF);
     let left = c.card_data(side, knockoff);
     if left > 0 {
@@ -74,6 +83,12 @@ fn take_source(c: &mut Ctx, side: Side) -> bool {
         return c.g.rng.below(2) == 0;
     }
     false
+}
+
+/// Arm Timewarped Wisdomball for the rest of this turn (50% per Refresh; no official number).
+pub fn arm_helpful_turn(c: &mut Ctx, side: Side) {
+    let turn = c.g.turn as i32;
+    c.set_card_data(side, cid(WISDOMBALL), turn);
 }
 
 /// Remove the Tavern's minions (or every card), returning pool copies.

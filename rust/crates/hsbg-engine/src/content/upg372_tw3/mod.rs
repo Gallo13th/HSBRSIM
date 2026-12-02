@@ -2,8 +2,8 @@
 //!
 //! 名单来源：`cargo test --release -p hsbg-engine --test upg372_pool_guard -- --ignored` 的
 //! `missing timewarp:` 段，去掉 `upg372_tw`（81 张新 Timewarped，env-372）与 `upg372_tw2`
-//! （旧池缺口，data-372）已在做的卡后剩下的 23 张。本文件先实现其中行为可独立实现的 7 张；
-//! 其余 16 张在文件末尾逐条列 BLOCKED 原因（不写空脚本，避免把未实现伪装成已实现）。
+//! （旧池缺口，data-372）已在做的卡后剩下的 23 张。本文件实现其中行为可独立实现的 8 张；
+//! 其余在文件末尾逐条列 BLOCKED 原因（不写空脚本，避免把未实现伪装成已实现）。
 //!
 //! 数据真值：`data/p2_372/cards_372.json`（普通 + 金色两行）；数值按现有 content 风格硬编码 +
 //! `me.g()`，金色值已对金色卡面核过。
@@ -165,6 +165,29 @@ fn tidecaller(c: &mut Ctx, me: Me) {
     }
 }
 
+
+/// Timewarped Recyclebot: when you sell this, get a Magnetic Satellite with this minion's Bonus
+/// Keywords and stats（金色：2 个）。`Ctx::last_sold()` 是 sell_minion 在移出棋盘前留下的快照。
+fn recyclebot(c: &mut Ctx, me: Me) {
+    let bonus = Kw::BONUS.iter().fold(Kw::NONE, |a, k| a.union(*k));
+    let Some((atk, hp, kw)) = c
+        .last_sold()
+        .map(|m| (m.atk, m.max_hp, Kw(m.kw.0 & bonus.0)))
+    else {
+        return;
+    };
+    for _ in 0..me.g() {
+        let mut sat = c.new_minion(me.side, cid(SATELLITE));
+        sat.set_stats(atk, hp);
+        for k in Kw::BONUS {
+            if kw.has(k) {
+                sat.give(k);
+            }
+        }
+        c.add_to_hand(me.side, Item::Minion(sat));
+    }
+}
+
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // Timewarped Goldrinn's Chosen: Deathrattle: cast Goldrinn's Blessing twice
@@ -265,34 +288,29 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
+        // Timewarped Recyclebot: when you sell this, get a Magnetic Satellite with this
+        // minion's Bonus Keywords and stats (golden: 2).
+        (
+            "BG37_Giant_170",
+            Script {
+                on_sell: Some(recyclebot),
+                ..E
+            },
+        ),
         // ---- BLOCKED（不注册；原因逐条列在这里，供 Lead/后续系统任务）---------------
+        // 已由其它批次实现、不在本文件：BG37_176 / BG37_Giant_233 / 523 / 525 / 825
+        // （upg372_tw，env-372）、BG34_Giant_317 / 678（upg372_tw2，data-372）。
+        //
         // BG34_Giant_008  "Two Tavern spells each turn cost (2) less. (2 left!)"：需要每回合
         //                  Tavern 法术价格规则钩子（spell_price / per-turn 计数），引擎无。
-        // BG34_Giant_317  "After this gains stats, also give the stats to the two left-most
-        //                  minions in your hand"：`on_stats` 回调没有本次增益的 delta（tw2 也
-        //                  标记为 unavailable）；需要 engine 提供 last-stat-gain。
         // BG34_Giant_601  "Start of Combat: Copy all friendly Rallies (except other
         //                  Stoneshells)"：需要把其他随从的 Rally 钩子复制到本随从上，引擎无
         //                  “复制 hook”抽象。
-        // BG34_Giant_678  "After you cast a Spellcraft spell from hand on a minion, also cast a
-        //                  permanent copy on this"：需要把任意 Spellcraft 法术效果“永久”作用到
-        //                  本随从上，无通用 helper。
-        // BG34_Giant_825  "Activate (0): Destroy another friendly minion to gain 'Deathrattle:
-        //                  Summon that minion' until next turn"：`give_temp_deathrattle` 只接
-        //                  卡 id，无法记住被献祭的那只随从；需要 temp-DR 携带实例。
-        // BG37_Giant_170  "When you sell this, get a Magnetic Satellite with this minion's Bonus
-        //                  Keywords and stats"：on_sell 在随从已移出棋盘后触发（Me 不带
-        //                  atk/hp/kw），Sold 事件也只有 atk/hp 无关键字。
         // BG37_Giant_231  AURA "Tavern spells that give stats cost (1) less"：价格规则，需 src。
-        // BG37_Giant_233  AURA "Tier 2 以下酒馆随从改为 Bounty"：商店填充替换规则，需 src。
         // BG37_Giant_307  "get a random Chromadrake and trigger its Battlecry"：引擎只能
         //                  trigger 棋盘上随从的 Battlecry（trigger_battlecry_ext 读 minion()），
         //                  无法触发刚入手牌的 Battlecry。
         // BG37_Giant_402  AURA "Battlecry minions in the Tavern cost (1) less"：价格规则，需 src。
-        // BG37_Giant_523  AURA "Has +4/+4 for each card you've discarded this game (wherever this
-        //                  is)"：随从自身本局 AURA 必须由 engine::bonus_of 按 card id 应用。
-        // BG37_Giant_525  "Whenever you discard a minion, gain its Bonus Keywords and stats"：
-        //                  `Event::Discarded` 只带 card，不带被弃实例的 stats/keywords。
         // BG37_Giant_910  "Activate (0): Guess which minion is in your next opponent's warband"：
         //                  需要猜测/提交 UI，引擎无该交互。
         // BG34_Treasure_902 / _966  "Discover a minion from your warband last game"：跨局

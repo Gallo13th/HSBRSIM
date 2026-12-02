@@ -421,7 +421,10 @@ fn automaton_counter_scales_other_automatons() {
     let card = cid("BG_TTN_401");
     let mut g = game(52);
     let e1 = g
-        .with_recruit(0, |c| c.summon(0, 0, c.new_minion(0, card)))
+        .with_recruit(0, |c| {
+            let m = c.new_minion(0, card);
+            c.summon(0, 0, m)
+        })
         .unwrap();
     let s1 = g.with_recruit(0, |c| {
         let m = c.minion(e1).unwrap();
@@ -429,7 +432,10 @@ fn automaton_counter_scales_other_automatons() {
     });
     assert_eq!(s1, (3, 4), "the first Automaton has no other copies");
     let e2 = g
-        .with_recruit(0, |c| c.summon(0, 0, c.new_minion(0, card)))
+        .with_recruit(0, |c| {
+            let m = c.new_minion(0, card);
+            c.summon(0, 0, m)
+        })
         .unwrap();
     let (a1, h1, a2, h2) = g.with_recruit(0, |c| {
         let x = c.minion(e1).unwrap();
@@ -488,7 +494,7 @@ fn tavern_tier_aura_applies_to_low_tier_tavern_minions() {
 #[test]
 fn dawn_of_the_infinite_locks_bought_cards_until_forty_five_gold() {
     let mut g = game(55);
-    g.with_recruit(0, |c| c.set_hero_power(0, cid("BG37_HERO_301p")));
+    g.with_recruit(0, |c| c.set_hero_power(0, 0, cid("BG37_HERO_301p")));
     assert_eq!(g.players[0].buy_lock_until_gold, 45, "on_attach arms the lock");
     g.players[0].shop.clear();
     let m = g.with_recruit(0, |c| c.new_minion(0, cid("BG36_345")));
@@ -501,19 +507,20 @@ fn dawn_of_the_infinite_locks_bought_cards_until_forty_five_gold() {
         (h.locked, h.held, h.held_gold)
     });
     assert!((locked > 0) && held, "the bought card is held");
-    assert_eq!(left, 45);
+    // The purchase's own cost counts toward the 45: price 3 => 42 left.
+    assert_eq!(left, 42);
     g.with_recruit(0, |c| {
         c.pay_gold(0, 5);
     });
-    assert_eq!(g.players[0].buy_lock_until_gold, 40);
+    assert_eq!(g.players[0].buy_lock_until_gold, 37);
     let left = g.with_recruit(0, |c| c.player_ref(0).unwrap().hand[0].held_gold);
-    assert_eq!(left, 40, "spending Gold counts down the lock");
+    assert_eq!(left, 37, "spending Gold counts down the lock");
 }
 
 #[test]
 fn strategic_edge_discovers_a_tier_raised_by_purchases() {
     let mut g = game(56);
-    g.with_recruit(0, |c| c.set_hero_power(0, cid("BG37_HERO_300p")));
+    g.with_recruit(0, |c| c.set_hero_power(0, 0, cid("BG37_HERO_300p")));
     g.players[0].gold = 10;
     g.players[0].stats.minions_bought_turn = 2;
     g.apply(0, Action::HeroPower(0)).unwrap();
@@ -525,4 +532,123 @@ fn strategic_edge_discovers_a_tier_raised_by_purchases() {
         let m = it.as_minion().expect("minion option");
         assert_eq!(m.tier, 3, "Tier 1 raised by two purchases");
     }
+}
+
+#[test]
+fn sell_snapshot_carries_stats_and_keywords() {
+    let mut g = game(57);
+    g.with_recruit(0, |c| {
+        let mut m = c.new_minion(0, cid("BG37_330t"));
+        m.set_stats(7, 9);
+        m.give(Kw::TAUNT);
+        c.boards[0].push(m);
+        c.sell_minion(0, 0);
+        let s = c.last_sold().expect("sell snapshot");
+        assert_eq!((s.atk, s.hp), (7, 9));
+        assert!(s.has(Kw::TAUNT), "Recyclebot can read the sold keywords");
+    });
+}
+
+#[test]
+fn concierge_and_future_fighter_static_price_rules() {
+    let mut g = game(58);
+    g.players[0].shop.clear();
+    // Concierge: Tavern spells that give stats cost (1) less; a Gold spell is unaffected.
+    let con = g.with_recruit(0, |c| c.new_minion(0, cid("BG37_Giant_231")));
+    let ce = con.eid;
+    g.with_recruit(0, |c| c.boards[0].push(con));
+    let stat_spell = cid("BG28_897");
+    assert_eq!(
+        g.spell_price(0, stat_spell),
+        (db().get(stat_spell).cost - 1).max(0)
+    );
+    assert_eq!(g.spell_price(0, cid("BG28_810")), db().get(cid("BG28_810")).cost);
+    let _ = ce;
+    // Future Fighter: Battlecry minions in the Tavern cost (1) less.
+    let card = first_card_of(|d| d.pools.minion && d.mech.has(Mech::BATTLECRY));
+    let m = g.with_recruit(0, |c| c.new_minion(0, card));
+    let eid = m.eid;
+    g.players[0].shop.push(ShopSlot::new(eid, Item::Minion(m)));
+    let before = g.slot_price(0, 0).unwrap().0;
+    let ff = g.with_recruit(0, |c| c.new_minion(0, cid("BG37_Giant_402")));
+    let fe = ff.eid;
+    g.with_recruit(0, |c| c.boards[0].push(ff));
+    assert_eq!(g.slot_price(0, 0).unwrap().0, (before - 1).max(0));
+    let _ = fe;
+}
+
+#[test]
+fn seer_arms_two_spell_discounts_and_consumes_one_per_buy() {
+    let mut g = game(59);
+    g.players[0].shop.clear();
+    g.with_recruit(0, |c| c.arm_spell_discount(0, 2, 2));
+    let spell = cid("BG28_810");
+    assert_eq!(g.spell_price(0, spell), (db().get(spell).cost - 2).max(0));
+    let m = g.with_recruit(0, |c| c.new_minion(0, cid("BG36_345")));
+    let meid = m.eid;
+    g.players[0].shop.push(ShopSlot::new(meid, Item::Minion(m)));
+    let sid = g.with_recruit(0, |c| c.g.alloc_eid());
+    g.players[0].shop.push(ShopSlot::new(sid, Item::spell(spell)));
+    g.players[0].gold = 10;
+    // index 1 is the spell; buy it: one of the two uses is consumed.
+    g.apply(0, Action::Buy(1)).unwrap();
+    assert_eq!(g.players[0].stats.spell_discount_uses, 1);
+    assert_eq!(g.spell_price(0, spell), (db().get(spell).cost - 2).max(0));
+}
+
+#[test]
+fn temp_summon_deathrattle_carries_payload() {
+    let mut g = game(60);
+    let (eid, token) = g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG36_345"));
+        let eid = m.eid;
+        c.boards[0].push(m);
+        c.give_temp_summon_deathrattle(eid, cid("BG37_330t"), 1, 7, 9, Kw::TAUNT);
+        c.destroy(eid);
+        c.resolve_deaths();
+        (eid, cid("BG37_330t"))
+    });
+    let _ = eid;
+    let summoned = g.with_recruit(0, |c| {
+        c.friendly(0)
+            .into_iter()
+            .filter_map(|e| c.minion(e))
+            .find(|m| db().normal_of(m.card) == token)
+            .map(|m| (m.atk, m.hp, m.has(Kw::TAUNT)))
+    });
+    assert_eq!(summoned, Some((7, 9, true)), "the copy keeps the destroyed stats/keywords");
+}
+
+#[test]
+fn stoneshell_copies_rallies_and_traverser_runs_a_battlecry() {
+    let mut g = game(61);
+    g.with_recruit(0, |c| {
+        let src = c.new_minion(0, cid("BG36_204")); // Rally: get a random Beast
+        let se = src.eid;
+        c.boards[0].push(src);
+        let dst = c.new_minion(0, cid("BG36_345"));
+        let de = dst.eid;
+        c.boards[0].push(dst);
+        assert!(!minion_has(c.minion(de).unwrap(), Hook::Rally));
+        c.copy_rally_from(de, se);
+        assert!(minion_has(c.minion(de).unwrap(), Hook::Rally));
+        // Traverser: run a card's Battlecry without leaving it on the board.
+        let hand = c.player_ref(0).unwrap().hand.len();
+        c.trigger_battlecry_of_card(0, cid("BG37_322"));
+        assert!(c.player_ref(0).unwrap().hand.len() > hand, "Battlecry gave a spell");
+    });
+}
+
+#[test]
+fn huhuran_helper_triggers_a_deathrattle_on_demand() {
+    let mut g = game(62);
+    g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG37_326")); // Deathrattle: get 2 Tavern Dish Bananas
+        let eid = m.eid;
+        c.boards[0].push(m);
+        assert!(minion_has(c.minion(eid).unwrap(), Hook::Deathrattle));
+        let hand = c.player_ref(0).unwrap().hand.len();
+        c.trigger_deathrattles_now(0, eid, 0);
+        assert!(c.player_ref(0).unwrap().hand.len() > hand, "the Deathrattle ran");
+    });
 }

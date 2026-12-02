@@ -36,6 +36,12 @@ pub enum ModKind {
 pub struct SummonDr {
     pub card: CardId,
     pub n: u8,
+    /// Stats/keywords the summoned bodies copy from the destroyed instance (0/NONE = printed).
+    pub atk: i32,
+    pub hp: i32,
+    pub kw: Kw,
+    /// Temporary ("until next turn") expires at this turn; 0 = permanent.
+    pub until: u32,
 }
 
 /// A minion instance (on a board, in a hand, or in the tavern).
@@ -144,6 +150,9 @@ pub struct Minion {
     /// Custom "Deathrattle: summon N copies of card" attached without an enchantment id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summon_dr: Vec<SummonDr>,
+    /// Rally abilities copied from other minions (BG34_Giant_601 Stoneshell).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gained_rally: Vec<CardId>,
     /// Stat change history for debugging / the UI (empty unless logging).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<StatMod>,
@@ -205,6 +214,7 @@ impl Minion {
             temp_dr: Vec::new(),
             temp_dr_until: 0,
             summon_dr: Vec::new(),
+            gained_rally: Vec::new(),
             mods: Vec::new(),
         }
     }
@@ -621,6 +631,11 @@ pub struct PlayerStats {
     /// Growing Ooze improvement steps (each discarded Ooze makes future ones +2/+1 bigger).
     #[serde(default)]
     pub growing_ooze_bonus: i32,
+    /// "The next N Tavern spells cost (amount) less this turn" (BG34_Giant_008 Seer).
+    #[serde(default)]
+    pub spell_discount_uses: i32,
+    #[serde(default)]
+    pub spell_discount_amount: i32,
     /// "Minions in the Tavern from Tier N and below have +a/+h this game" (BG35_152):
     /// (max tier, +atk, +hp); applies only to Tavern instances.
     #[serde(default)]

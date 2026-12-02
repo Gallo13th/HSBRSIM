@@ -5,12 +5,9 @@
 //! `BG37_Giant_880/882/885/886/887/889`。数据真值：`data/p2_372/cards_372.json`
 //! （Timewarped 法术没有金色形态，`_G` 不存在）。
 //!
-//! BLOCKED（等 engine helper；不注册半成品，避免把未实现伪装成已实现）：
-//! - `BG37_Giant_887` Timewarped Wisdomball"Your Refreshes this turn will occasionally be
-//!   helpful"：helpful 系统（`content/helpful.rs`）只从 Knockoff Wisdomball / Chromie /
-//!   Wondrous Wisdomball 三个来源取 `take_source`，且只在商店填充前（`shop_fixup`）替换；
-//!   需要一个"本回合每个刷新按钮有几率 helpful"的玩家级来源/公有 helper（并保证在
-//!   "after you Refresh" 之前生效）。纯卡脚本无法插进 `take_source`/`shop_fixup`。
+//! `BG37_Giant_887` Wisdomball："Your Refreshes this turn will occasionally be helpful"
+//! 走 engine 的 helpful 系统入口 `content::helpful::arm_helpful_turn`（本回合按 50%/刷新
+//! 命中，官方未给概率，沿用 Wondrous 的 50% 口径）。
 
 #![allow(unused_imports)]
 
@@ -159,6 +156,16 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 spell: Some(story),
                 spell_target: TargetSpec::Friendly,
+                ..E
+            },
+        ),
+        // Timewarped Wisdomball: arm the helpful-Refresh source for the rest of this turn.
+        (
+            "BG37_Giant_887",
+            Script {
+                spell: Some(|c, me, _| {
+                    super::helpful::arm_helpful_turn(c, me.side);
+                }),
                 ..E
             },
         ),

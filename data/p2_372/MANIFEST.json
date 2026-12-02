@@ -52,7 +52,7 @@
     "hsbrsim_timewarped": 505,
     "hsbrsim_card_zhcn": 4126,
     "old_cards": {
-      "path": "/home/data/users/gaoletian/projects/HSBRSIM/rust/crates/hsbg-engine/data/cards.json",
+      "path": "/tmp/at37/crates/taverngym/data/cards.json",
       "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
       "count": 3983
     },
@@ -2940,7 +2940,7 @@
     "schema": "hsbg.card_index_map.v1",
     "file": "index_map.json",
     "old": {
-      "path": "/home/data/users/gaoletian/projects/HSBRSIM/rust/crates/hsbg-engine/data/cards.json",
+      "path": "/tmp/at37/crates/taverngym/data/cards.json",
       "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
       "count": 3983
     },
@@ -2977,11 +2977,11 @@
   "script_ids": {
     "extracted": "AutoTavern src/content/*.rs 注册元组 + src/**/*.rs 的 cardid!/.id()",
     "counts": {
-      "registration": 1302,
-      "registration_const": 23,
-      "cardid": 88,
+      "registration": 1271,
+      "registration_const": 20,
+      "cardid": 87,
       "db_id": 35,
-      "union": 1330
+      "union": 1296
     },
     "missing": [],
     "unresolved_const_idents": []
@@ -3069,7 +3069,7 @@
         "BG25_013"
       ]
     },
-    "script_ids_checked": 1330,
+    "script_ids_checked": 1296,
     "script_ids_missing": [],
     "content_literals_missing": [],
     "duos_only_ids": [
@@ -3086,6 +3086,6 @@
   "outputs_sha256": {
     "card_zhcn_372.json": "4390fe92585c30910d46b118668d67ef2e317babe5221d81a65db26d9076b574",
     "cards_372.json": "e06dbc282763256d89e03abea86c4708847080fa659bfa705d209808d4f153cf",
-    "index_map.json": "aa6c74c5bb78a706c348e356be64c5044976bc577ae88bdf80af1fc8651f4fec"
+    "index_map.json": "1f59339305085cf865481e99abfa480ac1d7c340ccff70f6f5e54d499da6df17"
   }
 }

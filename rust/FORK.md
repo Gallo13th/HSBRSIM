@@ -212,3 +212,73 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   957 passed / 0 failed / 1 ignored（2026-12-02）。
 - 后续：data-372 的 p2_372 表落地后替换 `data/cards.json` 并重装；N_CARDS 约 4293 远小于
   2^28，无需再动 CardId。
+
+## 2026-12-02 M1：37.2 系统 + layout v2（engine-372）
+
+- **观测 layout v2**：`Kw::RESILIENT` 追加为第 13 个关键词（bit 12，列 20，旧 12 位不动）；
+  `MINION_F 31→32`、`ITEM_F 40→41`、`OBS_FLOATS 3227→3317`、`PRIV_FLOATS 4440→4559`、
+  `OBS_CARDS 124`/`PRIV_CARDS 231` 不变；`PRIV_VERSION 1→2`；py `card_static` 的列数改用
+  `Kw::NAMES.len()` 动态（66→67）。
+- **Bonus Keyword**：`Kw::BONUS` 以 RESILIENT 替换 STEALTH（内容侧 `BONUS_KWS` 已改为引用
+  `Kw::BONUS`）。新增 `Event::KwGained{side,eid,kw,temp}`（`ev::KW_GAINED`, bit 25），
+  `give_kw/give_kw_temp` 只在新获得 BONUS 关键字时派发，`kw_gain_depth` 上限 16 防递归；
+  `Ctx::kw_gain_events` 诊断计数。
+- **Resilient**：`combat.rs::do_attack` 对被攻击方承伤 `(atk+1)/2`（向上取整），攻击方不减伤，
+  Cleave 溅射同样减半；`tests/upg372_systems.rs` 锁死。
+- **Mission**：`CardDef.mission`/`script_data[0]` = 目标；`Minion.mission_progress/mission_done`；
+  `Ctx::mission_advance(eid,n)->bool`（完成那次 true，战斗内写回真实 warband）、`mission_left`、
+  `mission_goal_of(eid|card)`；三连 `merge_golden` 重置（完成过的归零、未完成保留进度），
+  `Minion::reset_mission` 供 `make_golden` 调用。
+- **Deity (x)**：`CardDef.deity` 阈值（0→cfg fallback）；`flow::DEITIES` 加 N'Zoth 且按表过滤；
+  `Ctx::deity_threshold`/`deity_to_sleep`（N'Zoth 同 combat 再唤醒）；`check_deity` 有 16 次唤醒上限。
+- **事件载荷**：`Event::Discarded{atk,hp,kw}`、`Event::Sold{kw}`、`Event::ShieldLost{amount}`、
+  `Event::SummonExcess{side,card}`（`ev::SUMMON_EXCESS`, bit 26）。
+- **新 helper**：`last_sold()`（卖出快照）、`give_temp_deathrattle`/`Minion.temp_dr`（下回合到期）、
+  `give_summon_deathrattle`/`give_temp_summon_deathrattle`（`SummonDr` 带 stats/kw/到期，无 enchant id）、
+  `copy_rally_from`/`Minion.gained_rally`（动态 Rally）、`trigger_battlecry_of_card`、
+  `trigger_deathrattles_now`、`trigger_rally`；`Script::aura`（AURA 动态 stats，bonus_of 应用）；
+  `Kw::EXTRA_RALLY`（`flag::EXTRA_RALLY`，rally_mult 支持金色 3 次；Battlecry/Deathrattle 双 flag
+  已支持金色 3 次）。
+- **经济/商店**：`CardDef.bg_cost` 覆盖随从买价（slot_price/obs/legal mask）；`Item::Spell` 读
+  `ShopSlot.price`（Bounty 1 费）；`Player.next_battlecry_discount`（Future Fighter，买一张消费 1 层）；
+  `Ctx::arm_spell_discount`（Seer 每回合 2 张 -2）、Concierge（给属性法术 -1/金 -2）、
+  Timewarped Future Fighter（酒馆 Battlecry 随从 -1/金 -2）静态规则；
+  `Ctx::append_bounty_slots`/`refresh_with_bounties`、`give_growing_ooze`/`growing_ooze_discarded`
+  （BG36_305 脚本在 `content/upg372_sys`）；`buff_tavern_tier`（BG35_152）、`bump_race_bonus`
+  （Beast/Dragon 全局）、`PlayerStats.damage_taken_total`（BG37_007 aura via `Script::aura`）、
+  `automatons_summoned`（BG_TTN_401）、`minions_bought_turn`（BG37_HERO_300p）、`buy_lock_until_gold`
+  （BG37_HERO_301p）。`TargetSpec::HandMinion`/`HandStatSpell`、`script::is_stat_spell`。
+- **英雄**：`BG37_HERO_300p Strategic Edge`、`BG37_HERO_301p Dawn of the Infinite` 脚本在
+  `content/upg372_sys`（跳首回合 + Major Timewarp，买牌锁到花掉 45 Gold）。
+- **回归**：`tests/upg372_systems.rs` 28 条；`cargo test --release -p hsbg-engine --no-fail-fast`
+  1259+ passed / 0 failed / 2 ignored（2026-12-02，共享 target）。
+
+## 2026-12-02 M0：换表到 37.2.0.258741 + 数据管线（data-372 + Lead）
+
+- **引擎数据**：`rust/crates/hsbg-engine/data/cards.json` = `data/p2_372/cards_372.json`
+  （sha256 `e06dbc28…`，4293 卡：mapped 4005 + compat 288；`N_CARDS=4294`）。`lib.rs` 的
+  `GAME_VERSION`/`SERVER_RULES_VERSION` 回退常量改为 `37.2.0.258741`/`37.2.0`；
+  `game_version()` 实测 37.2.0.258741。旧 37.0.0/37.0.2 表字节不变（冻结）。
+- **数据管线**：`tools/generate_bg_data.py --tag 258741 --out data/bg_372`（导出 Zod 新 tag：
+  RESILIENT/MISSION/OLD_GOD/OVERRIDE_BG_COST/TIMEWARPED/NUM_6/SUBSET_ABERRATION/END_OF_TURN/AURA，
+  内嵌 XML zhCN）；`tools/p2_data/gen_carddb_372.py`（输入 data/bg_372 + 37.0.2 compat，
+  输出 `data/p2_372/{cards_372.json,MANIFEST.json,index_map.json,card_zhcn_372.json}`，`--check` 幂等）。
+- **池口径**：minion 256 / spell 77 / hero 120 / trinket 234 / tier7 12 / **timewarp 505**
+  （从 BACON_TIMEWARPED 重算；旧继承值 253 作废）。**Duos 独占 135 张 BGDUO：pools=[]、
+  reachable=false，不实现**。NAGA 按官方池 tag（BG31_330 入池，D7）。trinket 池 234 沿用
+  37.0.2 基线（37.2 无官方 offering 表，MANIFEST 记录）。
+- **卡牌新字段**：`mission: bool`、`deity: u8`、`bg_cost: Option<i32>`、`script_data: Vec<i32>`
+  （定长 6，新卡 {0}..{5} 数值）；`keywords` 只含真实关键词。
+- **下标映射**：`data/p2_372/index_map.json`（old 3983 → new 4293；moved 3434；197 张
+  new_index ≥4096；CardId 已 u32）。模型卡表路径改为 `data/p2_372/cards_372.json`
+  （`entity_model` 集中常量；缺失时告警回退旧表）。
+- **回归**：`pytest tests/test_p2_data_372.py` 40 passed；`--check` 幂等；旧表 sha 未变；
+  `tests/upg372_pool_guard.rs`（非 ignore）池覆盖：标准池全 implemented，
+  仅 3 张 design gap（BG34_Treasure_902/966 跨局 warband 快照、BG37_Giant_910 猜测 UI）。
+
+### 37.2 已知 design gap（当前引擎设计无对应机制，显式登记而非静默白板）
+
+- `BG34_Treasure_902` / `BG34_Treasure_966`（Timewarped Master Thief / Thief）：
+  “上一局 warband 快照”——训练/批量模拟没有跨局持久化语义，未实现。
+- `BG37_Giant_910`（Timewarped Holmes）：猜测下个对手 warband 的 UI 交互，引擎无猜测/提交交互层，未实现。
+- 上述卡保持未注册（不进池的有效行为），`upg372_pool_guard` 的白名单带原因；补实现需要新设计（跨局状态 / 交互 API）。

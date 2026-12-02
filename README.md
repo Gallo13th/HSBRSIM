@@ -3,9 +3,9 @@
 把《炉石传说·酒馆战棋》做成可训练、可评估、可复现的智能体。
 
 **唯一模拟器**：`rust/` 的 `hsbg_engine`（[MCG-NJU/AutoTavern](https://github.com/MCG-NJU/AutoTavern)
-TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
+TavernGym 的 fork，MIT），引擎数据 **37.2.0.258741**（2026-12-02 全量补全；4293 卡）。
 **唯一动作/观测契约**：245 个离散动作（0..244，与 AutoTavern 逐位一致）+ 精确合法 mask；
-3227 floats + 124 cards。
+layout v2 **3317 floats + 124 cards**（37.2 起 RESILIENT 为第 13 关键词位）。
 **唯一训练/搜索栈**：`hsbg/az`。
 
 ## 现在用的是什么方法
@@ -14,7 +14,8 @@ TavernGym 的 fork，MIT），引擎数据 **37.0.2.256589**。
 checkpoint，实际从第 2 个 iteration 起每回合只按 EndTurn，等于空壳）加 5 席人类盘面注入，奖励只有终局名次。
 每块 10M decisions；是否刷新 SOTA 由留出集上的同 seed 配对面板决定（协议 v2），绝对进度看修正口径的 7 席人类阶梯。
 
-**项目于 2026-11-28 暂停。** 暂停时的结论、量到的事实与「从哪里接」见 [`docs/DECISIONS.md`](docs/DECISIONS.md)。
+**项目于 2026-11-28 暂停；2026-12-02 起执行「37.2.0.258741 全量引擎补全」**（进度见 [`docs/UPGRADE_37_2_0.md`](docs/UPGRADE_37_2_0.md)）。
+暂停时的结论、量到的事实与「从哪里接」见 [`docs/DECISIONS.md`](docs/DECISIONS.md)。
 
 - SOTA：`runs/b15_16m_dynamic_frozen_block2/model.pt`，留出集 7,680 局 rank 4.523 ± 0.023，
   固定阶梯 `L50 = 0.97`；主尺子（修正口径的 7 席人类阶梯）上 `L50 = 0.536`。
@@ -29,7 +30,7 @@ checkpoint，实际从第 2 个 iteration 起每回合只按 EndTurn，等于空
 
 ```text
 hsbg/
-├── env/                # 标准 profile：action_space_std（245）、obs_std（3227+124）
+├── env/                # 标准 profile：action_space_std（245）、obs_std（layout v2：3317+124）
 ├── az/                 # 唯一搜索/训练栈
 │   ├── env_api.py      # 引擎鸭子接口：observe / legal_mask / step
 │   ├── belief.py       # determinization / 信念采样
@@ -60,7 +61,7 @@ bash scripts/bootstrap.sh        # 装 Python 依赖 + 编译 Rust 引擎 + 跑�
 python -m pip install -e ".[train,dev,plot]"
 cd rust && python -m pip install -e . && cd ..    # 需要 Rust 1.98 + maturin（自动装）
 python -c "import hsbg_engine as E; print(E.game_version(), E.data_info())"
-# 37.0.2.256589 {'cards': 3983, ...}
+# 37.2.0.258741 {'cards': 4293, ..., 'n_cards': 4294}
 ```
 
 ## 训练
@@ -104,8 +105,8 @@ python scripts/baseline.py check
 
 ## 关键契约
 
-- **引擎即权威**：规则/数值以 `hsbg_engine` + 37.0.2.256589 数据为准；任何偏离登记 `rust/FORK.md`。
+- **引擎即权威**：规则/数值以 `hsbg_engine` + 37.2.0.258741 数据为准；任何偏离登记 `rust/FORK.md`。
 - **动作**：0..244 与 AutoTavern 逐位一致；245..273 只在 Python 侧声明，引擎未实现。
-- **观测**：3227 floats + 124 cards；卡牌下标跨数据版本不可复用。
+- **观测**：layout v2 3317 floats + 124 cards；卡牌下标跨数据版本不可复用。
 - **基线**：训练从 `data/baseline_sota.json` 出发；改配方要另存清单并在 `DECISIONS.md` 登记。
 - **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确存档。

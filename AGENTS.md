@@ -2,9 +2,11 @@
 
 > HSBRSIM：在 AutoTavern 的 Rust 引擎 `hsbg_engine` 上训练炉石酒馆战棋的智能体。长期方向是不完全信息 MCTS + 8 座自对弈 + PPO，
 > **现状是纯 PPO**（单 learner、`--sims 0`、奖励只有终局名次）。
-> **项目于 2026-11-28 暂停**；重启前先读 `docs/DECISIONS.md`（§0 暂停时的状态、§3 量到的事实、§5 从哪里接）。
+> **2026-12-02 起执行「37.2.0.258741 全量引擎补全」**（项目所有者批准；计划/进度见 `docs/UPGRADE_37_2_0.md`）；
+> 2026-11-28 的暂停状态仍见 `docs/DECISIONS.md`（§0/§3/§5）。
 >
-> - 唯一数据基线：官方 **37.0.2.256589**（`rust/crates/hsbg-engine/data/cards.json`）。`data/bg_*.json` 与 `data/p2/` 是
+> - 唯一数据基线：官方 **37.2.0.258741**（`rust/crates/hsbg-engine/data/cards.json`，4293 卡；
+>   官方派生数据在 `data/bg_372/`，模型输入表在 `data/p2_372/`）。旧 37.0.0/37.0.2 表冻结不动。`data/bg_*.json` 与 `data/p2/` 是
 >   37.0.0 生成链的产物，作为模型输入表冻结使用，见 `docs/DATA.md`。
 > - 唯一搜索/训练栈：`hsbg/az`。不要重新引入其它引擎、其它搜索或其它训练路线。
 > - **现行基线**：`data/baseline_sota.json`（仓库里唯一的清单），权重 `runs/b15_16m_dynamic_frozen_block2/model.pt`，没有变过。
@@ -19,9 +21,9 @@
 
 ```text
 rust/                    # 唯一主引擎：hsbg_engine（AutoTavern TavernGym fork，MIT）
-data/                    # 模型输入表（37.0.0 生成链）、人类盘面库、阵容规格、基线清单
-data/p2/                 # AutoTavern schema cards_37.json / MANIFEST（模型卡牌文本表，冻结）
-hsbg/env/                # action_space_std（245+29）/ obs_std（3227+124）
+data/                    # 37.2 官方派生数据（data/bg_372/）、模型输入表（data/p2_372/）、人类库、基线清单
+data/p2_372/             # AutoTavern schema cards_372.json / MANIFEST / index_map（4293 卡，37.2）
+hsbg/env/                # action_space_std（245+29）/ obs_std（layout v2：3317+124）
 hsbg/az/                 # 唯一搜索/自对弈/训练栈（search/belief/puct/env_api + train/）
 hsbg/live/               # Windows 实时代打（脚本式，不加载模型）
 hsbg/eval/metrics.py     # 纯函数指标
@@ -40,8 +42,8 @@ checkpoints/             # 不入库：基线权重与未入库输入的本机�
 - **动作**：0..244 与 AutoTavern 逐位一致；245..273 是扩展段（Unfreeze / 备用技能槽 /
   备用选择槽 / FreezeSlot），总宽 274。前 245 永远冻结；**扩展 29 维目前仅 Python 侧声明，
   引擎未实现**（`legal_mask` 固定 245 位，`apply_index ≥ 245` 直接拒绝）。
-- **观测**：3227 floats + 124 cards；`layout()` 32 项与 AutoTavern 一致；卡牌下标
-  跨数据版本不可复用。引擎另有 `Game.observe_privileged(seat)`（4440 floats + 231 cards，
+- **观测**：layout v2 **3317 floats + 124 cards**（37.2 起 RESILIENT 为第 13 个关键词位）；卡牌下标
+  跨数据版本不可复用。引擎另有 `Game.observe_privileged(seat)`（4559 floats + 231 cards，
   全量信息），**只允许进 critic，不进 actor**（D-20261123-07）。
 - **确定性**：同 seed + 同动作序列逐位一致；`state_json` 精确 save/restore。
 - **搜索**：只允许 `hsbg/az` 的不完全信息 MCTS（PIMC/ISMCTS + PUCT）与自对弈。
@@ -99,8 +101,9 @@ python scripts/eval_ladder.py --checkpoint runs/<块名>/model.pt --games 2560 -
   --levels 0.125,0.25,0.5,1,2 --human-board-seats 7 --human-board-resolve-pending 3 \
   --out-dir runs/eval_v2/<块名>_human7_rp3 --compare runs/eval_v2/d0_human7_rp3/ladder.json
 
-# 37.0.0 生成链自检（模型输入表的来源；引擎数据不在此列）
-python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../AutoTavern
+# 37.2 数据自检（当前引擎/模型输入表的来源；旧 37.0.0 生成链保留为历史）
+python tools/p2_data/gen_carddb_372.py --check
+python tools/generate_bg_data.py --tag 258741 --out data/bg_372
 ```
 
 ## 4. 写范围（并行 agent）
@@ -112,7 +115,7 @@ python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../Aut
 | az-search | `hsbg/az/{search,belief,puct,env_api,policy,toy_env}.py`、`tests/test_az_search.py` |
 | az-train | `hsbg/az/train/**`、`scripts/az_*.py`、`scripts/train_az_ppo.py`、`scripts/{baseline.py,train_baseline.sh,eval_sota_panel.sh}`、`data/{baseline_sota,sota_pool}.json`、`tests/test_az_*.py`、`tests/test_baseline_launcher.py` |
 | env-profile | `hsbg/env/action_space_std.py`、`hsbg/env/obs_std.py`、对应测试 |
-| data | `data/**`、`data/p2/**`、`tools/p2_data/**` |
+| data | `data/bg_372/**`、`data/p2_372/**`、`tools/**` |
 
 规则：一个文件同一时间只允许一个 writer；写前 30 秒内重读；冲突时先告知 Lead。
 禁止 `git reset --hard` / `git checkout -- .` / `git clean` / 全仓格式化。
@@ -122,7 +125,7 @@ python tools/p2_data/gen_carddb_37.py --check   # 需 HSBRSIM_AT_ROOT 或 ../Aut
 
 - `python scripts/verify_all.py` 全绿（0 failed / 0 crash / 0 invalid）。
 - 改算法：固定 seed 对比 random / engine bot / 历史 checkpoint，报告 mean rank / top4 / win / legal rate。
-- 改数据：`gen_carddb_37.py --check` 幂等、Rust 测试全绿、`data_info()` 版本正确。
+- 改数据：`gen_carddb_372.py --check` 幂等、Rust 测试全绿、`data_info()` = 37.2.0.258741。
 - 改基线或配方：`python scripts/baseline.py check` 通过；新旧配方各跑一块，用 `eval_panel_sharded.py` 的留出集配对面板
   按预注册规则比较（`DECISIONS.md` D-20261124-02）；在 `DECISIONS.md` 登记。
 - 纯文档：只做链接/路径自检，不跑长测试。

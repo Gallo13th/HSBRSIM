@@ -238,6 +238,7 @@ fn selling_a_quilboar_plays_blood_gems() {
             eid: 0,
             atk: 1,
             hp: 1,
+            kw: Kw::NONE,
         },
     );
     let after = stats(&g, t);
@@ -376,6 +377,103 @@ fn shaking_ooze_like_end_of_turn_buffs_and_damages_beasts() {
 // ---------------------------------------------------------------------------
 // 其余 EOT / 计数类
 // ---------------------------------------------------------------------------
+
+#[test]
+fn battlecry_deathrattle_rally_multipliers_scale_with_golden() {
+    let s = script(cid("BG34_Giant_376")).unwrap();
+    assert!(s.has_flag(hsbg_engine::script::flag::EXTRA_RALLY));
+    let mut g = game(38140);
+    board(&mut g, &["BG34_Giant_376"]);
+    g.with_recruit(0, |c| {
+        assert_eq!(c.battlecry_mult(0), 2);
+        assert_eq!(c.deathrattle_mult(0), 2);
+        assert_eq!(c.rally_mult(0), 2);
+    });
+    // Golden: 3 times for all three.
+    let mut g = game(38141);
+    let golden = db().golden_of(cid("BG34_Giant_376"));
+    let m = g.with_recruit(0, |c| c.new_minion(0, golden));
+    assert!(m.golden);
+    g.players[0].board.push(m);
+    g.with_recruit(0, |c| {
+        assert_eq!(c.battlecry_mult(0), 3);
+        assert_eq!(c.deathrattle_mult(0), 3);
+        assert_eq!(c.rally_mult(0), 3);
+    });
+}
+
+#[test]
+fn stoneshell_copies_friendly_rallies_at_start_of_combat() {
+    let mut g = game(38142);
+    let e = board(
+        &mut g,
+        &["BG34_Giant_601", "BG34_Giant_585", "BG34_Giant_068"],
+    );
+    let s = script(cid("BG34_Giant_601")).unwrap();
+    let me = me("BG34_Giant_601", e[0], false);
+    g.with_recruit(0, |c| (s.start_of_combat.unwrap())(c, me));
+    let rally = &g.players[0]
+        .board
+        .iter()
+        .find(|m| m.eid == e[0])
+        .unwrap()
+        .gained_rally;
+    assert!(rally.contains(&cid("BG34_Giant_585")));
+    assert!(rally.contains(&cid("BG34_Giant_068")));
+}
+
+#[test]
+fn timewarped_seer_arms_two_spell_discounts_per_turn() {
+    let mut g = game(38139);
+    let e = board(&mut g, &["BG34_Giant_008"])[0];
+    let s = script(cid("BG34_Giant_008")).unwrap();
+    let m = me("BG34_Giant_008", e, false);
+    g.with_recruit(0, |c| (s.start_of_turn.unwrap())(c, m));
+    assert_eq!(g.players[0].stats.spell_discount_uses, 2);
+    assert_eq!(g.players[0].stats.spell_discount_amount, 2);
+    g.with_recruit(0, |c| {
+        let sh = hsbg_engine::script::Shown {
+            side: 0,
+            card: cid("BG34_Giant_008"),
+            golden: false,
+            minion: None,
+            data: 0,
+        };
+        assert_eq!((s.shown.unwrap())(c, &sh), vec![2, 2]);
+    });
+    // After one Tavern spell is bought, one use is consumed -> "1 left".
+    g.players[0].stats.spell_discount_uses = 1;
+    g.with_recruit(0, |c| {
+        let sh = hsbg_engine::script::Shown {
+            side: 0,
+            card: cid("BG34_Giant_008"),
+            golden: false,
+            minion: None,
+            data: 0,
+        };
+        assert_eq!((s.shown.unwrap())(c, &sh), vec![2, 1]);
+    });
+
+    // Golden: 4 uses, still (2) less.
+    let golden = db().golden_of(cid("BG34_Giant_008"));
+    let mut gm = g.with_recruit(0, |c| c.new_minion(0, golden));
+    assert!(gm.golden);
+    gm.set_stats(7, 10);
+    let ge = gm.eid;
+    g.players[0].board.push(gm);
+    let gm_me = Me {
+        side: 0,
+        eid: ge,
+        card: golden,
+        golden: true,
+        opt: 0,
+        pos: 0,
+        data: 0,
+    };
+    g.with_recruit(0, |c| (s.start_of_turn.unwrap())(c, gm_me));
+    assert_eq!(g.players[0].stats.spell_discount_uses, 4);
+    assert_eq!(g.players[0].stats.spell_discount_amount, 2);
+}
 
 #[test]
 fn adjacent_buff_repeats_for_golden_minions() {
@@ -641,7 +739,7 @@ fn spellcraft_from_hand_is_recopied_on_this_twice_per_turn() {
                 me,
                 &Event::SpellCast {
                     side: 0,
-                    card: cid("BG34_Giant_212t"), // Spellcraft: +12 Attack
+                    card: cid("BG23_000t"), // Spellcraft: +2 Attack until next turn
                     target: other,
                     tavern: false,
                     data: 0,
@@ -650,8 +748,91 @@ fn spellcraft_from_hand_is_recopied_on_this_twice_per_turn() {
             );
         }
     });
-    // Only two copies this turn.
-    assert_eq!(stats(&g, this).0, before.0 + 24);
+    // Only two copies this turn, each +2 Attack until next turn.
+    assert_eq!(stats(&g, this).0, before.0 + 4);
+}
+
+#[test]
+fn linked_spellcraft_spells_are_implemented() {
+    // BG34_Giant_210t: +2/+2 for each friendly Naga.
+    let mut g = game(38134);
+    let (t, _n1, _n2) = {
+        let x = board(&mut g, &["BGS_115t", "BG34_Giant_210", "BG34_Giant_210"]);
+        (x[0], x[1], x[2])
+    };
+    let before = stats(&g, t);
+    let s = script(cid("BG34_Giant_210t")).unwrap();
+    let me1 = me("BG34_Giant_210t", 0, false);
+    g.with_recruit(0, |c| (s.spell.unwrap())(c, me1, t));
+    assert_eq!(stats(&g, t), (before.0 + 4, before.1 + 4));
+
+    // BG34_Giant_212t: +12 Attack.
+    let mut g = game(38135);
+    let t = board(&mut g, &["BGS_115t"])[0];
+    let before = stats(&g, t);
+    let s = script(cid("BG34_Giant_212t")).unwrap();
+    let me2 = me("BG34_Giant_212t", 0, false);
+    g.with_recruit(0, |c| (s.spell.unwrap())(c, me2, t));
+    assert_eq!(stats(&g, t), (before.0 + 12, before.1));
+
+    // BG26_502t Deep Blues: +2/+2 until next turn, then future copies improve.
+    let mut g = game(38136);
+    let t = board(&mut g, &["BGS_115t"])[0];
+    let before = stats(&g, t);
+    let s = script(cid("BG26_502t")).unwrap();
+    let me3 = me("BG26_502t", 0, false);
+    g.with_recruit(0, |c| (s.spell.unwrap())(c, me3, t));
+    assert_eq!(stats(&g, t), (before.0 + 2, before.1 + 2));
+    g.with_recruit(0, |c| (s.spell.unwrap())(c, me3, t));
+    assert_eq!(stats(&g, t), (before.0 + 6, before.1 + 6));
+}
+
+#[test]
+fn summoner_spell_transforms_tavern_keeping_tiers() {
+    let mut g = game(38137);
+    let target = board(&mut g, &["BGS_115t"])[0]; // Elemental
+    for tier in [1u8, 2u8] {
+        let card = db()
+            .iter()
+            .find(|d| {
+                d.kind == hsbg_engine::cards::CardKind::Minion
+                    && d.tier == tier
+                    && d.races.intersects(Races::BEAST)
+            })
+            .unwrap()
+            .cid;
+        let mut m = g.with_recruit(0, |c| c.new_minion(0, card));
+        m.set_stats(1, 1);
+        let sid = m.eid;
+        g.players[0].shop.push(ShopSlot::new(sid, Item::Minion(m)));
+    }
+    let s = script(cid("BG34_Giant_324t")).unwrap();
+    let me = me("BG34_Giant_324t", 0, false);
+    g.with_recruit(0, |c| (s.spell.unwrap())(c, me, target));
+    assert_eq!(g.players[0].shop.len(), 2);
+    for slot in &g.players[0].shop {
+        let m = slot.item.as_minion().unwrap();
+        assert!(db().get(m.card).races.intersects(Races::ELEMENTAL));
+    }
+}
+
+#[test]
+fn refresh_and_spellcraft_counters_have_shown_left() {
+    let mut g = game(38138);
+    let s322 = script(cid("BG34_Giant_322")).unwrap();
+    g.with_recruit(0, |c| {
+        let sh = hsbg_engine::script::Shown {
+            side: 0,
+            card: cid("BG34_Giant_322"),
+            golden: false,
+            minion: None,
+            data: 0,
+        };
+        c.tick_counter(0, cid("BG34_Giant_322"), 3);
+        assert_eq!((s322.shown.unwrap())(c, &sh), vec![3, 2]);
+        c.tick_counter(0, cid("BG34_Giant_322"), 3);
+        assert_eq!((s322.shown.unwrap())(c, &sh), vec![3, 1]);
+    });
 }
 
 #[test]

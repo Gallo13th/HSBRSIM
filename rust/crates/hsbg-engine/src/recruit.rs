@@ -644,6 +644,8 @@ impl Ctx<'_> {
         }
         let value = self.g.cfg.sell_value;
         let who = self.who(side);
+        // Snapshot before removal: `on_sell` scripts have no Me.stats/keywords (Recyclebot).
+        self.last_sold = self.boards[side].get(idx).cloned();
         let m = self.boards[side].remove(idx);
         self.gain_gold(side, value);
         self.g.pool.return_minion(&m);
@@ -1557,6 +1559,20 @@ impl Game {
                 if db().get(card).mech.has(Mech::BATTLECRY) && pl.next_battlecry_discount > 0 {
                     price = (price - 1).max(0);
                 }
+                // Timewarped Future Fighter (BG37_Giant_402): Battlecry minions in the Tavern
+                // cost (1) less (golden 2).
+                if db().get(card).mech.has(Mech::BATTLECRY) {
+                    let ff: i32 = pl
+                        .board
+                        .iter()
+                        .filter(|m| {
+                            m.alive()
+                                && db().normal_of(m.card) == crate::cardid!("BG37_Giant_402")
+                        })
+                        .map(|m| if m.golden { 2 } else { 1 })
+                        .sum();
+                    price = (price - ff).max(0);
+                }
                 // Pilgrimp Sticker: one Demon each turn costs Health.
                 let pilgrimp = crate::cardid!("BG32_MagicItem_821");
                 if m.is(Races::DEMON)
@@ -1718,7 +1734,32 @@ impl Game {
                 .iter()
                 .find(|x| x.0 == reserve)
                 .map_or(0, |x| x.1);
-        (db().get(card).cost - pl.stats.spell_discount_next - mirage).max(0)
+        // Timewarped Concierge (BG37_Giant_231): Tavern spells that give stats cost (1) less
+        // (golden 2). Seer (BG34_Giant_008): the next N spells cost `amount` less this turn.
+        let concierge: i32 = pl
+            .board
+            .iter()
+            .filter(|m| {
+                m.alive() && db().normal_of(m.card) == crate::cardid!("BG37_Giant_231")
+            })
+            .map(|m| if m.golden { 2 } else { 1 })
+            .sum();
+        let stat_disc = if crate::script::is_stat_spell(card) {
+            concierge
+        } else {
+            0
+        };
+        let seer = if pl.stats.spell_discount_uses > 0 {
+            pl.stats.spell_discount_amount
+        } else {
+            0
+        };
+        (db().get(card).cost
+            - pl.stats.spell_discount_next
+            - mirage
+            - stat_disc
+            - seer)
+            .max(0)
     }
     pub fn hero_power_price(&self, p: PlayerId, slot: usize) -> Option<i32> {
         let h = self.players[p].powers.get(slot)?;
@@ -1822,6 +1863,9 @@ impl Game {
                     }
                 } else if crate::content::is_tavern_spell(card) {
                     pl.stats.spell_discount_next = 0;
+                    if pl.stats.spell_discount_uses > 0 {
+                        pl.stats.spell_discount_uses -= 1;
+                    }
                 }
             }
             let name = &db().get(card).name;

@@ -177,23 +177,56 @@ fn story_gives_a_minion_every_bonus_keyword() {
 }
 
 // ══════════════════════════════════════════════════════════════════════
-// 注册 / blocked
+// BG37_Giant_887 Timewarped Wisdomball
 // ══════════════════════════════════════════════════════════════════════
 
 #[test]
-fn tw4_registers_the_five_implemented_spells_and_leaves_wisdomball_blocked() {
+fn wisdomball_arms_this_turns_refreshes_to_be_occasionally_helpful() {
+    // 施放后，helpful 来源被标记为“本回合”。
+    let mut g = game(1871);
+    let turn = g.turn;
+    give(&mut g, 0, "BG37_Giant_887");
+    play_last(&mut g, 0);
+    assert_eq!(
+        g.with_recruit(0, |c| c.card_data(0, cid("BG37_Giant_887"))),
+        turn as i32,
+        "armed for the current turn"
+    );
+
+    // 本回合每个刷新按钮 50% 命中 helpful；跨多个固定 seed 至少命中一次。
+    let mut hits = 0;
+    for seed in 0..12u64 {
+        let mut g = game(1871 + seed);
+        g.cfg.record_log = true;
+        g.players[0].gold = 50;
+        give(&mut g, 0, "BG37_Giant_887");
+        play_last(&mut g, 0);
+        g.log.clear();
+        g.apply(0, Action::Refresh).unwrap();
+        if g.log.iter().any(|l| l.contains("helpful Refresh")) {
+            hits += 1;
+        }
+    }
+    assert!(
+        hits > 0,
+        "at least one of the 12 seeded first Refreshes should be a helpful one"
+    );
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 注册
+// ══════════════════════════════════════════════════════════════════════
+
+#[test]
+fn tw4_registers_all_six_timewarped_spells() {
     for id in [
         "BG37_Giant_880",
         "BG37_Giant_882",
         "BG37_Giant_885",
         "BG37_Giant_886",
+        "BG37_Giant_887",
         "BG37_Giant_889",
     ] {
         assert!(script(cid(id)).is_some(), "{id} should be implemented");
     }
-    // 等 content/helpful.rs 提供“本回合刷新按钮有时 helpful”的来源/helper。
-    assert!(
-        script(cid("BG37_Giant_887")).is_none(),
-        "Timewarped Wisdomball is blocked on the helpful-refresh source"
-    );
 }

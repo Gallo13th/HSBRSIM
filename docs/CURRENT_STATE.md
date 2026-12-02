@@ -1,5 +1,10 @@
 # CURRENT_STATE — 2026-11-28（项目暂停）
 
+> **2026-12-02 更新**：项目所有者已批准「37.2.0.258741 全量引擎补全」（计划/进度见
+> [`UPGRADE_37_2_0.md`](UPGRADE_37_2_0.md)）。引擎数据与 Python 基线已切到 37.2（layout v2
+> 3317+124、4293 卡），**本文的 37.0.2/37.0.0 数字与门禁状态是 2026-11-28 的暂停快照**；
+> 升级收尾前的现状以代码、`docs/DATA.md` 与 `docs/UPGRADE_37_2_0.md` 为准。
+
 > 压缩版：只留仍然成立的事实。带过程与中间读数的全文在 [`_history/CURRENT_STATE_full_2026-11-28.md`](_history/CURRENT_STATE_full_2026-11-28.md)。
 > 决定与结论见 [DECISIONS.md](DECISIONS.md)（同样有精简版与全文）。
 

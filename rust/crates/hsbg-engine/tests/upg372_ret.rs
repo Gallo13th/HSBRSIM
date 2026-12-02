@@ -812,7 +812,7 @@ fn recurring_nightmare_grants_a_deathrattle_to_another_undead() {
     let ghoul = &g.players[0].board[0];
     assert_eq!(ghoul.card, cid("BG34_694"));
     assert!(
-        ghoul.gained_dr.contains(&cid("BG26_055")),
+        ghoul.summon_dr.iter().any(|d| d.card == cid("BG26_055")),
         "granted Deathrattle: Summon a Recurring Nightmare"
     );
 }
@@ -833,7 +833,10 @@ fn recurring_nightmare_summons_a_copy_when_the_granted_undead_dies() {
     let (n, ghoul) = (eids(&g, 0)[0], eids(&g, 0)[1]);
     kill(&mut g, 0, n);
     assert!(
-        g.players[0].board[0].gained_dr.contains(&cid("BG26_055_G")),
+        g.players[0].board[0]
+            .summon_dr
+            .iter()
+            .any(|d| d.card == cid("BG26_055_G")),
         "golden grants the golden summon"
     );
     kill(&mut g, 0, ghoul);

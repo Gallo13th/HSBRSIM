@@ -1,7 +1,7 @@
 {
   "schema": "hsbg.card_index_map.v1",
   "old": {
-    "path": "/home/data/users/gaoletian/projects/HSBRSIM/rust/crates/hsbg-engine/data/cards.json",
+    "path": "/tmp/at37/crates/taverngym/data/cards.json",
     "sha256": "7a02d10794cf80c56fa77b1dd235d49b892c8d3e31c2cf56887f696e2cf922a6",
     "count": 3983
   },

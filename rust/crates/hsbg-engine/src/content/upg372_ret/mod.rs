@@ -373,9 +373,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         ),
         // ---------------------------------------------------------------- Auto Assembler
         // Magnetic（数据）。Deathrattle: Summon an Ancestral Automaton
-        // （金色：Golden Ancestral Automaton）。
-        // 注：Automaton 的 "+3/+2 for each other Automaton summoned" 需要 SYS-ATTACHDEP 的全局
-        // 计数 helper（当前引擎无字段），见汇报。
+        // （金色：Golden Ancestral Automaton）。Automaton 的全局 "+3/+2 for each other
+        // Automaton summoned this game" 由 `engine::bonus_of` 的
+        // `PlayerStats::automatons_summoned` 提供（SYS-ATTACHDEP）。
         (
             "BG32_172",
             Script {
@@ -777,39 +777,17 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Deathrattle: Give a different friendly Undead "Deathrattle: Summon a Recurring
         // Nightmare."（金色：Summon a Golden Recurring Nightmare.）
         //
-        // 数据里没有对应的 enchantment 卡 id，所以用 `Minion::gained_dr` 挂本卡（金色时挂
-        // 金色 id，让被挂的亡语知道要召唤金色随从）。同一张卡的 `deathrattle` 钩子要区分两种
-        // 身份：死的是 Nightmare 本体（自己的卡就是本卡）-> 给别的亡灵挂亡语；死的是被挂亡语
-        // 的其它亡灵 -> 召唤一个 Nightmare。用"死亡记录/在场卡"判断。
-        // TODO(engine-372)：等 engine 的"合成亡语描述符"helper 落地后，换成显式描述符，
-        // 以修掉「一个 Nightmare 身上又挂了另一个 Nightmare 的亡语」时两次都走 grant 分支的
-        // 边角情况（见汇报）。
+        // 数据里没有对应的 enchantment 卡 id：用引擎 37.2 的自定义亡语描述符
+        // `Ctx::give_summon_deathrattle`（金色给金色 id），由 `run_deathrattles_inner` 在宿主
+        // 死亡时召唤；本卡自己的 `deathrattle` 只负责"挂"。
         (
             NIGHTMARE,
             Script {
                 deathrattle: Some(|c, me| {
-                    let is_nightmare = match c.minion(me.eid) {
-                        Some(m) => db().normal_of(m.card) == cid(NIGHTMARE),
-                        None => c
-                            .dead_record(me.side, me.eid)
-                            .is_some_and(|d| db().normal_of(d.card) == cid(NIGHTMARE)),
+                    let Some(t) = c.random_friendly_other(me, |m| m.is(Races::UNDEAD)) else {
+                        return;
                     };
-                    if is_nightmare {
-                        let Some(t) = c.random_friendly_other(me, |m| m.is(Races::UNDEAD)) else {
-                            return;
-                        };
-                        let card = if me.golden {
-                            db().golden_of(cid(NIGHTMARE))
-                        } else {
-                            cid(NIGHTMARE)
-                        };
-                        if let Some(m) = c.minion_mut(t) {
-                            m.gained_dr.push(card);
-                        }
-                    } else {
-                        // 被挂上的亡语：召唤一个 Recurring Nightmare。
-                        summon_n(c, me, NIGHTMARE, 1, me.golden);
-                    }
+                    c.give_summon_deathrattle(t, cid(NIGHTMARE), me.golden, 1);
                 }),
                 ..E
             },

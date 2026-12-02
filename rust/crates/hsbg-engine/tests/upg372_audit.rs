@@ -27,40 +27,12 @@ use hsbg_engine::{Game, RulesConfig};
 /// - 出现不在白名单里的新缺口时，覆盖断言失败。
 const KNOWN_GAPS: &[(&str, &str)] = &[
     (
-        "BG37_HERO_301",
-        "英雄技能 BG37_HERO_301p 尚无脚本（upg372_heroes / task-14 未完成）",
-    ),
-    (
         "BG37_Giant_170",
-        "on_sell 时 Me 不带被卖随从的 atk/hp/kw，Sold 事件也没有 keywords（engine 无字段）；upg372_tw3 BLOCKED",
-    ),
-    (
-        "BG37_Giant_231",
-        "AURA『给属性的酒馆法术费用 -1』需要 src 的价格规则钩子（upg372_tw3 BLOCKED）",
-    ),
-    (
-        "BG37_Giant_233",
-        "AURA『Tier 2 以下酒馆随从改为 Bounty』需要商店填充替换规则（src；upg372_tw3 BLOCKED）",
+        "『When you sell this, get a Magnetic Satellite with this minion's Bonus Keywords and stats』：Engine 已给 `Event::Sold` 加 atk/hp/kw，可用 SOLD 事件实现（现已可解锁）；upg372_tw3 仍标 BLOCKED，待其 owner 补（本审计不代写）",
     ),
     (
         "BG37_Giant_307",
         "『get a random Chromadrake and trigger its Battlecry』需要触发刚入手牌的 Battlecry（engine 无）",
-    ),
-    (
-        "BG37_Giant_402",
-        "AURA『酒馆战吼随从费用 -1』需要 src 的价格规则钩子（upg372_tw3 BLOCKED）",
-    ),
-    (
-        "BG37_Giant_523",
-        "自身本局 AURA『每弃一张牌 +4/+4』需要 engine::bonus_of 按 card id 应用（src；upg372_tw3 BLOCKED）",
-    ),
-    (
-        "BG37_Giant_825",
-        "『摧毁友方随从获得其亡语（直到下回合）』的 give_temp_deathrattle 只接卡 id，记不住被献祭实例（engine 无）",
-    ),
-    (
-        "BG37_Giant_887",
-        "时光扭曲法术『Your Refreshes this turn will occasionally be helpful』语义未公开，无脚本",
     ),
     (
         "BG37_Giant_910",
@@ -192,6 +164,7 @@ fn is_e_only(card: CardId) -> bool {
             && s.on_merge.is_none()
             && s.discover_pick.is_none()
             && s.offer_ok.is_none()
+            && s.aura.is_none()
             && s.shown.is_none()
     })
 }

@@ -502,6 +502,8 @@ pub struct Ctx<'g> {
     pub kw_gain_events: u32,
     /// Diagnostic count of SummonExcess events emitted (tests / debugging).
     pub excess_summon_events: u32,
+    /// The minion removed by the most recent sell (its stats/keywords for on_sell scripts).
+    pub last_sold: Option<Minion>,
     /// Replay frames being recorded (combat with logging only).
     pub frames: Vec<CombatFrame>,
     /// Card whose effect is currently resolving (for log attribution).
@@ -636,6 +638,7 @@ impl<'g> Ctx<'g> {
             kw_gain_depth: 0,
             kw_gain_events: 0,
             excess_summon_events: 0,
+            last_sold: None,
             frames: Vec::new(),
             frame_log_start,
             frame_attacks: Vec::new(),
@@ -1913,10 +1916,16 @@ impl<'g> Ctx<'g> {
 
     /// Rally trigger count (Rallying Cry: an extra time).
     pub fn rally_mult(&self, side: Side) -> u32 {
-        1 + u32::from(
+        let mut n = 1 + u32::from(
             self.player_ref(side)
                 .is_some_and(|p| p.has_reward_id(crate::cardid!("BG33_Reward_021"))),
-        )
+        );
+        for m in &self.boards[side] {
+            if script(m.card).is_some_and(|s| s.has_flag(flag::EXTRA_RALLY)) {
+                n = n.max(if m.golden { 3 } else { 2 });
+            }
+        }
+        n
     }
 
     pub fn battlecry_mult(&self, side: Side) -> u32 {
@@ -1985,7 +1994,9 @@ impl<'g> Ctx<'g> {
                 .chain(m.gained_dr.iter().copied())
                 .chain(m.temp_dr.iter().copied())
         };
-        if !cards().any(|c| script(c).is_some_and(|s| s.deathrattle.is_some())) {
+        if m.summon_dr.is_empty()
+            && !cards().any(|c| script(c).is_some_and(|s| s.deathrattle.is_some()))
+        {
             return;
         }
         let mult = self.deathrattle_mult(side);
@@ -2033,10 +2044,31 @@ impl<'g> Ctx<'g> {
         }
         // Custom "Deathrattle: summon ..." attached without an enchantment card id (37.2:
         // Recurring Nightmare gives another Undead "Deathrattle: summon a Recurring Nightmare").
-        let summons = m.summon_dr.clone();
+        let summons: Vec<_> = m
+            .summon_dr
+            .iter()
+            .filter(|dr| dr.until == 0 || dr.until > self.g.turn)
+            .copied()
+            .collect();
         for dr in summons {
             for _ in 0..mult {
-                self.summon_card(side, pos, dr.card, dr.n as usize);
+                let eids = self.summon_card(side, pos, dr.card, dr.n as usize);
+                for e in eids {
+                    if dr.atk != 0 || dr.hp != 0 {
+                        if let Some(x) = self.minion_mut(e) {
+                            let (a, h) = (dr.atk, dr.hp);
+                            x.set_stats(
+                                if a != 0 { a } else { x.atk },
+                                if h != 0 { h } else { x.hp },
+                            );
+                        }
+                    }
+                    if dr.kw != Kw::NONE {
+                        if let Some(x) = self.minion_mut(e) {
+                            x.give(dr.kw);
+                        }
+                    }
+                }
             }
         }
     }
@@ -2274,6 +2306,7 @@ impl<'g> Ctx<'g> {
             m.temp_kw = dead.temp_kw;
             m.gained_dr = dead.gained_dr.clone();
             m.summon_dr = dead.summon_dr.clone();
+            m.gained_rally = dead.gained_rally.clone();
             m.shield_max = dead.shield_max;
         } else {
             // A normal Reborn is a fresh card with 1 Health: no enchantments, Magnetic parts or
@@ -2512,6 +2545,16 @@ impl<'g> Ctx<'g> {
             let at = i.min(shop.len());
             shop.insert(at, crate::state::ShopSlot::new(sid, Item::Minion(m)));
         }
+    }
+
+    /// Trigger a board minion's Deathrattles now (BG34_Giant_500 Huhuran: "Whenever you play a
+    /// Deathrattle or Rally minion, trigger its Deathrattles and Rallies").
+    pub fn trigger_deathrattles_now(&mut self, side: Side, eid: EntityId, pos: usize) {
+        let Some(m) = self.minion(eid).cloned() else {
+            return;
+        };
+        self.run_deathrattles(side, &m, pos);
+        self.resolve_deaths();
     }
 
     /// Trigger a minion's Rally without it attacking (target = defender if any, else 0).
@@ -3756,6 +3799,7 @@ impl<'g> Ctx<'g> {
             g.gained_dr.extend(m.gained_dr.iter().copied());
             g.temp_dr.extend(m.temp_dr.iter().copied());
             g.summon_dr.extend(m.summon_dr.iter().copied());
+            g.gained_rally.extend(m.gained_rally.iter().copied());
             g.temp_dr_until = g.temp_dr_until.max(m.temp_dr_until);
             // Dark Gift state outside `attached` and the stat sums (all gifts of the parts stack):
             // Steady Growth stage / Replication counters, Toreth's 3-hit shield, Amalgamation's
@@ -3871,6 +3915,7 @@ impl<'g> Ctx<'g> {
                 m.temp_dr.clear();
                 m.temp_dr_until = 0;
             }
+            m.summon_dr.retain(|dr| dr.until == 0 || dr.until > turn);
         }
     }
 
@@ -3955,7 +4000,89 @@ impl<'g> Ctx<'g> {
             } else {
                 card
             };
-            m.summon_dr.push(crate::state::SummonDr { card, n: n.max(1) });
+            m.summon_dr.push(crate::state::SummonDr {
+                card,
+                n: n.max(1),
+                atk: 0,
+                hp: 0,
+                kw: Kw::NONE,
+                until: 0,
+            });
+        }
+    }
+
+    /// Sell snapshot for `on_sell` scripts (the minion is already off the board): atk/hp/kw.
+    pub fn last_sold(&self) -> Option<&Minion> {
+        self.last_sold.as_ref()
+    }
+
+    /// Copy all Rally abilities of `source` onto `target` (BG34_Giant_601 Stoneshell).
+    pub fn copy_rally_from(&mut self, target: EntityId, source: EntityId) {
+        let Some(src) = self.minion(source) else { return };
+        let cards: Vec<CardId> = std::iter::once(src.card)
+            .chain(src.attached.iter().copied())
+            .chain(src.gained_rally.iter().copied())
+            .filter(|c| script(*c).is_some_and(|s| s.rally.is_some()))
+            .collect();
+        if let Some(dst) = self.minion_mut(target) {
+            for c in cards {
+                if !dst.gained_rally.contains(&c) {
+                    dst.gained_rally.push(c);
+                }
+            }
+        }
+    }
+
+    /// Temporary "Deathrattle: summon that minion" carrying the destroyed instance's
+    /// stats/keywords until the owner's next turn (BG37_Giant_825 Graverobber).
+    #[allow(clippy::too_many_arguments)]
+    pub fn give_temp_summon_deathrattle(
+        &mut self,
+        eid: EntityId,
+        card: CardId,
+        n: u8,
+        atk: i32,
+        hp: i32,
+        kw: Kw,
+    ) {
+        let until = self.g.turn.saturating_add(1);
+        if let Some(m) = self.minion_mut(eid) {
+            m.summon_dr.push(crate::state::SummonDr {
+                card,
+                n: n.max(1),
+                atk,
+                hp,
+                kw,
+                until,
+            });
+        }
+    }
+
+    /// "Get a random Chromadrake and trigger its Battlecry" (BG37_Giant_307 Traverser): run a
+    /// card's Battlecry without it staying on the board.
+    pub fn trigger_battlecry_of_card(&mut self, side: Side, card: CardId) {
+        if self.board_full(side) {
+            return;
+        }
+        let m = self.new_minion(side, card);
+        let eid = m.eid;
+        self.boards[side].push(m);
+        self.trigger_battlecry_ext(side, eid);
+        if let Some(pos) = self.boards[side].iter().position(|x| x.eid == eid) {
+            let gone = self.boards[side].remove(pos);
+            if !self.combat {
+                self.g.pool.return_minion(&gone);
+            }
+        }
+        self.check_triples(side);
+        self.resolve_deaths();
+    }
+
+    /// "The next N Tavern spells this turn cost `amount` less" (BG34_Giant_008 Seer).
+    pub fn arm_spell_discount(&mut self, side: Side, amount: i32, uses: i32) {
+        if let Some(p) = self.player(side) {
+            p.stats.spell_discount_amount = amount;
+            p.stats.spell_discount_uses = uses.max(0);
         }
     }
 

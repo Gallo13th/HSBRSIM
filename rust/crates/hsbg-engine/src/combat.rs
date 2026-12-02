@@ -706,6 +706,7 @@ pub fn run_rally(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
     let golden = m.golden;
     let cards: Vec<_> = std::iter::once(m.card)
         .chain(m.attached.iter().copied())
+        .chain(m.gained_rally.iter().copied())
         .collect();
     for c in cards {
         let Some(fx) = script(c).and_then(|s| s.rally) else {

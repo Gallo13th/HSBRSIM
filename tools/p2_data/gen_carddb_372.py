@@ -65,13 +65,29 @@ ROOT = Path(__file__).resolve().parents[2]          # HSBRSIM 仓库根
 DATA = ROOT / "data"
 BG_DATA_DIR = DATA / "bg_372"                       # 37.2 官方数据中间层
 DEFAULT_OUT = DATA / "p2_372"
-OLD_CARDS_DEFAULT = ROOT / "rust" / "crates" / "hsbg-engine" / "data" / "cards.json"
-DEFAULT_AT_ROOT = Path(
-    os.environ.get(
-        "HSBRSIM_AT_ROOT",
-        str(ROOT / "rust" / "crates" / "hsbg-engine"),
-    )
-)
+def _at_37_0_2_root() -> Path:
+    """37.0.2 只读基线：优先 /tmp/at37，其次本仓库当前引擎表（若仍是 37.0.2）。"""
+    env = os.environ.get("HSBRSIM_AT_ROOT")
+    if env:
+        return Path(env)
+    upstream = Path("/tmp/at37")
+    if (upstream / "crates" / "taverngym" / "data" / "cards.json").is_file():
+        return upstream
+    return ROOT / "rust" / "crates" / "hsbg-engine"
+
+
+def _old_37_0_2_cards(root: Path) -> Path:
+    env = os.environ.get("HSBRSIM_OLD_CARDS")
+    if env:
+        return Path(env)
+    upstream = Path("/tmp/at37/crates/taverngym/data/cards.json")
+    if upstream.is_file():
+        return upstream
+    return root / "data" / "cards.json"
+
+
+DEFAULT_AT_ROOT = _at_37_0_2_root()
+OLD_CARDS_DEFAULT = _old_37_0_2_cards(DEFAULT_AT_ROOT)
 #: 上游 37.0.2 数据/源码的候选相对路径（兼容本仓库引擎目录与 /tmp/at37 布局）。
 AT_CARDS_FALLBACKS = ("data/cards.json", "crates/taverngym/data/cards.json")
 AT_SRC_FALLBACKS = ("src", "crates/taverngym/src")

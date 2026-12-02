@@ -494,8 +494,17 @@ fn reflector(c: &mut Ctx, me: Me, e: &Event) {
     }
 }
 
+fn sr_tier(turn: u32) -> u8 {
+    2 + turn.saturating_sub(1).min(4) as u8
+}
+
+fn shown_mission_left(c: &Ctx, sh: &crate::script::Shown, goal: i32) -> i32 {
+    sh.minion
+        .map_or(goal, |m| (c.mission_goal_of(m.card) - m.mission_progress).max(0))
+}
+
 fn sr_scout(c: &mut Ctx, me: Me) {
-    let tier = 2 + c.g.turn.saturating_sub(1).min(4) as u8;
+    let tier = sr_tier(c.g.turn);
     for _ in 0..me.g() {
         super::heroes_special::discover_with_gift(c, me.side, me.card, tier, tier);
     }
@@ -626,18 +635,23 @@ fn graverobber(c: &mut Ctx, me: Me, t: EntityId) {
     let m = c.boards[s][i].clone();
     c.destroy(t);
     c.resolve_deaths();
-    c.give_summon_deathrattle(me.eid, m.card, m.golden, me.g() as u8);
-    if let Some(g) = c.minion_mut(me.eid) {
-        g.counter = 1;
-    }
+    c.give_temp_summon_deathrattle(
+        me.eid,
+        m.card,
+        me.g() as u8,
+        m.atk,
+        m.hp,
+        m.kw,
+    );
 }
 
-fn graverobber_turn(c: &mut Ctx, me: Me) {
-    if let Some(m) = c.minion_mut(me.eid)
-        && m.counter == 1
-    {
-        m.summon_dr.clear();
-        m.counter = 0;
+
+fn traverser(c: &mut Ctx, me: Me) {
+    for _ in 0..me.g() {
+        let Some(&id) = c.g.rng.pick(&CHROMADRAKES) else {
+            break;
+        };
+        c.trigger_battlecry_of_card(me.side, cid(id));
     }
 }
 
@@ -1304,6 +1318,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG37_Giant_895",
             Script {
                 on_sell: Some(sr_scout),
+                shown: Some(|c, _| vec![sr_tier(c.g.turn) as i32]),
                 ..E
             },
         ),
@@ -1323,6 +1338,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 on_event: Some(cutlassier),
                 listens: ev::CARD_ADDED,
+                shown: Some(|c, sh| {
+                    let sd = &db().get(sh.card).script_data;
+                    let goal = sd.first().copied().unwrap_or(15);
+                    let a = sd.get(2).copied().unwrap_or(5);
+                    let h = sd.get(3).copied().unwrap_or(5);
+                    vec![goal, a, h, shown_mission_left(c, sh, goal)]
+                }),
                 ..E
             },
         ),
@@ -1333,6 +1355,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 on_event: Some(muscle),
                 listens: ev::MAGNETIZED,
+                shown: Some(|c, sh| {
+                    vec![3, shown_mission_left(c, sh, 3)]
+                }),
                 ..E
             },
         ),
@@ -1388,7 +1413,21 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG37_Giant_825",
             Script {
                 activate: Some((0, TargetSpec::FriendlyOther, graverobber)),
-                start_of_turn: Some(graverobber_turn),
+                ..E
+            },
+        ),
+        // Timewarped Concierge: Tavern spells that give stats cost (1) less (golden 2). The
+        // price rule itself is in `recruit.rs::spell_price`.
+        ("BG37_Giant_231", E),
+        // Timewarped Future Fighter: Battlecry minions in the Tavern cost (1) less (golden 2).
+        // The price rule itself is in `recruit.rs::slot_price`.
+        ("BG37_Giant_402", E),
+        // Timewarped Traverser: at the end of your turn, get a random Chromadrake and trigger
+        // its Battlecry (golden: 2).
+        (
+            "BG37_Giant_307",
+            Script {
+                end_of_turn: Some(traverser),
                 ..E
             },
         ),

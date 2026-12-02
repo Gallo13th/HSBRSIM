@@ -8,6 +8,7 @@ mod common;
 use common::*;
 use hsbg_engine::event::{Event, PlayInfo};
 use hsbg_engine::script::{Me, script};
+use hsbg_engine::types::Mech;
 use hsbg_engine::state::ShopSlot;
 
 fn count_hand(g: &Game, p: PlayerId, id: &str) -> usize {
@@ -1274,24 +1275,93 @@ fn looter_replaces_low_tier_tavern_minions_with_bounties() {
 fn graverobber_gains_a_summon_deathrattle_until_next_turn() {
     let mut g = game(294);
     set_board(&mut g, 0, &["BG37_Giant_825", "BG20_100"]);
-    let eid = g.players[0].board[0].eid;
-    let target_card = g.players[0].board[1].card;
+    let target = g.players[0].board[1].clone();
     g.apply(0, Action::Activate(0)).unwrap();
     assert!(matches!(g.players[0].pending.last(), Some(Pending::Target { .. })));
     g.apply(0, Action::Choose(0)).unwrap();
     assert_eq!(g.players[0].board.len(), 1);
-    let gd = &g.players[0].board[0];
-    assert_eq!(gd.summon_dr.len(), 1);
-    assert_eq!(gd.summon_dr[0].card, target_card);
-    assert_eq!(gd.summon_dr[0].n, 1);
+    let dr = &g.players[0].board[0].summon_dr[0];
+    assert_eq!((dr.card, dr.n), (target.card, 1));
+    assert_eq!((dr.atk, dr.hp), (target.atk, target.hp));
+    assert_eq!(dr.kw, target.kw);
+    assert!(dr.until > g.turn, "until next turn");
+}
 
-    let me = {
-        let m = g.players[0].board[0].clone();
-        Me { side: 0, eid, card: m.card, golden: m.golden, opt: 0, pos: 0, data: 0 }
-    };
+#[test]
+fn concierge_discounts_stat_giving_tavern_spells() {
+    let mut g = game(295);
+    set_board(&mut g, 0, &["BG37_Giant_231"]);
+    let stat = cid("BG28_897");
+    assert_eq!(g.spell_price(0, stat), (db().get(stat).cost - 1).max(0));
+    let other = cid("BG28_810");
+    assert_eq!(g.spell_price(0, other), db().get(other).cost);
+
+    let mut g = game(296);
+    set_board(&mut g, 0, &["BG37_Giant_231_G"]);
+    assert_eq!(g.spell_price(0, stat), (db().get(stat).cost - 2).max(0));
+}
+
+#[test]
+fn future_fighter_discounts_battlecry_tavern_minions() {
+    let mut g = game(297);
+    let m = minion(&mut g, 0, "BG20_100");
+    assert!(db().get(m.card).mech.has(Mech::BATTLECRY));
+    g.players[0].shop = vec![ShopSlot::new(m.eid, Item::Minion(m))];
+    let before = g.slot_price(0, 0).unwrap().0;
+    set_board(&mut g, 0, &["BG37_Giant_402"]);
+    assert_eq!(g.slot_price(0, 0).unwrap().0, (before - 1).max(0));
+
+    let mut g = game(298);
+    let m = minion(&mut g, 0, "BG20_100");
+    g.players[0].shop = vec![ShopSlot::new(m.eid, Item::Minion(m))];
+    let before = g.slot_price(0, 0).unwrap().0;
+    set_board(&mut g, 0, &["BG37_Giant_402_G"]);
+    assert_eq!(g.slot_price(0, 0).unwrap().0, (before - 2).max(0));
+}
+
+#[test]
+fn huhuran_triggers_the_played_deathrattle_and_rally_minion() {
+    let mut g = game(295);
+    set_board(&mut g, 0, &["BG37_Giant_500", "BG37_Giant_400"]);
+    let played = g.players[0].board[1].eid;
+    let hh = g.players[0].board[0].eid;
     g.with_recruit(0, |c| {
-        let s = script(cid("BG37_Giant_825")).unwrap();
-        (s.start_of_turn.unwrap())(c, me);
+        let s = script(cid("BG37_Giant_500")).unwrap();
+        let ev = Event::CardPlayed {
+            side: 0,
+            card: cid("BG37_Giant_400"),
+            eid: played,
+        };
+        (s.on_event.unwrap())(c, me_for(c, 0, hh), &ev);
     });
-    assert!(g.players[0].board[0].summon_dr.is_empty(), "expires at next turn");
+    assert_eq!(count_hand(&g, 0, "BG37_311"), 2);
+}
+
+#[test]
+fn traverser_triggers_a_chromadrakes_battlecry() {
+    for seed in 300..320 {
+        let mut g = game(seed);
+        set_board(&mut g, 0, &["BG37_Giant_307"]);
+        let before = (
+            g.players[0].hand.len(),
+            g.players[0].stats.spell_atk,
+            g.players[0].stats.spell_hp,
+            stats(&g, 0),
+        );
+        g.with_recruit(0, |c| {
+            let s = script(cid("BG37_Giant_307")).unwrap();
+            let me = me_for(c, 0, c.boards[0][0].eid);
+            (s.end_of_turn.unwrap())(c, me);
+        });
+        let after = (
+            g.players[0].hand.len(),
+            g.players[0].stats.spell_atk,
+            g.players[0].stats.spell_hp,
+            stats(&g, 0),
+        );
+        if before != after {
+            return;
+        }
+    }
+    panic!("no Chromadrake Battlecry had a visible effect in 20 seeds");
 }

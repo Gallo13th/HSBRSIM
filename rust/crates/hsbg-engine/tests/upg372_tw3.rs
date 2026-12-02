@@ -68,7 +68,13 @@ fn stash_of_the_scribe_gets_two_or_four_stat_spells() {
                 hsbg_engine::cards::CardKind::TavernSpell,
                 "{card}: a Tavern spell"
             );
-            assert!(d.text.contains('+'), "{card}: gives stats: {}", d.id);
+            // "Gives stats" 口径与引擎 `upg372_new_b::STAT_SPELLS` 一致：既包括 +X/+Y 的加成
+            // 法术，也包括 BG28_838 "Set a minion's stats to 20/20"。
+            assert!(
+                d.text.contains('+') || d.text.contains("Set a minion's stats"),
+                "{card}: gives stats: {}",
+                d.id
+            );
             assert!(d.tier <= 6, "{card}: up to your Tier");
         }
     }
@@ -233,5 +239,42 @@ fn tidecaller_discovers_a_spell_and_a_murloc_teaches_it() {
             g.players[0].hand.iter().all(|h| h.item.as_minion().is_some()),
             "{card}: the Discovered spell is consumed (never in hand)"
         );
+    }
+}
+
+#[test]
+fn recyclebot_sells_a_satellite_with_the_bonus_keywords_and_stats() {
+    // "When you sell this, get a Magnetic Satellite with this minion's Bonus Keywords and
+    // stats."（金色：2 个）
+    for (card, n) in [("BG37_Giant_170", 1), ("BG37_Giant_170_G", 2)] {
+        let mut g = game(37_408);
+        g.players[0].gold = 20;
+        set_board(&mut g, 0, &[card]);
+        {
+            let m = &mut g.players[0].board[0];
+            m.set_stats(7, 11);
+            for k in [Kw::TAUNT, Kw::DIVINE_SHIELD, Kw::REBORN] {
+                m.give(k);
+            }
+            m.give(Kw::STEALTH); // 37.2 起不是 Bonus Keyword
+            m.give(Kw::POISONOUS); // 不是 Bonus Keyword
+        }
+        g.apply(0, Action::Sell(0)).unwrap();
+        let sats: Vec<&hsbg_engine::state::Minion> = g.players[0]
+            .hand
+            .iter()
+            .filter_map(|h| h.item.as_minion())
+            .filter(|m| m.card == cid("BG34_Giant_610t"))
+            .collect();
+        assert_eq!(sats.len(), n, "{card}: {n} Satellite(s)");
+        for m in sats {
+            assert_eq!((m.atk, m.max_hp), (7, 11), "{card}: the sold minion's stats");
+            for k in [Kw::TAUNT, Kw::DIVINE_SHIELD, Kw::REBORN] {
+                assert!(m.has(k), "{card}: keeps {k:?}");
+            }
+            assert!(!m.has(Kw::STEALTH), "{card}: Stealth is not a Bonus Keyword");
+            assert!(!m.has(Kw::POISONOUS), "{card}: Poisonous is not a Bonus Keyword");
+            assert!(m.has(Kw::MAGNETIC), "{card}: it is a Magnetic Satellite");
+        }
     }
 }

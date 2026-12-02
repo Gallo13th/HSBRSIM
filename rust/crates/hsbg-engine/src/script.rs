@@ -189,6 +189,12 @@ pub fn minion_has(m: &crate::state::Minion, h: Hook) -> bool {
                 .copied()
                 .filter(|_| matches!(h, Hook::Deathrattle)),
         )
+        .chain(
+            m.gained_rally
+                .iter()
+                .copied()
+                .filter(|_| matches!(h, Hook::Rally)),
+        )
         .any(|c| script(c).is_some_and(|s| h.in_script(s)))
         || (matches!(h, Hook::Deathrattle) && !m.summon_dr.is_empty())
 }
@@ -332,6 +338,8 @@ pub mod flag {
     /// The minion's `counter` holds the uses of a "... per turn" effect made this turn
     /// (cleared at the start of the turn by its script, and when it turns Golden).
     pub const TURN_USES: u32 = 1 << 13;
+    /// Rally triggers an extra time (37.2 BG34_Giant_376 golden text: three times).
+    pub const EXTRA_RALLY: u32 = 1 << 15;
     /// "... and improve this": the minion's `counter` is how far its effect has grown, in steps of
     /// the normal card's base amount. The effect is base x (1 + counter) on the normal card and
     /// base x (2 + counter) on the Golden one, whose own improvements count two steps each. Kept in
@@ -525,6 +533,7 @@ fn implemented_uncached(c: CardId) -> bool {
         .replace("Windfury", "")
         .replace("Venomous", "")
         .replace("Stealth", "")
+        .replace("Resilient", "")
         .replace("Magnetic", "")
         .replace([',', '.', ' '], "");
     stripped.is_empty()

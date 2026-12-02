@@ -1,9 +1,8 @@
 //! 37.2.0 新英雄行为测试（upg372_heroes）。
 //!
 //! - 两个真英雄是纯数据：验证 `hero_power` 链接；
-//! - BG37_HERO_300p Strategic Edge：Discover a Tier 1 minion（基础行为）；
-//! - BG37_HERO_301p Dawn of the Infinite：blocked（需 flow 跳过首回合 / 购买锁），
-//!   本测试锁住“尚未注册”的事实，避免误判为已实现。
+//! - BG37_HERO_300p Strategic Edge：注册在 upg372_sys（含每回合购买计数提升）；
+//! - BG37_HERO_301p Dawn of the Infinite：注册在 upg372_sys；本文件只锁数据/链路。
 
 use hsbg_engine::actions::Action;
 use hsbg_engine::cards::{cid, db};
@@ -72,13 +71,10 @@ fn strategic_edge_discovers_a_tier_1_minion() {
 }
 
 #[test]
-fn dawn_of_the_infinite_is_blocked_pending_flow_support() {
+fn dawn_of_the_infinite_is_registered_by_sys() {
     // 数据：技能存在且 45 Gold 参数在 script_data。
     let d = db().get(cid("BG37_HERO_301p"));
     assert_eq!(d.script_data, vec![45, 0, 45, 1, 0, 0]);
-    // 引擎尚无“跳过首回合 / 购买锁定”钩子：不注册半成品。
-    assert!(
-        script(cid("BG37_HERO_301p")).is_none(),
-        "BLOCKED: skip-first-turn / buy-lock flow not implemented"
-    );
+    // 技能由 upg372_sys 注册（本文件不重复注册）。
+    assert!(script(cid("BG37_HERO_301p")).is_some());
 }

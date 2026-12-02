@@ -8,6 +8,29 @@
 > 数据层（data-372）、Rust 机制（engine-372）、迁移耦合与门禁（env-372）。口径：**1 人日 = 6 有效小时**；
 > 不确定项给区间；人日相加不等于墙钟（M2/M2c/M4b 可多流并行）。
 
+## 0.5 实施进度（2026-12-02，进行中）
+
+**已完成**
+- 数据基座：`data/bg_372/` + `data/p2_372/`（4293 卡；minion 256/spell 77/hero 120/trinket 234/tier7 12/timewarp 505），
+  引擎 `data/cards.json` 已换到 37.2.0.258741，`data_info()` 实测 4293/4294；旧表字节不变。
+- `CardId` u16→u32（4293 卡、197 张新下标 ≥4096）；layout v2（3317/4559，RESILIENT 第 13 关键词位）。
+- 16 项系统：Resilient/KwGained/Mission（含战斗回写）/Deity(x)+N'Zoth/TempDR/Excess/RaceBonus/HandSpell/
+  bg_cost+SlotPrice/Bounty/Ooze/tier 酒馆 aura/AURA/Activate/Wisdomball helpful/自定义亡语等。
+- 卡脚本：67 新随从 + 41 回归随从 + 9 新法术 + 4 回归法术 + 50 张变化卡 + 2 英雄/2 技能/5 Power 法术；
+  timewarp 已实现 60（tw）+40（tw2）+12（tw3/tw4）张；池覆盖守卫 `tests/upg372_pool_guard.rs`
+  标准池只剩英雄技能 1 项（已随 Dawn of the Infinite 落地）。
+- Python：obs_std 3317、version_lock 37.2（catalog/rules/layout hash）、index_map、`baseline_sota_372.json` 骨架。
+- Rust 测试（私有 target 全量）：**1250 passed / 4 failed**，既有 37.0.2 测试全部迁移绿；失败为个别新卡 shown/
+  测试口径（修复中）。
+
+**剩余**
+- engine helper：BG34_Giant_008（Seer 每回合两张法术 -2）、231/402（Concierge/Future Fighter 价格规则）、
+  601（Stoneshell 复制 Rally）、170（Recyclebot pre-sell 快照）、307（Traverser 手牌 Battlecry）；
+- design gap（当前引擎无对应机制，显式登记）：BG34_Treasure_902/966（上一局 warband 跨局快照）、
+  BG37_Giant_910 Holmes（对手隐藏信息猜测 UI）；
+- 收尾：共享 target 全量复跑、pytest/verify_all、FORK/AGENTS/DATA 已更新、最终提交。
+
+
 ## 0. 结论（先看这段）
 
 1. **目标版本 = 37.2.0.258741**（HearthSim/hsdata tag `258741`，README `Version: 37.2.0.258741`，
