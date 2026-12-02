@@ -28,7 +28,7 @@
   标准池 + timewarp 池**全部 implemented（无白名单）**。原 3 张 design gap 已实现：
   `Game.set_last_warband` 跨局战队快照（Thief/Master Thief）+ Holmes 的 Discover 猜测
   （`tests/upg372_design_gaps.rs`）。
-- 引擎测试：`cargo test --release -p hsbg-engine --no-fail-fast` → **60 targets，1269 passed / 0 failed / 2 ignored**。
+- 引擎测试：`cargo test --release -p hsbg-engine --no-fail-fast` → **61 targets，1274 passed / 0 failed / 2 ignored**。
 - Python 数据/测试迁移：人类库/comp 规格按 `index_map` remap（`tools/migrate_human_library_372.py`，0 unmapped）；
   全量 pytest 实测 **23 项失败，全部落在暂停前已知失败（22）∪ 共享卡 OOM**，**无新增失败**；
   `test_p2_data_372`(40)/`obs_std`/`action_space_std`/`at_layout_contract`/`priv_features` 等全过。

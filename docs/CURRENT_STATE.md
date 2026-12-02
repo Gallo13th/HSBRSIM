@@ -194,7 +194,7 @@ runs/az_stage300m_b13_base.pt                      （来源无记录）
 
 ## 7. 门禁现状
 
-> **37.2 更新（2026-12-02）**：cargo 全绿（60 targets / 1269 passed / 0 failed / 2 ignored），
+> **37.2 更新（2026-12-02）**：cargo 全绿（61 targets / 1274 passed / 0 failed / 2 ignored），
 > TavernBench 26/26，池覆盖守卫通过（无白名单；原 3 张 design gap 已用引擎扩展实现）。pytest 在 37.2 数据迁移后收敛到「暂停前已知失败 ∪ OOM ∪ 新登记项」，
 > 详见下表；`verify_all` 的 python_tests 仍因这些已知项返回非零（与 2026-11-28 相同口径）。
 
