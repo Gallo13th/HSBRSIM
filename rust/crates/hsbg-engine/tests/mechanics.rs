@@ -5665,7 +5665,7 @@ fn upgrades_are_not_tavern_spells() {
 
 #[test]
 fn goldrinn_and_holy_vanguard_in_combat() {
-    // BGS_018: Beasts summoned after Goldrinn's Deathrattle still get +7/+7.
+    // 37.2 BGS_018: Beasts summoned after Goldrinn's Deathrattle still get +5/+5 this game.
     let mut g = game(794);
     set_board(&mut g, 0, &["BGS_018"]);
     let mut c = combat_ctx(&mut g);
@@ -5674,7 +5674,7 @@ fn goldrinn_and_holy_vanguard_in_combat() {
     c.resolve_deaths();
     let late = c.new_minion(0, cid("BG36_200"));
     let e = c.summon(0, 0, late).unwrap();
-    assert_eq!((c.minion(e).unwrap().atk, c.minion(e).unwrap().hp), (8, 11));
+    assert_eq!((c.minion(e).unwrap().atk, c.minion(e).unwrap().hp), (6, 9));
     drop(c);
     // A Holy Vanguard summoned mid-combat at <= 15 Health gets +30/+30 once.
     let mut g = game(795);

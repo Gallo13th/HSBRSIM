@@ -980,6 +980,10 @@ pub struct Player {
     /// "The next Battlecry minion you buy costs (1) less" stacks (Future Fighter).
     #[serde(default)]
     pub next_battlecry_discount: i32,
+    /// Dawn of the Infinite: bought cards stay locked until this much Gold has been spent
+    /// (0 = no lock).
+    #[serde(default)]
+    pub buy_lock_until_gold: i32,
     /// What each waiting card keeps for when it reaches the hand, in step with
     /// `hand_queue` (a list of another length is stale and ignored).
     #[serde(default)]
@@ -1181,6 +1185,7 @@ impl Player {
             hand_queue_marks: Vec::new(),
             hand_spell_bonus: Vec::new(),
             next_battlecry_discount: 0,
+            buy_lock_until_gold: 0,
             chronum_saved: 0,
             chronum_balance: 0,
             chronum_granted_turn: 0,

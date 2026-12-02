@@ -590,6 +590,57 @@ fn tumor(c: &mut Ctx, me: Me, e: &Event) {
     }
 }
 
+
+fn duke_aura(st: &crate::state::PlayerStats, m: &Minion) -> (i32, i32) {
+    let k = 4 * if m.golden { 2 } else { 1 } * st.cards_discarded;
+    (k, k)
+}
+
+fn looter(c: &mut Ctx, me: Me) {
+    let Some(p) = c.owner[me.side] else { return };
+    let limit = if me.golden { 3 } else { 2 };
+    let bounties = ["BG33_811", "BG33_812", "BG33_813", "BG33_814", "BG33_815"];
+    let mut picks = Vec::new();
+    for slot in &c.g.players[p].shop {
+        let Item::Minion(m) = &slot.item else {
+            continue;
+        };
+        if db().get(m.card).tier <= limit {
+            let i = c.g.rng.below(bounties.len());
+            picks.push((slot.sid, bounties[i]));
+        }
+    }
+    for (sid, id) in picks {
+        if let Some(slot) = c.g.players[p].shop.iter_mut().find(|s| s.sid == sid) {
+            slot.item = Item::spell(cid(id));
+            slot.price = Some(2);
+        }
+    }
+}
+
+fn graverobber(c: &mut Ctx, me: Me, t: EntityId) {
+    let Some((s, i)) = c.locate(t) else { return };
+    if s != me.side || t == me.eid {
+        return;
+    }
+    let m = c.boards[s][i].clone();
+    c.destroy(t);
+    c.resolve_deaths();
+    c.give_summon_deathrattle(me.eid, m.card, m.golden, me.g() as u8);
+    if let Some(g) = c.minion_mut(me.eid) {
+        g.counter = 1;
+    }
+}
+
+fn graverobber_turn(c: &mut Ctx, me: Me) {
+    if let Some(m) = c.minion_mut(me.eid)
+        && m.counter == 1
+    {
+        m.summon_dr.clear();
+        m.counter = 0;
+    }
+}
+
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // Timewarped Breakout: Battlecry, Deathrattle and Rally: get a Lockbox, or open yours
@@ -1311,6 +1362,33 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 on_event: Some(tumor),
                 listens: ev::DISCARDED,
+                ..E
+            },
+        ),
+        // Timewarped Duke: AURA +4/+4 (+8/+8) for each card discarded this game, wherever it is.
+        (
+            "BG37_Giant_523",
+            Script {
+                aura: Some(duke_aura),
+                ..E
+            },
+        ),
+        // Timewarped Looter: the Tavern offers a Bounty instead of each Tier 2 (golden: Tier 3)
+        // or lower minion.
+        (
+            "BG37_Giant_233",
+            Script {
+                on_fill_shop: Some(looter),
+                ..E
+            },
+        ),
+        // Timewarped Graverobber: Activate (0): destroy another friendly minion to gain
+        // "Deathrattle: Summon that minion" until next turn (golden: 2 copies).
+        (
+            "BG37_Giant_825",
+            Script {
+                activate: Some((0, TargetSpec::FriendlyOther, graverobber)),
+                start_of_turn: Some(graverobber_turn),
                 ..E
             },
         ),

@@ -3535,6 +3535,7 @@ impl<'g> Ctx<'g> {
         }
         if let Some(p) = self.player(side) {
             p.gold -= n;
+            p.buy_lock_until_gold = p.buy_lock_until_gold.saturating_sub(n);
         }
         // Via bump_player_stat: "for every N Gold you've spent" auras (Malorne).
         self.bump_player_stat(side, |st| {

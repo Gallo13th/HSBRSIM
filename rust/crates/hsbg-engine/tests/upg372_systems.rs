@@ -415,3 +415,114 @@ fn hand_stat_spell_target_skips_non_stat_spells_and_minions() {
         assert!(!hsbg_engine::script::is_stat_spell(cid("BG28_810")));
     });
 }
+
+#[test]
+fn automaton_counter_scales_other_automatons() {
+    let card = cid("BG_TTN_401");
+    let mut g = game(52);
+    let e1 = g
+        .with_recruit(0, |c| c.summon(0, 0, c.new_minion(0, card)))
+        .unwrap();
+    let s1 = g.with_recruit(0, |c| {
+        let m = c.minion(e1).unwrap();
+        (m.atk, m.hp)
+    });
+    assert_eq!(s1, (3, 4), "the first Automaton has no other copies");
+    let e2 = g
+        .with_recruit(0, |c| c.summon(0, 0, c.new_minion(0, card)))
+        .unwrap();
+    let (a1, h1, a2, h2) = g.with_recruit(0, |c| {
+        let x = c.minion(e1).unwrap();
+        let y = c.minion(e2).unwrap();
+        (x.atk, x.hp, y.atk, y.hp)
+    });
+    assert_eq!((a1, h1, a2, h2), (6, 6, 6, 6), "each gets +3/+2 per other copy");
+}
+
+#[test]
+fn growing_ooze_growth_and_token_script() {
+    assert!(script(cid("BG36_305")).is_some(), "BG36_305 system token registered");
+    let mut g = game(53);
+    g.with_recruit(0, |c| {
+        // Discarding one Ooze grows future ones by +2/+1.
+        c.growing_ooze_discarded(0, 1);
+        c.give_growing_ooze(0, 1);
+    });
+    let (a, h) = g.with_recruit(0, |c| {
+        let item = &c.player_ref(0).unwrap().hand[0].item;
+        let m = item.as_minion().expect("an Ooze in hand");
+        (m.atk, m.hp)
+    });
+    assert_eq!((a, h), (4, 2), "base 2/1 + one growth step 2/1");
+}
+
+#[test]
+fn tavern_tier_aura_applies_to_low_tier_tavern_minions() {
+    let mut g = game(54);
+    g.with_recruit(0, |c| c.refresh_shop(0));
+    let before = g.with_recruit(0, |c| {
+        c.player_ref(0)
+            .unwrap()
+            .shop
+            .iter()
+            .filter_map(|s| s.item.as_minion())
+            .find(|m| m.tier <= 3)
+            .map(|m| (m.atk, m.hp))
+    });
+    assert!(before.is_some());
+    g.with_recruit(0, |c| c.buff_tavern_tier(0, 3, 3, 3));
+    let after = g.with_recruit(0, |c| {
+        c.player_ref(0)
+            .unwrap()
+            .shop
+            .iter()
+            .filter_map(|s| s.item.as_minion())
+            .find(|m| m.tier <= 3)
+            .map(|m| (m.atk, m.hp))
+    });
+    let b = before.unwrap();
+    let a = after.unwrap();
+    assert_eq!((a.0, a.1), (b.0 + 3, b.1 + 3));
+}
+
+#[test]
+fn dawn_of_the_infinite_locks_bought_cards_until_forty_five_gold() {
+    let mut g = game(55);
+    g.with_recruit(0, |c| c.set_hero_power(0, cid("BG37_HERO_301p")));
+    assert_eq!(g.players[0].buy_lock_until_gold, 45, "on_attach arms the lock");
+    g.players[0].shop.clear();
+    let m = g.with_recruit(0, |c| c.new_minion(0, cid("BG36_345")));
+    let eid = m.eid;
+    g.players[0].shop.push(ShopSlot::new(eid, Item::Minion(m)));
+    g.players[0].gold = 10;
+    g.apply(0, Action::Buy(0)).unwrap();
+    let (locked, held, left) = g.with_recruit(0, |c| {
+        let h = &c.player_ref(0).unwrap().hand[0];
+        (h.locked, h.held, h.held_gold)
+    });
+    assert!((locked > 0) && held, "the bought card is held");
+    assert_eq!(left, 45);
+    g.with_recruit(0, |c| {
+        c.pay_gold(0, 5);
+    });
+    assert_eq!(g.players[0].buy_lock_until_gold, 40);
+    let left = g.with_recruit(0, |c| c.player_ref(0).unwrap().hand[0].held_gold);
+    assert_eq!(left, 40, "spending Gold counts down the lock");
+}
+
+#[test]
+fn strategic_edge_discovers_a_tier_raised_by_purchases() {
+    let mut g = game(56);
+    g.with_recruit(0, |c| c.set_hero_power(0, cid("BG37_HERO_300p")));
+    g.players[0].gold = 10;
+    g.players[0].stats.minions_bought_turn = 2;
+    g.apply(0, Action::HeroPower(0)).unwrap();
+    let Some(Pending::Discover { options, .. }) = g.players[0].pending.last() else {
+        panic!("Strategic Edge should offer a Discover");
+    };
+    assert_eq!(options.len(), 3);
+    for it in options {
+        let m = it.as_minion().expect("minion option");
+        assert_eq!(m.tier, 3, "Tier 1 raised by two purchases");
+    }
+}

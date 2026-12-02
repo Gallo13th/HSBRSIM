@@ -274,15 +274,6 @@ fn trinket_offer_kind(g: &Game, p: PlayerId) -> Option<CardKind> {
     })
 }
 
-/// Advance to the start of `turn`, answering every offer on the way (player 0 keeps enough
-/// Gold to buy what is offered).
-fn advance_to(g: &mut Game, turn: u32) {
-    while g.turn < turn {
-        g.players[0].gold = 20;
-        end_turn_all(g);
-    }
-}
-
 /// Advance to `turn` while dropping player 0's Trinket offers. Used by the timing test: a
 /// *bought* Ornate Clock would move the Greater-Trinket turn, and a paid offer with a 0-Cost
 /// option cannot be cancelled (_"nothing to cancel"_).

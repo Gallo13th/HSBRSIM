@@ -843,8 +843,13 @@ fn recurring_nightmare_summons_a_copy_when_the_granted_undead_dies() {
 #[test]
 fn ancestral_automaton_scales_with_others_summoned() {
     let mut g = game(700);
-    set_board(&mut g, 0, &["BG_TTN_401"]);
+    // 必须真正 "summon"（计数只在 `Ctx::summon` 里累加）。
+    g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG_TTN_401"));
+        c.summon(0, 0, m).unwrap();
+    });
     assert_eq!(stats(&g, 0), vec![(3, 4)], "alone");
+    assert_eq!(g.players[0].stats.automatons_summoned, 1);
 
     g.with_recruit(0, |c| {
         let m = c.new_minion(0, cid("BG_TTN_401"));

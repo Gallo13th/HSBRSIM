@@ -685,6 +685,7 @@ impl Ctx<'_> {
             eid: m.eid,
             atk: m.atk,
             hp: m.max_hp,
+            kw: m.kw,
         });
     }
 
@@ -1784,6 +1785,21 @@ impl Game {
             } else {
                 ctx.add_to_hand(0, item)
             };
+            // Dawn of the Infinite: cards you buy stay locked until 45 Gold has been spent.
+            if let Some(hid) = hid
+                && let Some(pl) = ctx.player(0)
+                && pl.buy_lock_until_gold > 0
+            {
+                let lock = pl.buy_lock_until_gold;
+                if let Some(h) = ctx
+                    .player(0)
+                    .and_then(|p| p.hand.iter_mut().find(|h| h.hid == hid))
+                {
+                    h.held = true;
+                    h.locked = 1;
+                    h.held_gold = lock;
+                }
+            }
             // The Gold is paid now; "after you spend Gold" acts after "after you buy" (Magicfin
             // Mycologist's two Apprentices reached the hand before Enterprising Escapee's Lockbox).
             let paid = if health_cost {

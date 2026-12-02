@@ -47,6 +47,7 @@ pub enum Event {
         eid: EntityId,
         atk: i32,
         hp: i32,
+        kw: Kw,
     },
     /// A spell was cast. `tavern` = a Tavern spell (not Blood Gems, rewards...).
     SpellCast {

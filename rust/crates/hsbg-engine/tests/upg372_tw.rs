@@ -1227,3 +1227,71 @@ fn tumor_gains_discarded_minion_stats_and_bonus_keywords() {
     assert!(g.players[0].board[0].has(Kw::DIVINE_SHIELD));
 }
 
+
+#[test]
+fn duke_auras_four_per_discarded_card() {
+    let mut g = game(291);
+    let m = minion(&mut g, 0, "BG37_Giant_523");
+    g.players[0].stats.cards_discarded = 2;
+    let st = g.players[0].stats.clone();
+    let (a, h) = script(cid("BG37_Giant_523")).unwrap().aura.unwrap()(&st, &m);
+    assert_eq!((a, h), (8, 8));
+
+    let mut g = game(292);
+    let m = minion(&mut g, 0, "BG37_Giant_523_G");
+    g.players[0].stats.cards_discarded = 2;
+    let st = g.players[0].stats.clone();
+    let (a, h) = script(cid("BG37_Giant_523_G")).unwrap().aura.unwrap()(&st, &m);
+    assert_eq!((a, h), (16, 16));
+}
+
+#[test]
+fn looter_replaces_low_tier_tavern_minions_with_bounties() {
+    let mut g = game(293);
+    set_board(&mut g, 0, &["BG37_Giant_233"]);
+    let m = minion(&mut g, 0, "BG20_100");
+    g.players[0].shop = vec![ShopSlot::new(m.eid, Item::Minion(m))];
+    g.with_recruit(0, |c| {
+        let s = script(cid("BG37_Giant_233")).unwrap();
+        let me = Me {
+            side: 0,
+            eid: 0,
+            card: cid("BG37_Giant_233"),
+            golden: false,
+            opt: 0,
+            pos: 0,
+            data: 0,
+        };
+        (s.on_fill_shop.unwrap())(c, me);
+    });
+    match &g.players[0].shop[0].item {
+        Item::Spell { card, .. } => assert!(db().get(*card).id.starts_with("BG33_81")),
+        other => panic!("expected a Bounty spell, got {other:?}"),
+    }
+}
+
+#[test]
+fn graverobber_gains_a_summon_deathrattle_until_next_turn() {
+    let mut g = game(294);
+    set_board(&mut g, 0, &["BG37_Giant_825", "BG20_100"]);
+    let eid = g.players[0].board[0].eid;
+    let target_card = g.players[0].board[1].card;
+    g.apply(0, Action::Activate(0)).unwrap();
+    assert!(matches!(g.players[0].pending.last(), Some(Pending::Target { .. })));
+    g.apply(0, Action::Choose(0)).unwrap();
+    assert_eq!(g.players[0].board.len(), 1);
+    let gd = &g.players[0].board[0];
+    assert_eq!(gd.summon_dr.len(), 1);
+    assert_eq!(gd.summon_dr[0].card, target_card);
+    assert_eq!(gd.summon_dr[0].n, 1);
+
+    let me = {
+        let m = g.players[0].board[0].clone();
+        Me { side: 0, eid, card: m.card, golden: m.golden, opt: 0, pos: 0, data: 0 }
+    };
+    g.with_recruit(0, |c| {
+        let s = script(cid("BG37_Giant_825")).unwrap();
+        (s.start_of_turn.unwrap())(c, me);
+    });
+    assert!(g.players[0].board[0].summon_dr.is_empty(), "expires at next turn");
+}
