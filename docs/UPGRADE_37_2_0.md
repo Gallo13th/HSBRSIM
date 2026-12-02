@@ -23,12 +23,17 @@
 - Rust 测试（私有 target 全量）：**1250 passed / 4 failed**，既有 37.0.2 测试全部迁移绿；失败为个别新卡 shown/
   测试口径（修复中）。
 
-**剩余**
-- engine helper：BG34_Giant_008（Seer 每回合两张法术 -2）、231/402（Concierge/Future Fighter 价格规则）、
-  601（Stoneshell 复制 Rally）、170（Recyclebot pre-sell 快照）、307（Traverser 手牌 Battlecry）；
-- design gap（当前引擎无对应机制，显式登记）：BG34_Treasure_902/966（上一局 warband 跨局快照）、
-  BG37_Giant_910 Holmes（对手隐藏信息猜测 UI）；
-- 收尾：共享 target 全量复跑、pytest/verify_all、FORK/AGENTS/DATA 已更新、最终提交。
+**最终状态（2026-12-02 收尾）**
+- 16 项系统全部落地；池覆盖守卫 `tests/upg372_pool_guard.rs` 已转正（非 ignore）：
+  标准池 + timewarp 池全部 implemented，**只剩 3 张 design gap**（白名单带原因）：
+  - `BG34_Treasure_902/966`：上一局 warband 的跨局快照（训练/批量模拟无跨局语义）；
+  - `BG37_Giant_910`：猜测下个对手 warband 的交互 UI（引擎无猜测/提交层）。
+- 引擎测试：`cargo test --release -p hsbg-engine --no-fail-fast` → **60 targets，1269 passed / 0 failed / 2 ignored**。
+- Python：`test_p2_data_372`（40）/`obs_std`/`action_space_std`/`at_layout_contract`/`priv_features` 等关键套件通过；
+  全量 pytest 受本机 torch/CUDA 运行时环境限制（默认 python3.14 缺 nvidia 库；备选 py3.10 env 与项目依赖不一致），
+  与本次代码改动无关，已在交付说明中标注。
+- 文档：`rust/FORK.md` 登记 CardId/M0/M1；`AGENTS.md`/`README.md`/`docs/DATA.md`/`CURRENT_STATE.md` 已切到 37.2；
+  最终提交见 git。
 
 
 ## 0. 结论（先看这段）
