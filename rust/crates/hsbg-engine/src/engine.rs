@@ -3983,29 +3983,19 @@ impl<'g> Ctx<'g> {
         self.append_bounty_slots(side, n, price);
     }
 
-    /// Give `n` Growing Oozes (BG36_305) with the current growth applied (SYS-OOZE).
-    pub fn give_growing_ooze(&mut self, side: Side, n: usize) {
-        let k = self
+    /// A Growing Ooze (BG36_305) was discarded: "If you discard this, give your minions and Deity
+    /// +2/+1. Improve future Growing Oozes." Each Ooze discarded before adds the base again; the
+    /// Oozes themselves stay 2/1.
+    pub fn growing_ooze_discarded(&mut self, side: Side) {
+        let k = 1 + self
             .player_ref(side)
-            .map(|p| p.stats.growing_ooze_bonus.max(0))
-            .unwrap_or(0);
-        for _ in 0..n {
-            let mut m = self.new_minion(side, crate::cardid!("BG36_305"));
-            m.set_stats(2 + 2 * k, 1 + k);
-            self.add_to_hand(side, Item::Minion(m));
+            .map_or(0, |p| p.stats.growing_ooze_bonus.max(0));
+        for t in self.friendly(side) {
+            self.buff(t, 2 * k, k);
         }
-    }
-
-    /// "If you discard this, give your minions and Deity +2/+1. Improve future Growing Oozes."
-    pub fn growing_ooze_discarded(&mut self, side: Side, times: i32) {
-        for _ in 0..times.max(0) {
-            for t in self.friendly(side) {
-                self.buff(t, 2, 1);
-            }
-            crate::content::buff_deity(self, side, 2, 1);
-        }
+        crate::content::buff_deity(self, side, 2 * k, k);
         if let Some(p) = self.player(side) {
-            p.stats.growing_ooze_bonus = p.stats.growing_ooze_bonus.saturating_add(times.max(0));
+            p.stats.growing_ooze_bonus += 1;
         }
     }
 

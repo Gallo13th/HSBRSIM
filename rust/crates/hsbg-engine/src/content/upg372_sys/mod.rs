@@ -96,20 +96,17 @@ fn holmes_pick(c: &mut Ctx, side: Side, source: CardId, item: Item) -> Option<It
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // Growing Ooze (BG36_305, 37.2 system token): "If you discard this, give your minions
-        // and Deity +2/+1. Improve future Growing Oozes." It listens while in the hand; the
-        // discard event is emitted after the card leaves it (me.eid is the old hand id).
+        // and Deity +2/+1. Improve future Growing Oozes." The discard runs in `on_discard` (the
+        // card has left the hand by then); the text shows the improved amounts.
         (
             "BG36_305",
             Script {
-                on_event: Some(|c, me, e| {
-                    if matches!(e, Event::Discarded { side, card, .. } if *side == me.side && *card == db().normal_of(me.card))
-                    {
-                        c.growing_ooze_discarded(me.side, me.g());
-                        c.give_growing_ooze(me.side, 0);
-                    }
+                shown: Some(|c, sh| {
+                    let k = 1 + c
+                        .player_ref(sh.side)
+                        .map_or(0, |p| p.stats.growing_ooze_bonus.max(0));
+                    vec![2 * k, k]
                 }),
-                listens: ev::DISCARDED,
-                listens_in_hand: true,
                 ..E
             },
         ),

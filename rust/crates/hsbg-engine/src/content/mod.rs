@@ -363,6 +363,8 @@ pub fn on_discard(c: &mut Ctx, side: Side, card: CardId) {
         }
         // Corrupted Coin: increase max Gold by 2.
         "BG36_303" => c.add_max_gold(side, 2),
+        // Growing Ooze.
+        "BG36_305" => c.growing_ooze_discarded(side),
         _ => {}
     }
 }
