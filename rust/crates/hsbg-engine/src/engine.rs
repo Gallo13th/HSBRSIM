@@ -3239,13 +3239,10 @@ impl<'g> Ctx<'g> {
         let who = self.who(side);
         self.g
             .log(|| format!("{who} rewinds {} damage", armor + health));
+        // The damage was taken all the same: "damage your hero has taken this game" keeps it.
         if let Some(p) = self.player(side) {
             p.armor += armor;
             p.health += health;
-            p.stats.damage_taken_total = p
-                .stats
-                .damage_taken_total
-                .saturating_sub(armor.saturating_add(health));
         }
         self.bump_player_stat(side, |_| {});
         true

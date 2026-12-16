@@ -288,3 +288,12 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-17 被“倒转”的伤害仍算作英雄本局受到的伤害（痛苦汇集者）
+
+- 现象：`rewind_hero_damage`（灰烬腐蚀者、时空扭曲倒带者等“英雄受到伤害后，将其倒转”）把这次伤害从
+  `stats.damage_taken_total` 里减掉，`BG37_007` Pain Promoter（“你的英雄本局每受到 1 点伤害，便拥有 +1/+2”）因此不长。
+- 证据：国服 `Power.log`，场上有灰烬腐蚀者和痛苦汇集者时，愤怒编织者对英雄造成 1 点伤害：护甲 5→4，腐蚀者触发把护甲
+  倒回 5，之后痛苦汇集者 +1/+2（55/95→56/97）；一局里这样的决定有 6 个与引擎不符。
+- 修复：倒转只恢复生命和护甲，不再改 `damage_taken_total`。
+- 回归：`tests/upg372_systems.rs::hero_damage_total_drives_pain_promoter_aura` 加上被倒转的一次伤害。
