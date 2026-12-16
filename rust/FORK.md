@@ -288,3 +288,19 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-16 37.2 服务器热修的两处数值：星元自动机、邪恶仪式
+
+- 现象：国服客户端仍是 37.2.0.258741（`cards.json` 的文本来自它），但服务器已按热修后的数值结算，与客户端卡牌文本不同：
+  - `BG_TTN_401` Ancestral Automaton：每召唤过一个其他星元自动机 +4/+2（金色 +8/+4），引擎是 +3/+2（金色 +6/+4）。
+  - `BG37_900` Unholy Ritual：亡语召唤一个 1/1 骷髅，引擎召唤两个。
+- 证据：
+  - HearthstoneJSON 当前（latest）的卡牌文本：BG_TTN_401 “Has +4/+2 for each other Ancestral Automaton…”，
+    BG_TTN_401_G “+8/+4”，BG37_900 “Deathrattle: Summon one 1/1 Skeleton.”
+  - 国服 37.2.0.258741 的 `Power.log`：同一局召唤过 3 只星元自动机时，场上每只是 11/8（3+2×4、4+2×2，按 +3/+2 应为 9/8），
+    其附魔的 `TAG_SCRIPT_DATA_NUM_1/2` 是 4/2。邪恶仪式按两个骷髅模拟时，一个带十个仪式的随从那场被算成 86% 胜、实际输了；
+    按一个骷髅是 45%。
+- 修复：`engine.rs::bonus_of` 的 3→4；`upg372_spells` 的 `summon_n(.., 2, ..)` → 1。`cards.json` 不动（仍是 258741 官方数据）。
+- 回归：`upg372_ret.rs::ancestral_automaton_scales_with_others_summoned`、`upg372_systems.rs::automaton_counter_scales_other_automatons`
+  改为 +4/+2；`upg372_spells.rs` 的仪式测试改为一个骷髅；`cargo test --release -p hsbg-engine` 全绿（2026-12-16）。Python 测试未跑。
+

@@ -442,7 +442,7 @@ fn automaton_counter_scales_other_automatons() {
         let y = c.minion(e2).unwrap();
         (x.atk, x.hp, y.atk, y.hp)
     });
-    assert_eq!((a1, h1, a2, h2), (6, 6, 6, 6), "each gets +3/+2 per other copy");
+    assert_eq!((a1, h1, a2, h2), (7, 6, 7, 6), "each gets +4/+2 per other copy");
 }
 
 #[test]

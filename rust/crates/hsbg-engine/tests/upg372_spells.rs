@@ -186,7 +186,7 @@ fn tumultuous_growth_casts_random_tavern_spells() {
 }
 
 #[test]
-fn unholy_ritual_gives_undead_a_deathrattle_that_summons_two_skeletons() {
+fn unholy_ritual_gives_undead_a_deathrattle_that_summons_one_skeleton() {
     let mut g = game(37208);
     let undead = board(&mut g, &["BG_ICC_026t"])[0];
     cast(&mut g, "BG37_900", undead);
@@ -200,7 +200,7 @@ fn unholy_ritual_gives_undead_a_deathrattle_that_summons_two_skeletons() {
         .iter()
         .filter(|m| m.card == cid("BG_ICC_026t"))
         .count();
-    assert_eq!(skeletons, 2);
+    assert_eq!(skeletons, 1);
 }
 
 #[test]
