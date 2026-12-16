@@ -288,3 +288,12 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-17 星元自动机：手牌和酒馆里的那张把已召唤的都算作“其他”
+
+- 现象：`BG_TTN_401` Ancestral Automaton 的加成按“本局召唤过的其他自动机”算，引擎一律用召唤数减 1。
+  还没召唤的（手牌、酒馆里的）不该减：它打出后计数加 1、减去自己，属性不变；引擎却在打出时多给一份。
+- 证据：国服 `Power.log` 里本局召唤数（玩家附魔的计数）是 5 时，手牌里那张的 `BG_TTN_401e` 是 +20/+10
+  （5 份，热修后每份 +4/+2），打出后场上那张仍是 +20/+10，计数变 6。
+- 修复：`bonus_of` 按随从所在位置（`Place`：战场、手牌、酒馆）算，只有战场上的减去自己。
+- 回归：`tests/upg372_ret.rs::ancestral_automaton_in_hand_counts_every_one_summoned`。

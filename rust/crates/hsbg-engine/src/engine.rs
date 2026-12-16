@@ -1817,16 +1817,16 @@ impl<'g> Ctx<'g> {
         } = &mut self.g.players[p];
         f(stats);
         for m in self.boards[side].iter_mut() {
-            apply_bonuses_to(grow, stats, trinkets, powers, *health, false, m);
+            apply_bonuses_to(grow, stats, trinkets, powers, *health, Place::Board, m);
         }
         if combat {
             for m in board.iter_mut() {
-                apply_bonuses_to(grow, stats, trinkets, powers, *health, false, m);
+                apply_bonuses_to(grow, stats, trinkets, powers, *health, Place::Board, m);
             }
         }
         for h in hand.iter_mut() {
             if let Item::Minion(m) = &mut h.item {
-                apply_bonuses_to(grow, stats, trinkets, powers, *health, false, m);
+                apply_bonuses_to(grow, stats, trinkets, powers, *health, Place::Hand, m);
             }
         }
         // A minion that was in the Tavern before the counter changed (one offered later is
@@ -1836,7 +1836,7 @@ impl<'g> Ctx<'g> {
         // action).
         for slot in shop.iter_mut() {
             if let Item::Minion(m) = &mut slot.item {
-                apply_bonuses_to(grow, stats, trinkets, powers, *health, true, m);
+                apply_bonuses_to(grow, stats, trinkets, powers, *health, Place::Tavern, m);
             }
         }
         // A "this game" bonus that raised the Amalgam's stats is a rise like any other; so is
@@ -3329,7 +3329,7 @@ impl<'g> Ctx<'g> {
                 if m.eid == 0 {
                     m.eid = self.g.alloc_eid();
                 }
-                apply_bonuses(&self.g.cfg, &self.g.players[p], m);
+                apply_bonuses_at(&self.g.cfg, &self.g.players[p], Place::Hand, m);
                 // A minion made before the player's Portrait came (a Brann bought from the
                 // Tavern) is theirs now (Bronzebeard Portrait's types).
                 crate::content::trinket_on_create(&self.g.players[p], m);
@@ -5436,13 +5436,18 @@ fn bonus_ids() -> &'static BonusIds {
 
 /// Re-sync a minion's player-level "this game" bonuses (idempotent).
 pub fn apply_bonuses(cfg: &RulesConfig, p: &Player, m: &mut Minion) {
+    apply_bonuses_at(cfg, p, Place::Board, m);
+}
+
+/// `apply_bonuses` for a minion at `place`.
+pub fn apply_bonuses_at(cfg: &RulesConfig, p: &Player, place: Place, m: &mut Minion) {
     apply_bonuses_to(
         cfg.volumizer_attached_grow,
         &p.stats,
         &p.trinkets,
         &p.powers,
         p.health,
-        false,
+        place,
         m,
     );
 }
@@ -5450,30 +5455,30 @@ pub fn apply_bonuses(cfg: &RulesConfig, p: &Player, m: &mut Minion) {
 /// `apply_bonuses` for a minion in `p`'s Tavern: the "this game" bonuses without the trinket
 /// auras that only reach your own minions (Hammer of Twilight).
 pub fn apply_tavern_bonuses(cfg: &RulesConfig, p: &Player, m: &mut Minion) {
-    apply_bonuses_to(
-        cfg.volumizer_attached_grow,
-        &p.stats,
-        &p.trinkets,
-        &p.powers,
-        p.health,
-        true,
-        m,
-    );
+    apply_bonuses_at(cfg, p, Place::Tavern, m);
+}
+
+/// Where a minion is, for the bonuses that depend on it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    Board,
+    Hand,
+    Tavern,
 }
 
 /// `apply_bonuses` from the parts of a player that matter (lets callers hold other fields of
 /// the same player mutably). `attached_grow` is `RulesConfig::volumizer_attached_grow`;
-/// `tavern` is whether the minion is in the player's Tavern.
+/// `place` is where the minion is.
 pub fn apply_bonuses_to(
     attached_grow: bool,
     st: &crate::state::PlayerStats,
     trinkets: &[CardId],
     powers: &[crate::state::HeroPowerState],
     health: i32,
-    tavern: bool,
+    place: Place,
     m: &mut Minion,
 ) {
-    let (atk, hp) = bonus_of(attached_grow, st, trinkets, powers, health, tavern, m);
+    let (atk, hp) = bonus_of(attached_grow, st, trinkets, powers, health, place, m);
     let (da, dh) = (
         atk.saturating_sub(m.pbonus_atk),
         hp.saturating_sub(m.pbonus_hp),
@@ -5515,12 +5520,13 @@ fn bonus_of(
     trinkets: &[CardId],
     powers: &[crate::state::HeroPowerState],
     health: i32,
-    tavern: bool,
+    place: Place,
     m: &Minion,
 ) -> (i32, i32) {
     if script(m.card).is_some_and(|s| s.has_flag(flag::NO_STAT_GAIN)) {
         return (0, 0);
     }
+    let tavern = place == Place::Tavern;
     let ids = bonus_ids();
     let mut atk = 0i64;
     let mut hp = 0i64;
@@ -5535,8 +5541,10 @@ fn bonus_of(
         }
     }
     // Ancestral Automaton (37.2): +3/+2 for each OTHER Ancestral Automaton summoned this game.
+    // One in the hand or the Tavern has not been summoned: every one counts.
     if db().normal_of(m.card) == crate::cardid!("BG_TTN_401") {
-        let others = (st.automatons_summoned.max(0) - 1).max(0) as i64;
+        let summoned = i32::from(place == Place::Board);
+        let others = (st.automatons_summoned.max(0) - summoned).max(0) as i64;
         let k = if m.golden { 2 } else { 1 };
         atk += 3 * k * others;
         hp += 2 * k * others;
@@ -5663,18 +5671,18 @@ impl Game {
         } = &mut self.players[p];
         let minions = board
             .iter_mut()
-            .map(|m| (m, false))
+            .map(|m| (m, Place::Board))
             .chain(
                 hand.iter_mut()
-                    .filter_map(|h| h.item.as_minion_mut().map(|m| (m, false))),
+                    .filter_map(|h| h.item.as_minion_mut().map(|m| (m, Place::Hand))),
             )
             .chain(
                 shop.iter_mut()
-                    .filter_map(|s| s.item.as_minion_mut().map(|m| (m, true))),
+                    .filter_map(|s| s.item.as_minion_mut().map(|m| (m, Place::Tavern))),
             );
-        for (m, tavern) in minions {
+        for (m, place) in minions {
             (m.pbonus_atk, m.pbonus_hp) =
-                bonus_of(grow, stats, trinkets, powers, *health, tavern, m);
+                bonus_of(grow, stats, trinkets, powers, *health, place, m);
         }
     }
 
