@@ -250,7 +250,7 @@ fn mosher_gives_health_and_resilient_to_another_demon() {
     let t = g.players[0].board[1].eid;
     let i = options.iter().position(|e| *e == t).unwrap();
     g.apply(0, Action::Choose(i)).unwrap();
-    assert_eq!(stats(&g, 0)[1].1, hp + 15);
+    assert_eq!(stats(&g, 0)[1].1, hp + 30);
     assert!(g.players[0].board[1].has(Kw::RESILIENT));
 }
 
@@ -379,7 +379,7 @@ fn converter_gives_deity_stats_improved_by_discards() {
         (s.deathrattle.unwrap())(c, me_for(c, 0, eid));
     });
     let after = g.players[0].deity.clone().unwrap();
-    assert_eq!((after.atk, after.hp), (before.atk + 12, before.hp + 12));
+    assert_eq!((after.atk, after.hp), (before.atk + 9, before.hp + 9));
 }
 
 #[test]
@@ -702,7 +702,7 @@ fn sabercat_gives_tavern_spells_attack_when_a_deathrattle_minion_dies() {
         };
         (s.on_event.unwrap())(c, me_for(c, 0, eid), &ev);
     });
-    assert_eq!(g.players[0].stats.spell_atk, 1);
+    assert_eq!(g.players[0].stats.spell_atk, 2);
 }
 
 #[test]
@@ -737,7 +737,7 @@ fn kthir_discards_the_hand_and_buffs_per_card() {
     let before = stats(&g, 0)[1];
     g.apply(0, Action::Activate(0)).unwrap();
     assert!(g.players[0].hand.is_empty());
-    assert_eq!(stats(&g, 0)[1], (before.0 + 15, before.1 + 15));
+    assert_eq!(stats(&g, 0)[1], (before.0 + 9, before.1 + 9));
 }
 
 #[test]
@@ -752,18 +752,18 @@ fn engineer_triggers_friendly_end_of_turn_effects() {
 }
 
 #[test]
-fn spawn_of_nzoth_gives_max_stats_to_the_deity() {
+fn spawn_of_nzoth_gives_max_attack_to_the_deity() {
     let mut g = game(251);
     set_board(&mut g, 0, &["BG37_Giant_531"]);
     let eid = g.players[0].board[0].eid;
-    let (a, h) = stats(&g, 0)[0];
+    let a = stats(&g, 0)[0].0;
     let before = g.players[0].deity.clone().unwrap();
     g.with_recruit(0, |c| {
         let s = script(cid("BG37_Giant_531")).unwrap();
         (s.deathrattle.unwrap())(c, me_for(c, 0, eid));
     });
     let after = g.players[0].deity.clone().unwrap();
-    assert_eq!((after.atk, after.hp), (before.atk + a, before.hp + h));
+    assert_eq!((after.atk, after.hp), (before.atk + a, before.hp));
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -790,22 +790,15 @@ fn outpourer_casts_an_elemental_invocation_on_a_played_elemental() {
 }
 
 #[test]
-fn cage_gnawer_casts_goldrinns_blessing_on_attacking_beast() {
+fn cage_gnawer_avenge_casts_goldrinns_blessing() {
     let mut g = game(261);
-    set_board(&mut g, 0, &["BG37_Giant_303", "BG37_Giant_302"]);
+    set_board(&mut g, 0, &["BG37_Giant_303"]);
     let eid = g.players[0].board[0].eid;
-    let beast = g.players[0].board[1].eid;
+    let (n, _, f) = script(cid("BG37_Giant_303")).unwrap().avenge.unwrap();
+    assert_eq!(n, 3);
     let before = g.players[0].stats.spells_cast;
-    g.with_recruit(0, |c| {
-        let s = script(cid("BG37_Giant_303")).unwrap();
-        let ev = Event::Attacks {
-            side: 0,
-            attacker: beast,
-            defender: 0,
-        };
-        (s.on_event.unwrap())(c, me_for(c, 0, eid), &ev);
-    });
-    assert!(g.players[0].stats.spells_cast > before);
+    g.with_recruit(0, |c| f(c, me_for(c, 0, eid)));
+    assert_eq!(g.players[0].stats.spells_cast, before + 1);
 }
 
 #[test]
@@ -1230,27 +1223,29 @@ fn tumor_gains_discarded_minion_stats_and_bonus_keywords() {
 
 
 #[test]
-fn duke_auras_four_per_discarded_card() {
+fn duke_auras_three_per_discarded_card() {
     let mut g = game(291);
     let m = minion(&mut g, 0, "BG37_Giant_523");
     g.players[0].stats.cards_discarded = 2;
     let st = g.players[0].stats.clone();
     let (a, h) = script(cid("BG37_Giant_523")).unwrap().aura.unwrap()(&st, &m);
-    assert_eq!((a, h), (8, 8));
+    assert_eq!((a, h), (6, 6));
 
     let mut g = game(292);
     let m = minion(&mut g, 0, "BG37_Giant_523_G");
     g.players[0].stats.cards_discarded = 2;
     let st = g.players[0].stats.clone();
     let (a, h) = script(cid("BG37_Giant_523_G")).unwrap().aura.unwrap()(&st, &m);
-    assert_eq!((a, h), (16, 16));
+    assert_eq!((a, h), (12, 12));
 }
 
 #[test]
 fn looter_replaces_low_tier_tavern_minions_with_bounties() {
     let mut g = game(293);
     set_board(&mut g, 0, &["BG37_Giant_233"]);
-    let m = minion(&mut g, 0, "BG20_100");
+    let mut m = minion(&mut g, 0, "BG20_100");
+    g.with_recruit(0, |c| c.take_pool_copy(&mut m));
+    let pooled = g.pool.get(cid("BG20_100"));
     g.players[0].shop = vec![ShopSlot::new(m.eid, Item::Minion(m))];
     g.with_recruit(0, |c| {
         let s = script(cid("BG37_Giant_233")).unwrap();
@@ -1269,6 +1264,7 @@ fn looter_replaces_low_tier_tavern_minions_with_bounties() {
         Item::Spell { card, .. } => assert!(db().get(*card).id.starts_with("BG33_81")),
         other => panic!("expected a Bounty spell, got {other:?}"),
     }
+    assert_eq!(g.pool.get(cid("BG20_100")), pooled + 1, "the minion's copy goes back");
 }
 
 #[test]

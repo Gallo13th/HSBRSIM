@@ -234,7 +234,7 @@ fn crooked_banker_discounts_the_whole_tavern() {
     assert_eq!(slot_prices(&g, 0), vec![2, 0]);
 }
 
-/// BG37_033 Freedom Fighter：买到 ≤2 费卡时给海盗 +4/+4（金色两次）。
+/// BG37_033 Freedom Fighter：买到 ≤2 费卡时给海盗 +5/+5（金色两次）。
 #[test]
 fn freedom_fighter_buffs_pirates_on_cheap_buys() {
     let mut g = game(3401);
@@ -249,7 +249,7 @@ fn freedom_fighter_buffs_pirates_on_cheap_buys() {
     };
     emit(&mut g, 0, cheap.clone());
     let after = stats(&g, 0);
-    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (4, 4));
+    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (5, 5));
     assert_eq!(after[1], before[1], "非海盗不受影响");
     // 3 费不触发。
     emit(
@@ -271,7 +271,7 @@ fn freedom_fighter_buffs_pirates_on_cheap_buys() {
     let before = stats(&g, 0);
     emit(&mut g, 0, cheap);
     let after = stats(&g, 0);
-    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (8, 8));
+    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (10, 10));
 }
 
 /// BG37_314 Ambitious Cannoneer：Mission 在回合结束时攻击 ≥7 → 铸币上限 +1（金色 +2）。
@@ -449,7 +449,7 @@ fn defense_mechanism_shields_another_minion_when_attacked() {
     assert!(g.players[0].board[2].has(Kw::DIVINE_SHIELD));
 }
 
-/// BG37_178 Light Generator：友方圣盾丢失 → 酒馆法术 +1 攻 this game（金色 +2）。
+/// BG37_178 Light Generator：友方圣盾丢失 → 酒馆法术 +2 攻 this game（金色 +4）。
 #[test]
 fn light_generator_improves_tavern_spells() {
     let mut g = game(4001);
@@ -459,7 +459,7 @@ fn light_generator_improves_tavern_spells() {
         c.give_kw(dummy, Kw::DIVINE_SHIELD);
         c.damage(0, dummy, 1);
     });
-    assert_eq!(g.players[0].stats.spell_atk, 1);
+    assert_eq!(g.players[0].stats.spell_atk, 2);
 
     let mut g = game(4002);
     set_board(&mut g, 0, &["BG37_178_G", "BG20_100"]);
@@ -468,7 +468,7 @@ fn light_generator_improves_tavern_spells() {
         c.give_kw(dummy, Kw::DIVINE_SHIELD);
         c.damage(0, dummy, 1);
     });
-    assert_eq!(g.players[0].stats.spell_atk, 2);
+    assert_eq!(g.players[0].stats.spell_atk, 4);
 }
 
 /// BG37_173 Surging Sanctifier：对本随从施法后 cast Sanctify（金色两次）。
@@ -479,7 +479,7 @@ fn surging_sanctifier_casts_sanctify() {
     set_board(&mut g, 0, &["BG37_173"]);
     give(&mut g, 0, "BG28_897");
     cast_on(&mut g, 0, 0);
-    let casts = g.log.iter().filter(|l| l.contains("Sanctify")).count();
+    let casts = g.log.iter().filter(|l| l.contains("casts Sanctify")).count();
     assert_eq!(casts, 1, "普通：一次，log={:?}", g.log);
 
     let mut g = game(4102);
@@ -487,7 +487,7 @@ fn surging_sanctifier_casts_sanctify() {
     set_board(&mut g, 0, &["BG37_173_G"]);
     give(&mut g, 0, "BG28_897");
     cast_on(&mut g, 0, 0);
-    let casts = g.log.iter().filter(|l| l.contains("Sanctify")).count();
+    let casts = g.log.iter().filter(|l| l.contains("casts Sanctify")).count();
     assert_eq!(casts, 2, "金色：两次");
 }
 
@@ -495,30 +495,31 @@ fn surging_sanctifier_casts_sanctify() {
 // MURLOC
 // ══════════════════════════════════════════════════════════════════════
 
-/// BG37_863 Greymist Infiltrator：Mission 累计受到 20 伤害 → 得 Big Brann Play
+/// BG37_863 Greymist Infiltrator：Mission 累计造成 15 伤害 → 得 Big Brann Play
 /// （金色两张）。
 #[test]
-fn greymist_infiltrator_mission_takes_20_damage() {
+fn greymist_infiltrator_mission_deals_15_damage() {
     let mut g = game(4201);
-    set_board(&mut g, 0, &["BG37_863"]);
-    let eid = eid_at(&g, 0, 0);
+    set_board(&mut g, 0, &["BG37_863", "BG20_100"]);
+    let (eid, other) = (eid_at(&g, 0, 0), eid_at(&g, 0, 1));
     g.with_recruit(0, |c| {
-        c.buff(eid, 0, 100); // 撑过累计伤害
-        c.damage(0, eid, 10);
+        c.buff(other, 0, 100);
+        c.damage(eid, other, 10);
+        c.damage(other, eid, 10); // taking damage does not count
     });
-    assert!(!g.players[0].board[0].mission_done, "10/20 未完成");
+    assert!(!g.players[0].board[0].mission_done, "10/15 未完成");
     assert_eq!(hand_cards(&g, 0).len(), 0);
-    g.with_recruit(0, |c| c.damage(0, eid, 10));
+    g.with_recruit(0, |c| c.damage(eid, other, 5));
     assert!(g.players[0].board[0].mission_done);
     assert_eq!(hand_cards(&g, 0), vec![cid("BGS_Treasures_030")]);
 
     // 金色：两张。
     let mut g = game(4202);
-    set_board(&mut g, 0, &["BG37_863_G"]);
-    let eid = eid_at(&g, 0, 0);
+    set_board(&mut g, 0, &["BG37_863_G", "BG20_100"]);
+    let (eid, other) = (eid_at(&g, 0, 0), eid_at(&g, 0, 1));
     g.with_recruit(0, |c| {
-        c.buff(eid, 0, 100);
-        c.damage(0, eid, 20);
+        c.buff(other, 0, 100);
+        c.damage(eid, other, 15);
     });
     assert_eq!(
         hand_cards(&g, 0),
@@ -695,8 +696,8 @@ fn gorloc_gardener_gives_tier3_spell_after_three_minions() {
 // QUILBOAR
 // ══════════════════════════════════════════════════════════════════════
 
-/// BG37_037 Tenacious Thorn-witch：Mission 8 次法术指向本随从 → 血宝石 +2/+3
-/// this game（金色 +4/+6）。
+/// BG37_037 Tenacious Thorn-witch：Mission 8 次法术指向本随从 → 血宝石 +2/+2
+/// this game（金色 +4/+4）。
 #[test]
 fn tenacious_thorn_witch_mission_improves_blood_gems() {
     let mut g = game(4601);
@@ -709,7 +710,7 @@ fn tenacious_thorn_witch_mission_improves_blood_gems() {
     assert!(g.players[0].board[0].mission_done);
     assert_eq!(
         (g.players[0].stats.gem_atk, g.players[0].stats.gem_hp),
-        (2, 3)
+        (2, 2)
     );
 
     let mut g = game(4602);
@@ -721,7 +722,7 @@ fn tenacious_thorn_witch_mission_improves_blood_gems() {
     }
     assert_eq!(
         (g.players[0].stats.gem_atk, g.players[0].stats.gem_hp),
-        (4, 6)
+        (4, 4)
     );
 }
 
@@ -745,39 +746,25 @@ fn brutal_bristlethorn_gains_temp_keyword_after_5_gold() {
 /// BG37_035 Dauntless Adventurer：战吼在友方野猪人上打 2 张血宝石（金色 4），
 /// 战队中每个不同额外关键词再提升一次。
 #[test]
-fn dauntless_adventurer_plays_gems_scaled_by_keywords() {
-    let mut g = game(4801);
-    set_board(&mut g, 0, &["BG20_100"]);
-    let before = stats(&g, 0)[0];
-    give(&mut g, 0, "BG37_035");
-    play_last(&mut g, 0);
-    let target = eid_at(&g, 0, 0);
-    choose_target(&mut g, 0, target);
-    let after = stats(&g, 0)[0];
-    assert_eq!((after.0 - before.0, after.1 - before.1), (2, 2));
-
-    // 战队里有一个不同额外关键词：4 张血宝石。
-    let mut g = game(4802);
-    set_board(&mut g, 0, &["BG20_100"]);
-    let target = eid_at(&g, 0, 0);
-    g.with_recruit(0, |c| c.give_kw(target, Kw::TAUNT));
-    let before = stats(&g, 0)[0];
-    give(&mut g, 0, "BG37_035");
-    play_last(&mut g, 0);
-    choose_target(&mut g, 0, target);
-    let after = stats(&g, 0)[0];
-    assert_eq!((after.0 - before.0, after.1 - before.1), (4, 4));
-
-    // 金色：4 张起。
-    let mut g = game(4803);
-    set_board(&mut g, 0, &["BG20_100"]);
-    let before = stats(&g, 0)[0];
-    give(&mut g, 0, "BG37_035_G");
-    play_last(&mut g, 0);
-    let target = eid_at(&g, 0, 0);
-    choose_target(&mut g, 0, target);
-    let after = stats(&g, 0)[0];
-    assert_eq!((after.0 - before.0, after.1 - before.1), (4, 4));
+fn dauntless_adventurer_activates_gems_scaled_by_keywords() {
+    // "Activate (1): This plays 2 Blood Gems on another minion."（金色 4 张）
+    for (card, kw, gems) in [("BG37_035", false, 2), ("BG37_035", true, 4), ("BG37_035_G", false, 4)] {
+        let mut g = game(4801);
+        g.players[0].gold = 10;
+        set_board(&mut g, 0, &[card, "BG20_100"]);
+        let target = eid_at(&g, 0, 1);
+        if kw {
+            // 战队里有一个不同额外关键词：翻倍。
+            g.with_recruit(0, |c| c.give_kw(target, Kw::TAUNT));
+        }
+        let before = stats(&g, 0);
+        g.apply(0, Action::Activate(0)).unwrap();
+        choose_target(&mut g, 0, target);
+        let after = stats(&g, 0);
+        assert_eq!(g.players[0].gold, 9, "{card}: pays (1)");
+        assert_eq!(after[0], before[0], "{card}: not on itself");
+        assert_eq!((after[1].0 - before[1].0, after[1].1 - before[1].1), (gems, gems), "{card}");
+    }
 }
 
 /// BG37_034 Voidtouched Geopriestess：友方随从获得额外关键词 → 对所有友方各打
@@ -799,13 +786,8 @@ fn voidtouched_geopriestess_plays_gems_on_keyword_gain() {
         },
     );
     let after = stats(&g, 0);
-    for i in 0..2 {
-        assert_eq!(
-            (after[i].0 - before[i].0, after[i].1 - before[i].1),
-            (2, 2),
-            "minion {i}"
-        );
-    }
+    assert_eq!(after[0], before[0], "not on itself");
+    assert_eq!((after[1].0 - before[1].0, after[1].1 - before[1].1), (2, 2));
 
     let mut g = game(4902);
     set_board(&mut g, 0, &["BG37_034_G", "BG20_100"]);
@@ -822,7 +804,7 @@ fn voidtouched_geopriestess_plays_gems_on_keyword_gain() {
         },
     );
     let after = stats(&g, 0);
-    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (4, 4));
+    assert_eq!((after[1].0 - before[1].0, after[1].1 - before[1].1), (4, 4));
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -852,7 +834,7 @@ fn patrolling_gargoyle_gets_unholy_ritual() {
 fn crypt_crawler_mission_counts_friendly_deaths() {
     let mut g = game(5101);
     set_board(&mut g, 0, &["BG37_042"]);
-    for _ in 0..17 {
+    for _ in 0..14 {
         emit(
             &mut g,
             0,
@@ -864,7 +846,7 @@ fn crypt_crawler_mission_counts_friendly_deaths() {
             },
         );
     }
-    assert_eq!(g.players[0].stats.undead_atk, 0, "17/18 未完成");
+    assert_eq!(g.players[0].stats.undead_atk, 0, "14/15 未完成");
     emit(
         &mut g,
         0,
@@ -879,7 +861,7 @@ fn crypt_crawler_mission_counts_friendly_deaths() {
 
     let mut g = game(5102);
     set_board(&mut g, 0, &["BG37_042_G"]);
-    for _ in 0..18 {
+    for _ in 0..15 {
         emit(
             &mut g,
             0,
@@ -973,9 +955,9 @@ fn saronite_colossus_buffs_highest_health_on_excess_summon() {
     assert!(excess >= 1, "满场召唤应发 SummonExcess");
     let after = stats(&g, 0);
     // 最高生命是 Saronite 自己（4/6 vs 2/1）。
-    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (10, 10));
+    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (12, 12));
 
-    // 金色：+20/+20。
+    // 金色：+24/+24。
     let mut g = game(5352);
     set_board(
         &mut g,
@@ -996,7 +978,7 @@ fn saronite_colossus_buffs_highest_health_on_excess_summon() {
         c.summon_card(0, pos, cid("BG20_100"), 1);
     });
     let after = stats(&g, 0);
-    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (20, 20));
+    assert_eq!((after[0].0 - before[0].0, after[0].1 - before[0].1), (24, 24));
 }
 
 /// BG37_871 Scaretaker：Activate (1) 对另一个亡灵 cast Unholy Ritual（金色两次）。
@@ -1040,7 +1022,7 @@ fn shackled_shade_buffs_undead_on_deathrattle_deaths() {
         c.destroy(t);
         c.resolve_deaths();
     });
-    assert_eq!(g.players[0].stats.undead_atk, 2);
+    assert_eq!(g.players[0].stats.undead_atk, 3);
 
     // 非亡语随从死亡不触发。
     let mut g = game(5502);
@@ -1052,7 +1034,7 @@ fn shackled_shade_buffs_undead_on_deathrattle_deaths() {
     });
     assert_eq!(g.players[0].stats.undead_atk, 0);
 
-    // 金色：+4。
+    // 金色：+6。
     let mut g = game(5503);
     set_board(&mut g, 0, &["BG37_876_G", "BG19_010"]);
     g.with_recruit(0, |c| {
@@ -1060,7 +1042,7 @@ fn shackled_shade_buffs_undead_on_deathrattle_deaths() {
         c.destroy(t);
         c.resolve_deaths();
     });
-    assert_eq!(g.players[0].stats.undead_atk, 4);
+    assert_eq!(g.players[0].stats.undead_atk, 6);
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -1183,28 +1165,28 @@ fn eclectic_musician_buffs_one_per_type_and_improves() {
     for i in 1..4 {
         assert_eq!(
             (after[i].0 - before[i].0, after[i].1 - before[i].1),
-            (3, 3),
+            (4, 3),
             "minion {i}"
         );
     }
     assert_eq!(after[0], before[0], "无类型的中立乐师不吃自己的 buff");
     assert_eq!(g.players[0].board[0].counter, 1);
-    // 第二次：+6/+6。
+    // 第二次：+8/+6。
     let before = stats(&g, 0);
     run_end_of_turn(&mut g, 0, "BG37_318", 0);
     let after = stats(&g, 0);
     for i in 1..4 {
         assert_eq!(
             (after[i].0 - before[i].0, after[i].1 - before[i].1),
-            (6, 6)
+            (8, 6)
         );
     }
 
-    // 金色：+6/+6 起。
+    // 金色：+8/+6 起。
     let mut g = game(5902);
     set_board(&mut g, 0, &["BG37_318_G", "BG19_010"]);
     let before = stats(&g, 0);
     run_end_of_turn(&mut g, 0, "BG37_318_G", 0);
     let after = stats(&g, 0);
-    assert_eq!((after[1].0 - before[1].0, after[1].1 - before[1].1), (6, 6));
+    assert_eq!((after[1].0 - before[1].0, after[1].1 - before[1].1), (8, 6));
 }

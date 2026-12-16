@@ -78,7 +78,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         ),
         // Timewarped Annoy-o-Tron: Taunt, Divine Shield, Reborn (keywords only).
         ("BG34_Giant_007", E),
-        // Timewarped Scourfin: Deathrattle: give a random minion in your hand +7/+7 (+14/+14)
+        // Timewarped Scourfin: Deathrattle: give a random minion in your hand +10/+10 (+20/+20)
         // and summon it for this combat only. The stats stay on the hand card. With a full
         // board the minion still gets the stats.
         (
@@ -87,7 +87,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 deathrattle: Some(|c, me| {
                     let hand = hand_stats(c, me.side);
                     if let Some(&(hid, _, _)) = c.g.rng.pick(&hand) {
-                        c.buff(hid, 7 * me.g(), 7 * me.g());
+                        c.buff(hid, 10 * me.g(), 10 * me.g());
                         c.summon_from_hand(me.side, hid, me.pos);
                     }
                 }),
@@ -114,7 +114,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Interpreter: whenever you play or Magnetize a Mech, give your Mechs
-        // +3/+3 (+6/+6). Playing this card itself doesn't count (as Mechagnome Interpreter).
+        // +6/+6 (+12/+12). Playing this card itself doesn't count (as Mechagnome Interpreter).
         (
             "BG34_Giant_120",
             Script {
@@ -134,7 +134,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     };
                     if hit {
                         for t in c.friendly_where(me.side, |m| m.is(Races::MECH)) {
-                            c.buff(t, 3 * me.g(), 3 * me.g());
+                            c.buff(t, 6 * me.g(), 6 * me.g());
                         }
                     }
                 }),
@@ -165,7 +165,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Murcules: whenever this kills a minion, give the left-most minion in
-        // your hand +4/+4 (+8/+8).
+        // your hand +6/+6 (+12/+12).
         (
             "BG34_Giant_207",
             Script {
@@ -175,7 +175,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && *killer == me.eid
                         && let Some(&(hid, _, _)) = hand_stats(c, me.side).first()
                     {
-                        c.buff(hid, 4 * me.g(), 4 * me.g());
+                        c.buff(hid, 6 * me.g(), 6 * me.g());
                     }
                 }),
                 listens: ev::KILLED,
@@ -362,7 +362,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         let mut all = c.friendly(me.side);
                         all.extend(hand_stats(c, me.side).into_iter().map(|x| x.0));
                         for t in all {
-                            c.buff(t, 2 * me.g(), 2 * me.g());
+                            c.buff(t, 3 * me.g(), 2 * me.g());
                         }
                     }
                 }),

@@ -23,7 +23,7 @@ fn cast(g: &mut Game, id: &str) {
 #[test]
 fn goldrinns_chosen_casts_the_blessing_twice() {
     // "Deathrattle: Cast Goldrinn's Blessing twice."（金色：four times）
-    // Goldrinn's Blessing（BG37_320）：你的野兽本局 +1/+1（无论在哪）。
+    // Goldrinn's Blessing（BG37_320）：你的野兽本局 +2/+2（无论在哪）。
     for (card, n) in [("BG34_Giant_362", 2), ("BG34_Giant_362_G", 4)] {
         let mut g = game(37_401);
         set_board(&mut g, 0, &[card]);
@@ -33,11 +33,11 @@ fn goldrinns_chosen_casts_the_blessing_twice() {
             g.players[0].stats.tavern_spells_cast, n,
             "{card}: Goldrinn's Blessing casts"
         );
-        // 每次施放给野兽 +1/+1：新获得的野兽带 n/n。
+        // 每次施放给野兽 +2/+2：新获得的野兽带 2n/2n。
         let beast = g.with_recruit(0, |c| c.new_minion(0, cid("BG36_200t")));
         assert_eq!(
             (beast.atk, beast.max_hp),
-            (1 + n as i32, 1 + n as i32),
+            (1 + 2 * n as i32, 1 + 2 * n as i32),
             "{card}: Beast bonus"
         );
     }
@@ -209,14 +209,14 @@ fn raptor_triggers_played_deathrattle_and_rally_minions() {
 
 #[test]
 fn tidecaller_discovers_a_spell_and_a_murloc_teaches_it() {
-    // "Activate (1): Discover a Tavern spell and get a 1/1 Murloc to teach that spell."
+    // "Activate (2): Discover a Tavern spell and get a 1/1 Murloc to teach that spell."
     for (card, n) in [("BG37_Giant_805", 1), ("BG37_Giant_805_G", 2)] {
         let mut g = game(37_407);
         g.players[0].gold = 20;
         g.players[0].tier = 6;
         set_board(&mut g, 0, &[card]);
         g.apply(0, Action::Activate(0)).unwrap();
-        assert_eq!(g.players[0].gold, 19, "{card}: pays (1)");
+        assert_eq!(g.players[0].gold, 18, "{card}: pays (2)");
         for _ in 0..n {
             assert!(
                 matches!(g.players[0].pending.last(), Some(Pending::Discover { .. })),
@@ -244,9 +244,9 @@ fn tidecaller_discovers_a_spell_and_a_murloc_teaches_it() {
 
 #[test]
 fn recyclebot_sells_a_satellite_with_the_bonus_keywords_and_stats() {
-    // "When you sell this, get a Magnetic Satellite with this minion's Bonus Keywords and
-    // stats."（金色：2 个）
-    for (card, n) in [("BG37_Giant_170", 1), ("BG37_Giant_170_G", 2)] {
+    // "When you sell this, get 2 Magnetic Satellites with this minion's Bonus Keywords and
+    // stats."（金色：2 个金色卫星）
+    for (card, sat) in [("BG37_Giant_170", "BG34_Giant_610t"), ("BG37_Giant_170_G", "BG34_Giant_610_Gt")] {
         let mut g = game(37_408);
         g.players[0].gold = 20;
         set_board(&mut g, 0, &[card]);
@@ -264,9 +264,9 @@ fn recyclebot_sells_a_satellite_with_the_bonus_keywords_and_stats() {
             .hand
             .iter()
             .filter_map(|h| h.item.as_minion())
-            .filter(|m| m.card == cid("BG34_Giant_610t"))
+            .filter(|m| m.card == cid(sat))
             .collect();
-        assert_eq!(sats.len(), n, "{card}: {n} Satellite(s)");
+        assert_eq!(sats.len(), 2, "{card}: 2 Satellites");
         for m in sats {
             assert_eq!((m.atk, m.max_hp), (7, 11), "{card}: the sold minion's stats");
             for k in [Kw::TAUNT, Kw::DIVINE_SHIELD, Kw::REBORN] {

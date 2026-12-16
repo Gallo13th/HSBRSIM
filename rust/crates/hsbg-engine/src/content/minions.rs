@@ -539,12 +539,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Deathly Striker: Avenge (4) get random Undead (golden 2); Deathrattle summons them
         // from hand for this combat only.
         // Waveling: Deathrattle: after the Tavern is Refreshed this game, give a random
-        // minion in it +4/+4 (golden: twice) -> persistent player effect.
+        // minion in it +6/+6 (golden: twice) -> persistent player effect.
         (
             "BG34_856",
             Script {
                 deathrattle: Some(|c, me| c.add_player_effect(me.side, me.card, me.g())),
-                ..refresh_effect(|c, me, e| refresh_random_tavern_minion(c, me, e, 4, 4))
+                ..refresh_effect(|c, me, e| refresh_random_tavern_minion(c, me, e, 6, 6))
             },
         ),
         // En-Djinn Blazer: Battlecry: same, +10/+10 (golden: twice).
@@ -757,11 +757,11 @@ fn scarlet_skull(c: &mut Ctx, me: Me) {
     }
 }
 
-/// Humming Bird: a combat-wide aura (`SideState::beast_atk_aura`), so Beasts summoned later
-/// get it too, once, even after the Bird dies.
+/// Humming Bird: a combat-wide aura (`SideState::atk_aura`), so minions summoned later get it
+/// too, once, even after the Bird dies.
 fn humming_bird(c: &mut Ctx, me: Me) {
-    c.cs[me.side].beast_atk_aura += me.g();
-    for e in c.friendly_where(me.side, |m| m.is(Races::BEAST)) {
+    c.cs[me.side].atk_aura += me.g();
+    for e in c.friendly(me.side) {
         c.buff(e, me.g(), 0);
     }
 }
@@ -921,7 +921,7 @@ fn boom_in_a_box(c: &mut Ctx, me: Me) {
 }
 
 fn plaguerunner(c: &mut Ctx, me: Me) {
-    let v = if c.combat { 2 } else { 4 } * me.g();
+    let v = if c.combat { 3 } else { 6 } * me.g();
     c.bump_player_stat(me.side, |st| {
         st.undead_atk = st.undead_atk.saturating_add(v)
     });
@@ -964,7 +964,7 @@ fn cutthroat_kthir(c: &mut Ctx, me: Me, e: &Event) {
 /// The bonus is a player-level Beast bonus (`Ctx::bump_race_bonus`), so it reaches Beasts in
 /// the warband, in hand and Beasts gained later; `engine::bonus_of` applies it to instances.
 fn goldrinn(c: &mut Ctx, me: Me) {
-    let k = 5 * me.g();
+    let k = 6 * me.g();
     c.bump_race_bonus(me.side, Races::BEAST, k, k);
 }
 
@@ -1024,7 +1024,7 @@ fn kalecgos(c: &mut Ctx, me: Me, e: &Event) {
         return;
     }
     for x in c.friendly_where(me.side, |m| m.is(Races::DRAGON)) {
-        c.buff(x, 2 * me.g(), 2 * me.g());
+        c.buff(x, 3 * me.g(), 3 * me.g());
     }
 }
 

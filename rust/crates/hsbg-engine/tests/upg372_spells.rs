@@ -210,10 +210,10 @@ fn goldrinns_blessing_grants_global_beast_bonus() {
     assert!(g.players[0]
         .stats
         .race_bonus
-        .contains(&(Races::BEAST.0, 1, 1)));
+        .contains(&(Races::BEAST.0, 2, 2)));
     // A Beast created after the spell gets the bonus (wherever it is).
     let beast = g.with_recruit(0, |c| c.new_minion(0, cid("AV_113t3t2")));
-    assert_eq!((beast.atk, beast.hp), (2 + 1, 2 + 1));
+    assert_eq!((beast.atk, beast.hp), (2 + 2, 2 + 2));
 }
 
 // ---------------------------------------------------------------------------

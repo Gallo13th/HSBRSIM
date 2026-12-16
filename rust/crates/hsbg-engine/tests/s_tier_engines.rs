@@ -236,9 +236,9 @@ fn arcane_absorption_gives_half_the_stats_of_the_healthiest_tavern_minion() {
 
 #[test]
 fn devilish_distractor_spell_on_it_buffs_the_tavern_for_the_game() {
-    // 37.2: "Whenever you cast a spell on this, give minions in the Tavern +1/+1 this game."
-    // Golden: "... +2/+2 this game."
-    for (distractor, a, h) in [("BG36_762", 1, 1), ("BG36_762_G", 2, 2)] {
+    // "Whenever you cast a spell on this, give minions in the Tavern +1/+2 this game."
+    // Golden: "... +2/+4 this game."
+    for (distractor, a, h) in [("BG36_762", 1, 2), ("BG36_762_G", 2, 4)] {
         let mut g = game(36_201);
         g.players[0].gold = 10;
         set_board(&mut g, 0, &[distractor, GUARD]);
@@ -269,7 +269,7 @@ fn devilish_distractor_spell_on_it_buffs_the_tavern_for_the_game() {
 fn ashen_corruptor_rewinds_hero_damage_and_buffs_the_tavern() {
     // "After your hero takes damage, rewind it and give minions in the Tavern +1/+2 this
     // turn." Golden: "... +2/+4 this turn."
-    for (corruptor, k) in [("BG32_873", 2), ("BG32_873_G", 4)] {
+    for (corruptor, k) in [("BG32_873", 1), ("BG32_873_G", 2)] {
         let mut g = game(36_210);
         set_board(&mut g, 0, &[corruptor, WRATH_WEAVER]);
         shop(&mut g, &[CYCLONE, GUARD]);
@@ -282,7 +282,7 @@ fn ashen_corruptor_rewinds_hero_damage_and_buffs_the_tavern() {
         assert_eq!(life(&g), before, "{corruptor}: the damage is rewound");
         assert_eq!(
             shop_stats(&g),
-            vec![(2 + k / 2, 1 + k), (3 + k / 2, 3 + k)],
+            vec![(2 + k, 1 + k), (3 + k, 3 + k)],
             "{corruptor}"
         );
     }
@@ -290,13 +290,13 @@ fn ashen_corruptor_rewinds_hero_damage_and_buffs_the_tavern() {
 
 #[test]
 fn ashen_corruptor_tavern_buff_is_gone_next_turn() {
-    // "... +1/+2 this turn": a minion kept in the Tavern by a Freeze has lost it next turn.
+    // "... +1/+1 this turn": a minion kept in the Tavern by a Freeze has lost it next turn.
     let mut g = game(36_211);
     set_board(&mut g, 0, &["BG32_873", WRATH_WEAVER]);
     shop(&mut g, &[CYCLONE, GUARD]);
     give(&mut g, 0, WRATH_WEAVER);
     play_last(&mut g, 0);
-    assert_eq!(shop_stats(&g), vec![(2 + 1, 1 + 2), (3 + 1, 3 + 2)]);
+    assert_eq!(shop_stats(&g), vec![(2 + 1, 1 + 1), (3 + 1, 3 + 1)]);
     let kept: Vec<_> = g.players[0].shop.iter().map(|s| s.sid).collect();
     g.apply(0, Action::Freeze).unwrap();
     end_turn_all(&mut g);
@@ -584,13 +584,13 @@ fn balinda_makes_the_amalgam_cast_its_tea_set_for_every_cast() {
 
 #[test]
 fn balinda_doubles_the_spell_cast_on_the_distractor() {
-    // Two casts on the Devilish Distractor (37.2: 5/8): the Tavern gets its +1/+1 twice.
+    // Two casts on the Devilish Distractor (4/8): the Tavern gets its +1/+2 twice.
     let mut g = game(36_422);
     set_board(&mut g, 0, &["BG36_762", "BG35_883"]);
     shop(&mut g, &[GUARD]);
     cast_at(&mut g, BANANA, 0);
-    assert_eq!(stats(&g, 0)[0], (5 + 4, 8 + 4));
-    assert_eq!(shop_stats(&g), vec![(3 + 2, 3 + 2)]);
+    assert_eq!(stats(&g, 0)[0], (4 + 4, 8 + 4));
+    assert_eq!(shop_stats(&g), vec![(3 + 2, 3 + 4)]);
 }
 
 // ---------------------------------------------------------------------------- 8-10. Mechs
@@ -689,24 +689,24 @@ fn utility_drone_buffs_per_magnetization_at_the_end_of_the_turn() {
 // ---------------------------------------------------------------------------- 11. Pirates
 
 #[test]
-fn sky_admiral_rogers_gives_a_bounty_for_nine_gold_spent() {
-    // "After you spend 9 Gold, get a random Bounty. (9 Gold left!)" Golden: "... get two
+fn sky_admiral_rogers_gives_a_bounty_for_ten_gold_spent() {
+    // "After you spend 10 Gold, get a random Bounty. (10 Gold left!)" Golden: "... get two
     // random Bounties."
     for (rogers, n) in [("BG33_823", 1), ("BG33_823_G", 2)] {
         let mut g = game(36_601);
-        g.players[0].gold = 9;
+        g.players[0].gold = 10;
         set_board(&mut g, 0, &[rogers]);
         shop(&mut g, &[GUARD, GUARD, GUARD]);
-        for spent in [3, 6] {
+        for spent in [3, 6, 9] {
             g.apply(0, Action::Buy(0)).unwrap();
-            assert_eq!(g.players[0].gold, 9 - spent, "{rogers}");
+            assert_eq!(g.players[0].gold, 10 - spent, "{rogers}");
             assert_eq!(bounties_in_hand(&g), 0, "{rogers}: {spent} Gold spent");
         }
-        g.apply(0, Action::Buy(0)).unwrap();
+        g.apply(0, Action::Refresh).unwrap();
         assert_eq!(g.players[0].gold, 0, "{rogers}");
         assert_eq!(bounties_in_hand(&g), n, "{rogers}");
         assert_eq!(g.players[0].hand.len(), 3 + n, "{rogers}");
-        assert_eq!(g.players[0].board[0].counter, 0, "{rogers}: 9 left again");
+        assert_eq!(g.players[0].board[0].counter, 0, "{rogers}: 10 left again");
     }
 }
 

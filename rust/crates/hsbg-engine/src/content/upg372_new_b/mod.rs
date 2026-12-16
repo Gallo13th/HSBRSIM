@@ -401,7 +401,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     if !matches!(e, Event::ShieldLost { side, .. } if *side == me.side) {
                         return;
                     }
-                    let n = me.g();
+                    let n = 2 * me.g();
                     c.bump_player_stat(me.side, |s| {
                         s.spell_atk = s.spell_atk.saturating_add(n)
                     });
@@ -429,15 +429,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         ),
         // ================================================================ MURLOC
         // ---------------------------------------------------------------- BG37_863 Greymist Infiltrator
-        // Mission: Once this takes 20 damage, get a Big Brann Play （金色两张）。
+        // Mission: Once this deals 15 damage, get a Big Brann Play （金色两张）。
         (
             "BG37_863",
             Script {
                 on_event: Some(|c, me, e| {
-                    let Event::Damaged { eid, amount, .. } = e else {
+                    let Event::Damaged { source, amount, .. } = e else {
                         return;
                     };
-                    if *eid != me.eid || *amount <= 0 {
+                    if *source != me.eid || *amount <= 0 {
                         return;
                     }
                     if c.mission_advance(me.eid, *amount) {
@@ -447,7 +447,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                 }),
                 listens: ev::DAMAGED,
-                // "Mission: Once this takes 20 damage ... (20 left!)"
+                // "Mission: Once this deals 15 damage ... (15 left!)"
                 shown: Some(|_, sh| vec![mission_goal(sh.card), mission_left_sh(sh)]),
                 ..E
             },
@@ -625,24 +625,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- BG37_035 Dauntless Adventurer
-        // Battlecry: This plays 2 Blood Gems on a friendly Quilboar.
+        // Activate (1): This plays 2 Blood Gems on another minion.
         // (Improved by each different Bonus Keyword in your warband!)
         (
             "BG37_035",
             Script {
-                battlecry: Some(|c, me, t| {
-                    if !c
-                        .minion(t)
-                        .is_some_and(|m| m.alive() && m.is(Races::QUILBOAR))
-                    {
+                activate: Some((1, TargetSpec::FriendlyOther, |c, me, t| {
+                    if !c.minion(t).is_some_and(|m| m.alive()) {
                         return;
                     }
                     let n = sd_normal(me, 0)
                         .saturating_mul(me.g())
                         .saturating_mul(1i32.saturating_add(distinct_bonus_kw(c, me.side)));
                     gems_on(c, me.side, t, n);
-                }),
-                battlecry_target: TargetSpec::FriendlyRace(Races::QUILBOAR),
+                })),
                 shown: Some(|c, sh| {
                     let base = db()
                         .get(db().normal_of(sh.card))
@@ -653,7 +649,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     let n = base
                         .saturating_mul(sh.g())
                         .saturating_mul(1i32.saturating_add(distinct_bonus_kw(c, sh.side)));
-                    vec![n]
+                    vec![1, n]
                 }),
                 ..E
             },
@@ -669,7 +665,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     for _ in 0..2 * me.g() {
-                        for t in c.friendly(me.side) {
+                        for t in c.friendly_where(me.side, |m| m.eid != me.eid) {
                             c.play_gem(me.side, t);
                         }
                     }
@@ -920,10 +916,10 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 end_of_turn: Some(|c, me| {
                     let counter = c.minion(me.eid).map_or(0, |m| m.counter);
-                    let base = sd_normal(me, 0);
-                    let k = base.saturating_mul(me.g().saturating_add(counter));
+                    let k = me.g().saturating_add(counter);
+                    let (a, h) = (sd_normal(me, 0).saturating_mul(k), sd_normal(me, 1).saturating_mul(k));
                     for (t, _) in one_minion_per_type(c, me.side, |_| true) {
-                        c.buff(t, k, k);
+                        c.buff(t, a, h);
                     }
                     c.counter_perm(me.side, me.eid, me.g());
                 }),
@@ -931,14 +927,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 // "At the end of your turn, give a friendly minion of each type +3/+3 and
                 // improve this."
                 shown: Some(|_, sh| {
-                    let base = db()
-                        .get(db().normal_of(sh.card))
-                        .script_data
-                        .first()
-                        .copied()
-                        .unwrap_or(0);
-                    let k = base.saturating_mul(sh.g().saturating_add(sh.counter()));
-                    vec![k, k]
+                    let sd = &db().get(db().normal_of(sh.card)).script_data;
+                    let k = sh.g().saturating_add(sh.counter());
+                    vec![sd[0].saturating_mul(k), sd[1].saturating_mul(k)]
                 }),
                 ..E
             },

@@ -217,8 +217,8 @@ fn timewarp_hooktail_three_three_and_nomi_five_five() {
             );
         }
     }
-    // Nomi: "After you play an Elemental, give minions in the Tavern +5/+5 this game."
-    for (nomi, k) in [("BG34_Giant_032", 5), ("BG34_Giant_032_G", 10)] {
+    // Nomi: "After you play an Elemental, give minions in the Tavern +6/+6 this game."
+    for (nomi, k) in [("BG34_Giant_032", 6), ("BG34_Giant_032_G", 12)] {
         let mut g = game(37_205);
         g.players[0].gold = 20;
         set_board(&mut g, 0, &[nomi]);
@@ -252,8 +252,8 @@ fn timewarp_lubber_spell_aura_is_two_two() {
 
 #[test]
 fn timewarp_saurolisk_rewinder_and_hyena_numbers() {
-    // Saurolisk: "After you trigger a Deathrattle, gain +4/+3 permanently."
-    for (card, gain) in [("BG34_Giant_202", (4, 3)), ("BG34_Giant_202_G", (8, 6))] {
+    // Saurolisk: "After you trigger a Deathrattle, gain +5/+4 permanently."
+    for (card, gain) in [("BG34_Giant_202", (5, 4)), ("BG34_Giant_202_G", (10, 8))] {
         let mut g = game(37_207);
         set_board(&mut g, 0, &[card, GUARD]);
         let before = stats(&g, 0);
@@ -268,8 +268,8 @@ fn timewarp_saurolisk_rewinder_and_hyena_numbers() {
             "{card}"
         );
     }
-    // Rewinder: "After your hero takes damage, rewind it and give your Demons +2 Health."
-    for (card, k) in [("BG34_Giant_300", 2), ("BG34_Giant_300_G", 4)] {
+    // Rewinder: "After your hero takes damage, rewind it and give your Demons +1 Health."
+    for (card, k) in [("BG34_Giant_300", 1), ("BG34_Giant_300_G", 2)] {
         let mut g = game(37_207);
         set_board(&mut g, 0, &[card, IMP]);
         let hp = g.players[0].health;
@@ -277,8 +277,8 @@ fn timewarp_saurolisk_rewinder_and_hyena_numbers() {
         assert_eq!(g.players[0].health, hp, "{card}: rewound");
         assert_eq!(stats(&g, 0)[1], (1, 1 + k), "{card}: Demons +Health");
     }
-    // Hyena: "Whenever a friendly Beast dies, gain +2/+3 permanently."
-    for (card, gain) in [("BG34_Giant_581", (2, 3)), ("BG34_Giant_581_G", (4, 6))] {
+    // Hyena: "Whenever a friendly Beast dies, gain +3/+4 permanently."
+    for (card, gain) in [("BG34_Giant_581", (3, 4)), ("BG34_Giant_581_G", (6, 8))] {
         let mut g = game(37_207);
         set_board(&mut g, 0, &[card, BEAST]);
         let before = stats(&g, 0);
@@ -302,10 +302,10 @@ fn timewarp_saurolisk_rewinder_and_hyena_numbers() {
 
 #[test]
 fn imp_filtrator_triggers_every_seven_gold() {
-    // "After you spend 7 Gold, give minions in the Tavern +3/+3 this game. (7 Gold left!)"
+    // "After you spend 7 Gold, give minions in the Tavern +4/+4 this game. (7 Gold left!)"
     for (card, k) in [
-        ("BG34_PreMadeChamp_013", 3),
-        ("BG34_PreMadeChamp_013_G", 6),
+        ("BG34_PreMadeChamp_013", 4),
+        ("BG34_PreMadeChamp_013_G", 8),
     ] {
         let mut g = game(37_208);
         g.players[0].gold = 20;
@@ -324,8 +324,8 @@ fn imp_filtrator_triggers_every_seven_gold() {
 
 #[test]
 fn lurking_leviathan_gives_two_attack_and_improves() {
-    // "Whenever you summon a Beast, give it +2 Attack and improve this permanently."
-    for (card, first, second) in [("BG35_602", 2, 4), ("BG35_602_G", 4, 8)] {
+    // "Whenever you summon a Beast, give it +3 Attack and improve this permanently."
+    for (card, first, second) in [("BG35_602", 3, 6), ("BG35_602_G", 6, 12)] {
         let mut g = game(37_209);
         set_board(&mut g, 0, &[card]);
         g.with_recruit(0, |c| {
@@ -345,7 +345,7 @@ fn lurking_leviathan_gives_two_attack_and_improves() {
 
 #[test]
 fn devilish_distractor_one_one_and_harbinger_one_one() {
-    // Devilish Distractor: "Whenever you cast a spell on this, minions in the Tavern +1/+1."
+    // Devilish Distractor: "Whenever you cast a spell on this, minions in the Tavern +1/+2."
     for (card, k) in [("BG36_762", 1), ("BG36_762_G", 2)] {
         let mut g = game(37_210);
         g.players[0].gold = 20;
@@ -353,7 +353,7 @@ fn devilish_distractor_one_one_and_harbinger_one_one() {
         shop(&mut g, &[GUARD]);
         give(&mut g, 0, DISH_BANANA);
         cast_on(&mut g, 0, 0);
-        assert_eq!(shop_stats(&g), vec![(3 + k, 3 + k)], "{card}");
+        assert_eq!(shop_stats(&g), vec![(3 + k, 3 + 2 * k)], "{card}");
     }
     // Harbinger Aph'lass: "Whenever you discard a card, give your Deity +1/+1 and improve this."
     for (card, k) in [("BGFYM_005", 1), ("BGFYM_005_G", 2)] {
@@ -407,7 +407,7 @@ fn stone_age_slab_is_an_activate_for_the_next_buy() {
             .last()
             .map(|m| (m.atk, m.max_hp))
             .unwrap();
-        assert_eq!(armed, ((1 + 20) * mult, (1 + 20) * mult), "{card}");
+        assert_eq!(armed, ((1 + 30) * mult, (1 + 30) * mult), "{card}");
     }
 }
 
@@ -460,8 +460,8 @@ fn bloodbinder_and_bandit_are_activates() {
             );
         }
     }
-    // Bandit: "Activate (0): Discard a card for this to play 4 Blood Gems on all your minions."
-    for (card, k) in [("BG34_PreMadeChamp_078", 4), ("BG34_PreMadeChamp_078_G", 8)] {
+    // Bandit: "Activate (0): Discard a card for this to play 3 Blood Gems on all your minions."
+    for (card, k) in [("BG34_PreMadeChamp_078", 3), ("BG34_PreMadeChamp_078_G", 6)] {
         let mut g = game(37_303);
         g.players[0].gold = 10;
         set_board(&mut g, 0, &[card, GUARD]);
@@ -506,9 +506,8 @@ fn prismscale_casts_azerite_empowerment_twice_at_end_of_turn() {
 }
 
 #[test]
-fn sindorei_straight_shot_removes_all_bonus_keywords() {
-    // "Rally: Remove all Bonus Keywords from the target."（37.2 的 Bonus 集 = Taunt/DS/Windfury/
-    // Reborn/Venomous/Resilient，Stealth 不再是 Bonus Keyword）
+fn sindorei_straight_shot_removes_taunt_reborn_and_resilient() {
+    // "Rally: Remove Taunt, Reborn, and Resilient from the target."
     let mut g = game(37_305);
     set_board(&mut g, 0, &["BG25_016"]);
     set_board(&mut g, 1, &[GUARD]);
@@ -523,10 +522,11 @@ fn sindorei_straight_shot_removes_all_bonus_keywords() {
     hsbg_engine::combat::run_rally(&mut c, 0, shooter, target);
     let m = c.minion(target).unwrap();
     for k in Kw::BONUS {
-        assert!(!m.has(k), "removed {k:?}");
+        let removed = [Kw::TAUNT, Kw::REBORN, Kw::RESILIENT].contains(&k);
+        assert_eq!(m.has(k), !removed, "{k:?}");
     }
-    assert!(m.has(Kw::STEALTH), "Stealth is not a Bonus Keyword in 37.2");
-    assert!(m.has(Kw::POISONOUS), "Poisonous is not a Bonus Keyword");
+    assert!(m.has(Kw::STEALTH));
+    assert!(m.has(Kw::POISONOUS));
 }
 
 #[test]
@@ -882,7 +882,7 @@ fn mission_deity_and_rate_data_are_37_2() {
     assert!(text("BG35_814").starts_with("Mission:"));
     assert!(text("BG35_814").contains("gain Divine Shield permanently."));
     assert!(text("BG36_763").starts_with("Mission:"));
-    assert!(text("BG36_763").contains("(35 left!)"));
+    assert!(text("BG36_763").contains("(30 left!)"));
     assert!(text("BG36_763_G").contains("get two Golden Touches"));
     // Deity (4)：阈值来自数据（C'Thun / Y'Shaarj = 4）。
     assert_eq!(db().get(cid("BGFYM_000")).deity, 4);
@@ -890,18 +890,16 @@ fn mission_deity_and_rate_data_are_37_2() {
     assert!(text("BGFYM_000").starts_with("Deity (4)."));
     assert!(text("BGFYM_000_G").contains("give double this minion's stats"));
     assert!(text("BGFYM_011").starts_with("Deity (4)."));
-    // Goldrinn 改为本局永久 +5/+5（wherever they are）。脚本侧仍 BLOCKED 于 SYS-RACEBONUS，
-    // 这里只锁卡面；见 upg372_changed 汇报。
+    // Goldrinn 改为本局永久 +6/+6（wherever they are）。
     assert_eq!(
         text("BGS_018"),
-        "Deathrattle: Your Beasts have +5/+5 this game (wherever they are)."
+        "Deathrattle: Your Beasts have +6/+6 this game (wherever they are)."
     );
-    assert!(text("BGS_018").contains("+5/+5 this game"));
 }
 
 #[test]
-fn goldrinn_gives_beasts_five_five_for_the_game_wherever_they_are() {
-    // "Deathrattle: Your Beasts have +5/+5 this game (wherever they are)."
+fn goldrinn_gives_beasts_six_six_for_the_game_wherever_they_are() {
+    // "Deathrattle: Your Beasts have +6/+6 this game (wherever they are)."
     let mut g = game(37_318);
     set_board(&mut g, 0, &["BGS_018", BEAST]);
     let hid = give(&mut g, 0, BEAST);
@@ -915,7 +913,7 @@ fn goldrinn_gives_beasts_five_five_for_the_game_wherever_they_are() {
     // 战场上的 Beast。
     assert_eq!(
         stats(&g, 0)[1],
-        (beast_before.0 + 5, beast_before.1 + 5),
+        (beast_before.0 + 6, beast_before.1 + 6),
         "warband Beast"
     );
     // 手牌里的 Beast。
@@ -925,10 +923,10 @@ fn goldrinn_gives_beasts_five_five_for_the_game_wherever_they_are() {
         .find(|h| h.hid == hid)
         .and_then(|h| h.item.as_minion())
         .unwrap();
-    assert_eq!((hand.atk, hand.max_hp), (6, 6), "hand Beast");
+    assert_eq!((hand.atk, hand.max_hp), (7, 7), "hand Beast");
     // 之后获得的 Beast 也带加成；非 Beast 没有。
     let future = g.with_recruit(0, |c| c.new_minion(0, cid(BEAST)));
-    assert_eq!((future.atk, future.max_hp), (6, 6), "future Beast");
+    assert_eq!((future.atk, future.max_hp), (7, 7), "future Beast");
     let non_beast = g.with_recruit(0, |c| c.new_minion(0, cid(GUARD)));
     assert_eq!((non_beast.atk, non_beast.max_hp), (3, 3), "non-Beast");
 }
@@ -954,26 +952,26 @@ fn acidmaw_and_route_data_lock() {
             "BG34_Giant_066",
             "The Tavern always offers 1 extra Tavern spell. Your Tavern spells give an extra +2/+2.",
         ),
-        ("BG34_Giant_202", "After you trigger a Deathrattle, gain +4/+3 permanently."),
+        ("BG34_Giant_202", "After you trigger a Deathrattle, gain +5/+4 permanently."),
         (
             "BG34_Giant_300",
-            "After your hero takes damage, rewind it and give your Demons +2 Health.",
+            "After your hero takes damage, rewind it and give your Demons +1 Health.",
         ),
         (
             "BG34_Giant_581",
-            "Whenever a friendly Beast dies, gain +2/+3 permanently.",
+            "Whenever a friendly Beast dies, gain +3/+4 permanently.",
         ),
         (
             "BG34_PreMadeChamp_013",
-            "After you spend 7 Gold, give minions in the Tavern +3/+3 this game. (7 Gold left!)",
+            "After you spend 7 Gold, give minions in the Tavern +4/+4 this game. (7 Gold left!)",
         ),
         (
             "BG35_602",
-            "Whenever you summon a Beast, give it +2 Attack and improve this permanently.",
+            "Whenever you summon a Beast, give it +3 Attack and improve this permanently.",
         ),
         (
             "BG36_762",
-            "Whenever you cast a spell on this, give minions in the Tavern +1/+1 this game.",
+            "Whenever you cast a spell on this, give minions in the Tavern +1/+2 this game.",
         ),
         (
             "BGFYM_005",

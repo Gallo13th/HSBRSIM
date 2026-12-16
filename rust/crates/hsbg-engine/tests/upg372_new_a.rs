@@ -430,7 +430,7 @@ fn ucha_summons_a_monkey_improved_by_tavern_spells() {
 #[test]
 fn ribbiting_magician_avenge_gives_tavern_spell_bonus() {
     let (tn, tg, fx) = avenge_of("BG37_323");
-    assert_eq!((tn, tg), (4, 4));
+    assert_eq!((tn, tg), (3, 3));
     let mut g = game(211);
     set_board(&mut g, 0, &["BG37_323"]);
     let e = g.players[0].board[0].eid;
@@ -440,7 +440,7 @@ fn ribbiting_magician_avenge_gives_tavern_spell_bonus() {
     });
     assert_eq!(
         (g.players[0].stats.spell_atk, g.players[0].stats.spell_hp),
-        (1, 2)
+        (2, 1)
     );
 
     let mut g = game(212);
@@ -452,7 +452,7 @@ fn ribbiting_magician_avenge_gives_tavern_spell_bonus() {
     });
     assert_eq!(
         (g.players[0].stats.spell_atk, g.players[0].stats.spell_hp),
-        (2, 4)
+        (4, 2)
     );
 }
 
@@ -473,8 +473,8 @@ fn hardy_felhound_has_resilient_and_takes_half_attack_damage() {
         c.boards[1][0].set_stats(3, 3);
         hsbg_engine::combat::do_attack(&mut c, 1, a, d);
         // 3 Attack against a Resilient defender: ceil(3/2) = 2.
-        assert_eq!(c.boards[0][0].hp, 2, "1/4 takes 2");
-        assert_eq!(c.boards[1][0].hp, 2, "the attacker is not reduced (takes 1)");
+        assert_eq!(c.boards[0][0].hp, 2, "2/4 takes 2");
+        assert_eq!(c.boards[1][0].hp, 1, "the attacker is not reduced (takes 2)");
     }
 
     // 金色：2/8。
@@ -674,10 +674,10 @@ fn wave_watcher_repeats_for_each_bonus_keyword_in_the_warband() {
     });
     let after = stats(&g, 0);
     let delta = |i: usize| (after[i].0 - before[i].0, after[i].1 - before[i].1);
-    assert_eq!(delta(0), (3, 3));
-    assert_eq!(delta(1), (3, 3));
+    assert_eq!(delta(0), (4, 3));
+    assert_eq!(delta(1), (4, 3));
 
-    // warband 有 1 个不同的 Bonus Keyword（Taunt）：+3/+3 两次。
+    // warband 有 1 个不同的 Bonus Keyword（Taunt）：+4/+3 两次。
     let mut g = game(508);
     set_board(&mut g, 0, &["BG37_883", "BGS_126"]);
     g.players[0].board[1].kw = Kw::TAUNT;
@@ -687,10 +687,10 @@ fn wave_watcher_repeats_for_each_bonus_keyword_in_the_warband() {
     });
     let after = stats(&g, 0);
     let delta = |i: usize| (after[i].0 - before[i].0, after[i].1 - before[i].1);
-    assert_eq!(delta(0), (6, 6));
-    assert_eq!(delta(1), (6, 6));
+    assert_eq!(delta(0), (8, 6));
+    assert_eq!(delta(1), (8, 6));
 
-    // 金色：基础效果本身两次（无 Bonus Keyword 时 +6/+6）。
+    // 金色：基础效果本身两次（无 Bonus Keyword 时 +8/+6）。
     let mut g = game(509);
     set_board(&mut g, 0, &["BG37_883_G", "BGS_126"]);
     let before = stats(&g, 0);
@@ -699,8 +699,8 @@ fn wave_watcher_repeats_for_each_bonus_keyword_in_the_warband() {
     });
     let after = stats(&g, 0);
     let delta = |i: usize| (after[i].0 - before[i].0, after[i].1 - before[i].1);
-    assert_eq!(delta(0), (6, 6));
-    assert_eq!(delta(1), (6, 6));
+    assert_eq!(delta(0), (8, 6));
+    assert_eq!(delta(1), (8, 6));
 }
 
 #[test]
@@ -752,8 +752,8 @@ fn land_upheaver_deathrattle_buffs_elementals_improved_by_elementals_played() {
     g.with_recruit(0, |c| c.trigger_deathrattles(0, e));
     assert_eq!(
         stats_of(&g, 0, "BGS_126"),
-        vec![(12, 9)],
-        "6/3 + 2×3"
+        vec![(15, 9)],
+        "6/3 + (3/2)×3"
     );
 
     // 金色：整套两次（+12/+12）。
@@ -762,7 +762,7 @@ fn land_upheaver_deathrattle_buffs_elementals_improved_by_elementals_played() {
     g.players[0].stats.elementals_played = 2;
     let e = g.players[0].board[0].eid;
     g.with_recruit(0, |c| c.trigger_deathrattles(0, e));
-    assert_eq!(stats_of(&g, 0, "BGS_126"), vec![(18, 15)], "6/3 + 12/+12");
+    assert_eq!(stats_of(&g, 0, "BGS_126"), vec![(24, 15)], "6/3 + (3/2)×3 twice");
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -881,19 +881,19 @@ fn crafty_cookfire_mission_counts_bonus_keyword_gains() {
 }
 
 #[test]
-fn loti_mission_after_60_damage_gives_a_tier_7_minion() {
+fn loti_mission_after_40_damage_gives_a_tier_7_minion() {
     let mut g = game(607);
     set_board(&mut g, 0, &["BG37_324"]);
     set_board(&mut g, 1, &["BG20_100"]);
     g.players[1].board[0].set_stats(1, 100);
     g.universe = vec![cid("BG34_950")]; // Stone Age Slab, Tier 7 Elemental
-    assert_eq!(shown_numbers(&mut g, 0, "BG37_324"), vec![60, 7, 60]);
+    assert_eq!(shown_numbers(&mut g, 0, "BG37_324"), vec![40, 7, 40]);
     {
         let mut c = combat_ctx(&mut g);
         let loti = c.boards[0][0].eid;
         let enemy = c.boards[1][0].eid;
         c.damage(loti, enemy, 30);
-        // 半程的显示：目标、Tier 7、"30 left"。
+        // 显示：目标、Tier 7、"10 left"。
         let m = c.minion(loti).unwrap().clone();
         let sh = Shown {
             side: 0,
@@ -903,11 +903,11 @@ fn loti_mission_after_60_damage_gives_a_tier_7_minion() {
             data: 0,
         };
         let shown = script(cid("BG37_324")).unwrap().shown.unwrap();
-        assert_eq!(shown(&c, &sh), vec![60, 7, 30]);
+        assert_eq!(shown(&c, &sh), vec![40, 7, 10]);
         c.damage(loti, enemy, 30);
     }
     let hand = hand_cards(&g, 0);
-    assert_eq!(hand.len(), 1, "60 damage completes the Mission");
+    assert_eq!(hand.len(), 1, "40 damage completes the Mission");
     assert!(db().get(hand[0]).pools.tier7);
 
     // 金色：2 张 Tier 7。
@@ -916,12 +916,12 @@ fn loti_mission_after_60_damage_gives_a_tier_7_minion() {
     set_board(&mut g, 1, &["BG20_100"]);
     g.players[1].board[0].set_stats(1, 200);
     g.universe = vec![cid("BG34_950")];
-    assert_eq!(shown_numbers(&mut g, 0, "BG37_324_G"), vec![60, 7, 60]);
+    assert_eq!(shown_numbers(&mut g, 0, "BG37_324_G"), vec![40, 7, 40]);
     {
         let mut c = combat_ctx(&mut g);
         let loti = c.boards[0][0].eid;
         let enemy = c.boards[1][0].eid;
-        c.damage(loti, enemy, 60);
+        c.damage(loti, enemy, 40);
     }
     assert_eq!(hand_cards(&g, 0).len(), 2);
 }
@@ -974,23 +974,23 @@ fn elder_moonbeast_gives_your_beasts_stats_this_game_when_a_spell_hits_it() {
     let after = stats(&g, 0);
     assert_eq!(
         after[1],
-        (before[1].0 + 2, before[1].1 + 2),
-        "the other Beast gets +2/+2 this game"
+        (before[1].0 + 3, before[1].1 + 3),
+        "the other Beast gets +3/+3 this game"
     );
     assert_eq!(
         after[0],
-        (before[0].0 + 4, before[0].1 + 4),
-        "the Moonbeast gets the spell's +2/+2 and its own +2/+2"
+        (before[0].0 + 5, before[0].1 + 5),
+        "the Moonbeast gets the spell's +2/+2 and its own +3/+3"
     );
 
-    // 金色 +4/+4。
+    // 金色 +6/+6。
     let mut g = game(612);
     set_board(&mut g, 0, &["BG37_328_G", "BG37_326"]);
     let before = stats(&g, 0);
     give(&mut g, 0, "BG28_897");
     cast_on(&mut g, 0, 0);
     let after = stats(&g, 0);
-    assert_eq!(after[1], (before[1].0 + 4, before[1].1 + 4));
+    assert_eq!(after[1], (before[1].0 + 6, before[1].1 + 6));
 }
 
 #[test]

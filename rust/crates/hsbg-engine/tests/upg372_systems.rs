@@ -135,11 +135,11 @@ fn layout_v2_matches_the_python_contract() {
 #[test]
 fn mission_data_goals_are_exposed_and_fire_once() {
     // 37.2 data: BG37_001 "Buy 5 cards" (goal 5), BG37_400 "Fill your warband" (goal 1),
-    // BG37_314 "end your turn at 7+ Attack" (goal 7), BG37_324 60 damage; non-Missions are 0.
+    // BG37_314 "end your turn at 6+ Attack" (goal 6), BG37_324 40 damage; non-Missions are 0.
     assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_001"))), 5);
     assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_400"))), 1);
-    assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_314"))), 7);
-    assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_324"))), 60);
+    assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_314"))), 6);
+    assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG37_324"))), 40);
     assert_eq!(game(1).with_recruit(0, |c| c.mission_goal(cid("BG25_001"))), 0);
 
     let mut g = game(21);

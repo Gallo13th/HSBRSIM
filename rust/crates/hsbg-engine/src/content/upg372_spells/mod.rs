@@ -209,5 +209,5 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         ("BG37_HeroPowerSpell_005", power_of()),
     ]
     // BG37_320 Goldrinn's Blessing: BLOCKED（需要 PlayerStats 的野兽全局 +a/+h 字段；
-    // 现有 `beast_atk_aura` 只是单场战斗的 SideState，不是“本局对战、无论在哪”）。
+    // 现有 `atk_aura` 只是单场战斗的 SideState，不是“本局对战、无论在哪”）。
 }

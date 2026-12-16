@@ -218,7 +218,7 @@ fn sabercat(c: &mut Ctx, me: Me, e: &Event) {
         return;
     }
     if let Some(p) = c.player(me.side) {
-        p.stats.spell_atk = p.stats.spell_atk.saturating_add(me.g());
+        p.stats.spell_atk = p.stats.spell_atk.saturating_add(2 * me.g());
     }
 }
 
@@ -249,7 +249,7 @@ fn kthir(c: &mut Ctx, me: Me) {
             n += 1;
         }
     }
-    let k = 5 * me.g() * n;
+    let k = 3 * me.g() * n;
     let targets: Vec<EntityId> = c.friendly(me.side);
     for t in targets {
         c.buff(t, k, k);
@@ -257,11 +257,10 @@ fn kthir(c: &mut Ctx, me: Me) {
 }
 
 fn spawn_nzoth(c: &mut Ctx, me: Me) {
-    let Some((a, h)) = c.deathrattle_stats(me.side, me.eid) else {
+    let Some((a, _)) = c.deathrattle_stats(me.side, me.eid) else {
         return;
     };
-    let k = me.g();
-    buff_deity(c, me.side, a * k, h * k);
+    buff_deity(c, me.side, a * me.g(), 0);
 }
 
 fn offer_matching(
@@ -343,6 +342,9 @@ fn rylak(c: &mut Ctx, me: Me) {
 }
 
 fn soldier(c: &mut Ctx, me: Me) {
+    if c.combat {
+        return;
+    }
     let Some((atk, hp, pak, php)) = c
         .minion(me.eid)
         .map(|m| (m.atk, m.hp, m.peak_atk, m.peak_hp))
@@ -601,7 +603,7 @@ fn tumor(c: &mut Ctx, me: Me, e: &Event) {
 
 
 fn duke_aura(st: &crate::state::PlayerStats, m: &Minion) -> (i32, i32) {
-    let k = 4 * if m.golden { 2 } else { 1 } * st.cards_discarded;
+    let k = 3 * if m.golden { 2 } else { 1 } * st.cards_discarded;
     (k, k)
 }
 
@@ -621,7 +623,10 @@ fn looter(c: &mut Ctx, me: Me) {
     }
     for (sid, id) in picks {
         if let Some(slot) = c.g.players[p].shop.iter_mut().find(|s| s.sid == sid) {
-            slot.item = Item::spell(cid(id));
+            // The minion it replaces goes back to the pool.
+            if let Item::Minion(m) = std::mem::replace(&mut slot.item, Item::spell(cid(id))) {
+                c.g.pool.return_minion(&m);
+            }
             slot.price = Some(2);
         }
     }
@@ -730,12 +735,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 deathrattle: Some(|c, me| {
                     let n = c.player_ref(me.side).map_or(0, |p| p.stats.cards_discarded);
                     let k = me.g() * (1 + n);
-                    buff_deity(c, me.side, 4 * k, 4 * k);
+                    buff_deity(c, me.side, 3 * k, 3 * k);
                 }),
                 shown: Some(|c, sh| {
                     let n = c.player_ref(sh.side).map_or(0, |p| p.stats.cards_discarded);
                     let k = sh.g() * (1 + n);
-                    vec![4 * k, 4 * k]
+                    vec![3 * k, 3 * k]
                 }),
                 ..E
             },
@@ -805,7 +810,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         if t == 0 {
                             return;
                         }
-                        c.buff(t, 0, 15 * me.g());
+                        c.buff(t, 0, 30 * me.g());
                         c.give_kw(t, Kw::RESILIENT);
                     },
                 )),
@@ -931,7 +936,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         (
             "BG37_Giant_891",
             Script {
-                activate: Some((2, TargetSpec::None, |c, me, _| clan_trainer(c, me))),
+                activate: Some((3, TargetSpec::None, |c, me, _| clan_trainer(c, me))),
                 ..E
             },
         ),
@@ -940,7 +945,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         (
             "BG37_Giant_899",
             Script {
-                activate: Some((4, TargetSpec::None, |c, me, _| {
+                activate: Some((2, TargetSpec::None, |c, me, _| {
                     timewarp_discover(c, me, false, 2, true)
                 })),
                 ..E
@@ -1091,26 +1096,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Cage Gnawer: whenever another friendly Beast attacks, cast Goldrinn's
-        // Blessing (golden: twice) on it.
+        // Timewarped Cage Gnawer: Avenge (3): cast Goldrinn's Blessing (golden: twice).
         (
             "BG37_Giant_303",
             Script {
-                on_event: Some(|c, me, e| {
-                    let Event::Attacks { side, attacker, .. } = e else {
-                        return;
-                    };
-                    if *side != me.side
-                        || *attacker == me.eid
-                        || !c.minion(*attacker).is_some_and(|m| m.is(Races::BEAST))
-                    {
-                        return;
-                    }
+                avenge: Some((3, 3, |c, me| {
                     for _ in 0..me.g() {
-                        c.you_cast(me.side, cid("BG37_320"), 0, *attacker, 0);
+                        c.you_cast(me.side, cid("BG37_320"), 0, 0, 0);
                     }
-                }),
-                listens: ev::ATTACKS,
+                })),
                 ..E
             },
         ),

@@ -423,7 +423,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         (
             "BG37_323",
             Script {
-                avenge: Some((4, 4, |c, me| {
+                avenge: Some((3, 3, |c, me| {
                     let (a, h) = (num(me, 1), num(me, 2));
                     c.bump_player_stat(me.side, |s| {
                         s.spell_atk = s.spell_atk.saturating_add(a);
@@ -717,19 +717,18 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 deathrattle: Some(|c, me| {
                     let n = c.player_ref(me.side).map_or(0, |p| p.stats.elementals_played);
-                    let k = num(me, 0).saturating_mul(1 + n);
+                    let (a, h) = (num(me, 0).saturating_mul(1 + n), num(me, 1).saturating_mul(1 + n));
                     for _ in 0..me.g() {
                         for t in c.friendly_where(me.side, |m| m.is(Races::ELEMENTAL)) {
-                            c.buff(t, k, k);
+                            c.buff(t, a, h);
                         }
                     }
                 }),
-                // "Deathrattle: Give your Elementals +2/+2. (Improved by each Elemental you
+                // "Deathrattle: Give your Elementals +3/+2. (Improved by each Elemental you
                 // played this game!)"
                 shown: Some(|c, sh| {
                     let n = c.player_ref(sh.side).map_or(0, |p| p.stats.elementals_played);
-                    let k = num_of(sh.card, 0).saturating_mul(1 + n);
-                    vec![k, k]
+                    vec![num_of(sh.card, 0).saturating_mul(1 + n), num_of(sh.card, 1).saturating_mul(1 + n)]
                 }),
                 ..E
             },
