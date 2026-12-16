@@ -294,6 +294,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         m.counter = 0;
                     }
                 }),
+                // "(3 times per turn.)" counts down the triggers left this turn, as the game's
+                // TAG_SCRIPT_DATA_NUM_1 does (golden: "get 2 extra copies ... (3 times ...)").
+                shown: Some(|_, sh| {
+                    let left = (3 - sh.counter()).max(0);
+                    if sh.golden { vec![2, left] } else { vec![left] }
+                }),
                 // A fresh golden starts with a full allowance.
                 ..E
             },
