@@ -876,6 +876,21 @@ fn ancestral_automaton_scales_with_others_summoned() {
 }
 
 #[test]
+fn ancestral_automaton_in_hand_counts_every_one_summoned() {
+    // Not summoned yet, so every Automaton summoned is another: playing it changes nothing.
+    let mut g = game(701);
+    g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG_TTN_401"));
+        c.summon(0, 0, m).unwrap();
+    });
+    give(&mut g, 0, "BG_TTN_401");
+    let in_hand = g.players[0].hand[0].item.as_minion().map(|m| (m.atk, m.hp));
+    assert_eq!(in_hand, Some((6, 6)));
+    play_last(&mut g, 0);
+    assert_eq!(stats(&g, 0), vec![(6, 6), (6, 6)]);
+}
+
+#[test]
 fn alleycat_summons_a_cat() {
     let mut g = game(440);
     set_board(&mut g, 0, &["BG_CFM_315"]);
