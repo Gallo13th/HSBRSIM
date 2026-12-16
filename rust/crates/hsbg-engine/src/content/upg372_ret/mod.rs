@@ -735,8 +735,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Ancestral Automaton
-        // Has +3/+2 for each other Ancestral Automaton you've summoned this game (wherever this
-        // is)；金色 +6/+4。属性在 `engine::bonus_of` 用 `PlayerStats::automatons_summoned`
+        // Has +4/+2 for each other Ancestral Automaton you've summoned this game (wherever this
+        // is)；金色 +8/+4（37.2 服务器热修；37.2.0.258741 客户端文本仍是 +3/+2）。属性在 `engine::bonus_of` 用 `PlayerStats::automatons_summoned`
         // 计算（`Ctx::summon` 计数 + `bump_player_stat` 重算棋盘/手牌/酒馆），本卡只需注册
         // 脚本（与 Eternal Knight 的 `("BG25_008", E)` 同模式）。
         ("BG_TTN_401", E),

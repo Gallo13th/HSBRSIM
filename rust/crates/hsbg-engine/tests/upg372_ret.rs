@@ -860,8 +860,8 @@ fn ancestral_automaton_scales_with_others_summoned() {
     });
     assert_eq!(
         stats(&g, 0),
-        vec![(6, 6), (6, 6)],
-        "each has one other Automaton: +3/+2"
+        vec![(7, 6), (7, 6)],
+        "each has one other Automaton: +4/+2"
     );
 
     g.with_recruit(0, |c| {
@@ -870,8 +870,8 @@ fn ancestral_automaton_scales_with_others_summoned() {
     });
     assert_eq!(
         stats(&g, 0),
-        vec![(9, 8), (9, 8), (9, 8)],
-        "two others: +6/+4"
+        vec![(11, 8), (11, 8), (11, 8)],
+        "two others: +8/+4"
     );
 }
 

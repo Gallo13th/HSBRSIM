@@ -5534,11 +5534,12 @@ fn bonus_of(
             hp += *h as i64;
         }
     }
-    // Ancestral Automaton (37.2): +3/+2 for each OTHER Ancestral Automaton summoned this game.
+    // Ancestral Automaton (37.2 server hotfix; the 37.2.0.258741 client text still says +3/+2):
+    // +4/+2 for each OTHER Ancestral Automaton summoned this game.
     if db().normal_of(m.card) == crate::cardid!("BG_TTN_401") {
         let others = (st.automatons_summoned.max(0) - 1).max(0) as i64;
         let k = if m.golden { 2 } else { 1 };
-        atk += 3 * k * others;
+        atk += 4 * k * others;
         hp += 2 * k * others;
     }
     // "Minions in the Tavern from Tier N and below have +a/+h this game" (BG35_152).

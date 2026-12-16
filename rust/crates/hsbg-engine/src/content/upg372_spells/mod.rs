@@ -176,14 +176,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 cast_random_tavern_spells(c, me.side, t, n);
             }),
         ),
-        // Unholy Ritual: give an Undead "Deathrattle: Summon two 1/1 Skeletons."
+        // Unholy Ritual: give an Undead "Deathrattle: Summon one 1/1 Skeleton." (37.2 server
+        // hotfix; the 37.2.0.258741 client text still says two.)
         (
             "BG37_900",
             Script {
                 spell: Some(|c, me, t| attach_once(c, t, me.card)),
                 spell_target: TargetSpec::AnyRace(Races::UNDEAD),
                 deathrattle: Some(|c, me| {
-                    summon_n(c, me, SKELETON, 2, me.golden);
+                    summon_n(c, me, SKELETON, 1, me.golden);
                 }),
                 ..E
             },
