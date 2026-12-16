@@ -166,8 +166,8 @@ fn tidecaller(c: &mut Ctx, me: Me) {
 }
 
 
-/// Timewarped Recyclebot: when you sell this, get a Magnetic Satellite with this minion's Bonus
-/// Keywords and stats（金色：2 个）。`Ctx::last_sold()` 是 sell_minion 在移出棋盘前留下的快照。
+/// Timewarped Recyclebot: when you sell this, get 2 Magnetic Satellites with this minion's Bonus
+/// Keywords and stats（金色：2 个金色卫星）。`Ctx::last_sold()` 是 sell_minion 在移出棋盘前留下的快照。
 fn recyclebot(c: &mut Ctx, me: Me) {
     let bonus = Kw::BONUS.iter().fold(Kw::NONE, |a, k| a.union(*k));
     let Some((atk, hp, kw)) = c
@@ -176,8 +176,9 @@ fn recyclebot(c: &mut Ctx, me: Me) {
     else {
         return;
     };
-    for _ in 0..me.g() {
-        let mut sat = c.new_minion(me.side, cid(SATELLITE));
+    let card = if me.golden { db().golden_of(cid(SATELLITE)) } else { cid(SATELLITE) };
+    for _ in 0..2 {
+        let mut sat = c.new_minion(me.side, card);
         sat.set_stats(atk, hp);
         for k in Kw::BONUS {
             if kw.has(k) {
@@ -277,7 +278,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         (
             "BG37_Giant_805",
             Script {
-                activate: Some((1, TargetSpec::None, |c, me, _| tidecaller(c, me))),
+                activate: Some((2, TargetSpec::None, |c, me, _| tidecaller(c, me))),
                 discover_pick: Some(|c, side, _source, item| {
                     if teach_newest_apprentice(c, side, item.card()) {
                         None

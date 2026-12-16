@@ -164,18 +164,18 @@ fn nether_drake_improves_each_turn() {
     set_board(&mut g, 0, &["BG24_003"]);
     let e = eids(&g, 0)[0];
     eot(&mut g, 0);
-    assert_eq!(stats_of(&g, 0, e), (6, 14), "+2/+2");
+    assert_eq!(stats_of(&g, 0, e), (6, 13), "+2/+1");
     eot(&mut g, 0);
-    assert_eq!(stats_of(&g, 0, e), (10, 18), "improved to +4/+4");
+    assert_eq!(stats_of(&g, 0, e), (10, 15), "improved to +4/+2");
 
-    // 金色：base +4/+4，每次提升两次。
+    // 金色：base +4/+2，每次提升两次。
     let mut g = game(121);
     set_board(&mut g, 0, &["BG24_003_G"]);
     let e = eids(&g, 0)[0];
     eot(&mut g, 0);
-    assert_eq!(stats_of(&g, 0, e), (12, 28));
+    assert_eq!(stats_of(&g, 0, e), (12, 26));
     eot(&mut g, 0);
-    assert_eq!(stats_of(&g, 0, e), (20, 36));
+    assert_eq!(stats_of(&g, 0, e), (20, 30));
 }
 
 #[test]
@@ -643,18 +643,18 @@ fn void_pup_trainer_buffs_low_tier_tavern_minions() {
             .find(|s| s.sid == sid)
             .and_then(|s| s.item.as_minion())
             .unwrap();
-        assert_eq!((m.atk, m.hp), (a + 3, h + 3));
+        assert_eq!((m.atk, m.hp), (a + 5, h + 5));
     }
-    // "this game"：写进玩家的 Tier≤3 酒馆 aura，之后进入酒馆的随从也带 +3/+3。
+    // "this game"：写进玩家的 Tier≤3 酒馆 aura，之后进入酒馆的随从也带 +5/+5。
     let p = &g.players[0];
-    assert_eq!((p.stats.tavern_tier_max, p.stats.tavern_tier_atk, p.stats.tavern_tier_hp), (3, 3, 3));
+    assert_eq!((p.stats.tavern_tier_max, p.stats.tavern_tier_atk, p.stats.tavern_tier_hp), (3, 5, 5));
     g.with_recruit(0, |c| c.refresh_shop(0));
     for slot in &g.players[0].shop {
         if let Some(m) = slot.item.as_minion()
             && m.tier <= 3
         {
-            assert_eq!(m.pbonus_atk, 3, "future Tier<=3 Tavern minions carry the aura");
-            assert_eq!(m.pbonus_hp, 3);
+            assert_eq!(m.pbonus_atk, 5, "future Tier<=3 Tavern minions carry the aura");
+            assert_eq!(m.pbonus_hp, 5);
         }
     }
 
@@ -675,7 +675,7 @@ fn void_pup_trainer_buffs_low_tier_tavern_minions() {
             .find(|s| s.sid == sid)
             .and_then(|s| s.item.as_minion())
             .unwrap();
-        assert_eq!((m.atk, m.hp), (a + 6, h + 6), "golden: +6/+6");
+        assert_eq!((m.atk, m.hp), (a + 10, h + 10), "golden: +10/+10");
     }
 }
 
@@ -685,13 +685,14 @@ fn earthsong_shaman_plays_a_gem_per_bonus_keyword() {
     // 自身带 Windfury（Bonus Keyword）=> 重复 1 次，共 2 颗。
     set_board(&mut g, 0, &["BG35_431", "BG33_826"]);
     eot(&mut g, 0);
-    assert_eq!(stats(&g, 0), vec![(6, 7), (8, 8)]);
+    // Only on the other minions: 2 Blood Gems on the 6/6.
+    assert_eq!(stats(&g, 0), vec![(4, 8), (8, 8)]);
 
     let mut g = game(371);
-    set_board(&mut g, 0, &["BG35_431_G"]);
+    set_board(&mut g, 0, &["BG35_431_G", "BG33_826"]);
     eot(&mut g, 0);
-    // 金色：每次 2 颗 x 2 次 = +4/+4（8/10 -> 12/14）。
-    assert_eq!(stats(&g, 0)[0], (12, 14));
+    // 金色：每次 2 颗 x 2 次 = +4/+4。
+    assert_eq!(stats(&g, 0)[1], (10, 10));
 }
 
 #[test]
@@ -919,7 +920,7 @@ fn sanctify_buffs_only_divine_shield_minions() {
     g.players[0].gold = 99;
     give(&mut g, 0, "BG33_817");
     play_last(&mut g, 0);
-    assert_eq!(stats(&g, 0), vec![(8, 1), (2, 3)], "only the DS minion +4 Attack");
+    assert_eq!(stats(&g, 0), vec![(8, 3), (2, 3)], "only the DS minion +4/+2");
 }
 
 #[test]
@@ -1001,7 +1002,7 @@ fn catacomb_crasher_buffs_on_excess_summons() {
     let e = c.boards[0][0].eid;
     c.summon_card(0, 7, cid("BG26_148"), 1); // 满场：过量召唤
     let m = c.minion(e).unwrap();
-    assert_eq!((m.atk, m.max_hp), (6, 12), "+2/+2 permanently");
+    assert_eq!((m.atk, m.max_hp), (7, 12), "+3/+2 permanently");
 
     let mut g = game(551);
     set_board(
@@ -1015,11 +1016,11 @@ fn catacomb_crasher_buffs_on_excess_summons() {
     let e = c.boards[0][0].eid;
     c.summon_card(0, 7, cid("BG26_148"), 1);
     let m = c.minion(e).unwrap();
-    assert_eq!((m.atk, m.max_hp), (12, 24), "golden: +4/+4");
+    assert_eq!((m.atk, m.max_hp), (14, 24), "golden: +6/+4");
 }
 
 #[test]
-fn thundering_abomination_excess_clause_is_plus_six() {
+fn thundering_abomination_excess_clause_is_plus_nine() {
     let mut g = game(560);
     set_board(
         &mut g,
@@ -1032,7 +1033,7 @@ fn thundering_abomination_excess_clause_is_plus_six() {
     let e = c.boards[0][0].eid;
     c.summon_card(0, 7, cid("BG34_694"), 1); // 亡灵，满场
     let m = c.minion(e).unwrap();
-    assert_eq!((m.atk, m.max_hp), (8, 12), "+6/+6 instead of +2/+2");
+    assert_eq!((m.atk, m.max_hp), (11, 15), "+9/+9 instead of +3/+3");
 
     let mut g = game(561);
     set_board(
@@ -1046,7 +1047,7 @@ fn thundering_abomination_excess_clause_is_plus_six() {
     let e = c.boards[0][0].eid;
     c.summon_card(0, 7, cid("BG34_694"), 1);
     let m = c.minion(e).unwrap();
-    assert_eq!((m.atk, m.max_hp), (16, 24), "golden: +12/+12");
+    assert_eq!((m.atk, m.max_hp), (22, 30), "golden: +18/+18");
 }
 
 #[test]
@@ -1061,7 +1062,7 @@ fn thundering_abomination_gains_stats_on_undead_summons() {
             c.minion(e).unwrap().atk,
             c.minion(e).unwrap().max_hp
         ),
-        (4, 8)
+        (5, 9)
     );
 
     let mut g = game(531);
@@ -1074,6 +1075,6 @@ fn thundering_abomination_gains_stats_on_undead_summons() {
             c.minion(e).unwrap().atk,
             c.minion(e).unwrap().max_hp
         ),
-        (8, 16)
+        (10, 18)
     );
 }

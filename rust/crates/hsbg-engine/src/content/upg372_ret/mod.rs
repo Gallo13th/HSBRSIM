@@ -23,9 +23,9 @@ fn controlled_types(c: &Ctx, side: Side) -> Races {
         .fold(Races::NONE, |a, m| a.union(m.races))
 }
 
-/// 给 `side` 所有随从各打 `times` 颗 Blood Gem。
-fn gems_on_all(c: &mut Ctx, side: Side, times: i32) {
-    let targets = c.friendly(side);
+/// 给 `side` 除 `except` 以外的所有随从各打 `times` 颗 Blood Gem。
+fn gems_on_all(c: &mut Ctx, side: Side, times: i32, except: EntityId) {
+    let targets = c.friendly_where(side, |m| m.eid != except);
     for _ in 0..times {
         for &t in &targets {
             if c.on_board(t) {
@@ -93,7 +93,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Nether Drake
-        // At the end of your turn, give your Dragons +2/+2 and improve this.
+        // At the end of your turn, give your Dragons +2/+1 and improve this.
         // 普通：base 2，每回合按 base 提升一次；金色：base 4，每回合提升两次（`flag::IMPROVES`
         // 的计数器以普通卡步长保存）。
         (
@@ -101,17 +101,17 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 end_of_turn: Some(|c, me| {
                     let counter = c.minion(me.eid).map_or(0, |m| m.counter);
-                    let k = 2 * (me.g() + counter);
+                    let k = me.g() + counter;
                     for e in c.friendly_where(me.side, |m| m.is(Races::DRAGON)) {
-                        c.buff(e, k, k);
+                        c.buff(e, 2 * k, k);
                     }
                     c.counter_perm(me.side, me.eid, me.g());
                 }),
                 flags: flag::IMPROVES,
-                // "At the end of your turn, give your Dragons +2/+2 and improve this."
+                // "At the end of your turn, give your Dragons +2/+1 and improve this."
                 shown: Some(|_, sh| {
-                    let k = 2 * (sh.g() + sh.counter());
-                    vec![k, k]
+                    let k = sh.g() + sh.counter();
+                    vec![2 * k, k]
                 }),
                 ..E
             },
@@ -266,8 +266,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Catacomb Crasher
-        // Whenever you would summon an excess minion, give your minions +2/+2 permanently
-        // （金色：+4/+4）。引擎的 SYS-EXCESS 在召唤失败时发 `Event::SummonExcess`。
+        // Whenever you would summon an excess minion, give your minions +3/+2 permanently
+        // （金色：+6/+4）。引擎的 SYS-EXCESS 在召唤失败时发 `Event::SummonExcess`。
         (
             "BG30_129",
             Script {
@@ -276,7 +276,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     for t in c.friendly(me.side) {
-                        c.buff(t, 2 * me.g(), 2 * me.g());
+                        c.buff(t, 3 * me.g(), 2 * me.g());
                     }
                 }),
                 listens: ev::SUMMON_EXCESS,
@@ -313,7 +313,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Reverber Drake
-        // Battlecry: Cast Echoing Roar (BG28_814) on a friendly Dragon（金色：twice）。
+        // Battlecry: Cast Echoing Roar (BG28_814) on a friendly minion（金色：twice）。
         (
             "BG31_300",
             Script {
@@ -325,7 +325,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         c.cast_spell(me.side, cid("BG28_814"), 0, t, 0);
                     }
                 }),
-                battlecry_target: TargetSpec::FriendlyRace(Races::DRAGON),
+                battlecry_target: TargetSpec::Friendly,
                 ..E
             },
         ),
@@ -342,9 +342,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Thundering Abomination
-        // Whenever you summon an Undead, gain +2/+2 permanently（金色：+4/+4）。
-        // "(+6/+6 if it doesn't fit!)"：召唤失败（超限）的亡灵走 `Event::SummonExcess`，
-        // 给 +6/+6（金色 +12/+12）取代 +2/+2。
+        // Whenever you summon an Undead, gain +3/+3 permanently（金色：+6/+6）。
+        // "(+9/+9 if it doesn't fit!)"：召唤失败（超限）的亡灵走 `Event::SummonExcess`，
+        // 给 +9/+9（金色 +18/+18）取代 +3/+3。
         (
             "BG30_124",
             Script {
@@ -354,7 +354,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                             return;
                         }
                         if c.minion(*eid).is_some_and(|m| m.races.intersects(Races::UNDEAD)) {
-                            c.buff(me.eid, 2 * me.g(), 2 * me.g());
+                            c.buff(me.eid, 3 * me.g(), 3 * me.g());
                         }
                     }
                     Event::SummonExcess { side, card } => {
@@ -362,7 +362,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                             return;
                         }
                         if db().get(*card).races.intersects(Races::UNDEAD) {
-                            c.buff(me.eid, 6 * me.g(), 6 * me.g());
+                            c.buff(me.eid, 9 * me.g(), 9 * me.g());
                         }
                     }
                     _ => {}
@@ -507,7 +507,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     {
                         return;
                     }
-                    gems_on_all(c, me.side, 3 * me.g());
+                    gems_on_all(c, me.side, 3 * me.g(), 0);
                 }),
                 listens: ev::ATTACKS,
                 ..E
@@ -592,20 +592,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG35_152",
             Script {
                 battlecry: Some(|c, me, _| {
-                    c.buff_tavern_tier(me.side, 3, 3 * me.g(), 3 * me.g());
+                    c.buff_tavern_tier(me.side, 3, 5 * me.g(), 5 * me.g());
                 }),
                 ..E
             },
         ),
         // ---------------------------------------------------------------- Earthsong Shaman
-        // Windfury（数据）。At the end of your turn, this plays a Blood Gem on your minions.
+        // Windfury（数据）。At the end of your turn, this plays a Blood Gem on your other minions.
         // Repeat for each Bonus Keyword this has（金色：每次 2 颗）。
         (
             "BG35_431",
             Script {
                 end_of_turn: Some(|c, me| {
                     let n = 1 + own_bonus_keywords(c, me.eid);
-                    gems_on_all(c, me.side, me.g() * n);
+                    gems_on_all(c, me.side, me.g() * n, me.eid);
                 }),
                 ..E
             },
@@ -759,17 +759,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Sanctify
-        // Give your minions with Divine Shield +4 Attack.
+        // Give your minions with Divine Shield +4/+2.
         (
             "BG33_817",
             Script {
                 spell: Some(|c, me, _| {
                     for e in c.friendly_where(me.side, |m| m.has(Kw::DIVINE_SHIELD)) {
-                        c.spell_buff(me, e, 4, 0);
+                        c.spell_buff(me, e, 4, 2);
                     }
                 }),
-                // "Give your minions with Divine Shield +4 Attack."
-                shown: Some(|c, sh| vec![4 + c.spell_extra(sh.side).0]),
+                // "Give your minions with Divine Shield +4/+2."
+                shown: Some(|c, sh| {
+                    let (a, h) = c.spell_extra(sh.side);
+                    vec![4 + a, 2 + h]
+                }),
                 ..E
             },
         ),

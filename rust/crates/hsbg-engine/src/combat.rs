@@ -295,7 +295,7 @@ fn run(ctx: &mut Ctx, initialize: bool) -> CombatOutcome {
 fn restore_visible_combat_memory(ctx: &mut Ctx) {
     let bird = crate::cardid!("BG26_805");
     for side in 0..2 {
-        ctx.cs[side].beast_atk_aura = ctx.boards[side]
+        ctx.cs[side].atk_aura = ctx.boards[side]
             .iter()
             .filter(|m| crate::cards::db().normal_of(m.card) == bird)
             .map(|m| if m.golden { 2 } else { 1 })

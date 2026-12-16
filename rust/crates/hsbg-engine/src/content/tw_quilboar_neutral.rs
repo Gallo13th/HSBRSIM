@@ -125,8 +125,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Nomi: after you play an Elemental, minions in the Tavern get +5/+5
-        // (+10/+10) this game.
+        // Timewarped Nomi: after you play an Elemental, minions in the Tavern get +6/+6
+        // (+12/+12) this game.
         (
             "BG34_Giant_032",
             Script {
@@ -136,7 +136,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && played.source != me.eid
                         && played.races.intersects(Races::ELEMENTAL)
                     {
-                        tavern_this_game(c, me.side, 5 * me.g(), 5 * me.g());
+                        tavern_this_game(c, me.side, 6 * me.g(), 6 * me.g());
                     }
                 }),
                 listens: ev::PLAYED,
@@ -327,12 +327,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Jazzer: Deathrattle: your Blood Gems give an extra +2 (+4) Health this
+        // Timewarped Jazzer: Deathrattle: your Blood Gems give an extra +3 (+6) Health this
         // game.
         (
             "BG34_Giant_306",
             Script {
-                deathrattle: Some(|c, me| gem_bonus(c, me.side, 0, 2 * me.g())),
+                deathrattle: Some(|c, me| gem_bonus(c, me.side, 0, 3 * me.g())),
                 ..E
             },
         ),
@@ -426,7 +426,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         (
             "BG34_Giant_605",
             Script {
-                avenge: Some((4, 4, |c, me| {
+                avenge: Some((3, 3, |c, me| {
                     let own = db().normal_of(me.card);
                     let cands = minor_timewarp(c, |d| d.cost == 1 && d.cid != own);
                     for _ in 0..me.g() {
@@ -577,7 +577,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     for x in c.friendly(me.side) {
-                        gems_on(c, me.side, x, 4 * me.g());
+                        gems_on(c, me.side, x, 3 * me.g());
                     }
                 })),
                 ..E

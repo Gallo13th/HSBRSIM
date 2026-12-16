@@ -660,14 +660,14 @@ fn timewarp_saurolisks_count_repeated_deathrattles_permanently_for_the_owner() {
     let dying = c.boards[0][2].eid;
     c.destroy(dying);
     c.resolve_deaths();
-    // 37.2: +4/+3 (golden +8/+6) per Deathrattle trigger, and Goldrinn's new deathrattle
-    // gives your Beasts +5/+5 this game. Titus doubles both (two triggers):
-    //   normal 4/3: +8/+6 (Saurolisk) +10/+10 (Goldrinn) = +18/+16
-    //   golden 8/6: +16/+12 (Saurolisk) +10/+10 (Goldrinn) = +26/+22
-    assert_eq!(c.g.players[0].board[0].atk, before[0].0 + 18);
-    assert_eq!(c.g.players[0].board[0].max_hp, before[0].1 + 16);
-    assert_eq!(c.g.players[0].board[1].atk, before[1].0 + 26);
-    assert_eq!(c.g.players[0].board[1].max_hp, before[1].1 + 22);
+    // +5/+4 (golden +10/+8) per Deathrattle trigger, and Goldrinn's deathrattle gives your
+    // Beasts +6/+6 this game. Titus doubles both (two triggers):
+    //   normal: +10/+8 (Saurolisk) +12/+12 (Goldrinn) = +22/+20
+    //   golden: +20/+16 (Saurolisk) +12/+12 (Goldrinn) = +32/+28
+    assert_eq!(c.g.players[0].board[0].atk, before[0].0 + 22);
+    assert_eq!(c.g.players[0].board[0].max_hp, before[0].1 + 20);
+    assert_eq!(c.g.players[0].board[1].atk, before[1].0 + 32);
+    assert_eq!(c.g.players[0].board[1].max_hp, before[1].1 + 28);
     let after = c.g.players[0].board[0].atk;
     c.emit(hsbg_engine::event::Event::DeathrattleTriggered {
         side: 1,
