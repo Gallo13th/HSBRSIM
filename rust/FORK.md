@@ -288,3 +288,18 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-16 先攻：随从数相同时随机，不看酒馆等级
+
+- 现象：`combat.rs::first_attacker` 在双方随从数相同时让酒馆等级高的一方先攻，等级也相同才随机（AutoTavern 原样）。
+- 证据：
+  - hearthstone.wiki.gg「Battlegrounds」页 Combat Phase / Attacking：“If the number of minions is equal for both
+    players, one of the players is randomly selected to attack first.”，先攻规则里没有酒馆等级。
+  - 国服 37.2.0.258741 的 `Power.log`（83 场能认出先攻方的战斗，取每场 GameState 的第一个 `BLOCK_START BlockType=ATTACK`）：
+    随从数相同、等级不同的 3 场里 2 场是等级低的一方先攻（按旧规则应为 0 场）；随从数相同、等级也相同的 27 场里，
+    记录日志的一方先攻 11 场。
+- 修复：随从数相同即 `rng.below(2)`。
+- 影响：随从数相同、等级不同的战斗多抽一次随机数，这类战斗在同 seed 下的结果与旧版不同；机制修正，不加开关。
+- 回归：`tests/mechanics.rs` 的 `n1_higher_tier_attacks_first_on_equal_boards` 改为
+  `n1_equal_boards_first_attacker_is_random_whatever_the_tiers`（双方各一个 3/3、等级 1 对 3，40 个 seed 里两边都有先攻）；
+  `cargo test --release -p hsbg-engine` 全绿（2026-12-16）。Python 测试未跑。
