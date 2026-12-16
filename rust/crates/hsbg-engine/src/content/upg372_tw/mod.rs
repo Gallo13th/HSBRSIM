@@ -621,7 +621,10 @@ fn looter(c: &mut Ctx, me: Me) {
     }
     for (sid, id) in picks {
         if let Some(slot) = c.g.players[p].shop.iter_mut().find(|s| s.sid == sid) {
-            slot.item = Item::spell(cid(id));
+            // The minion it replaces goes back to the pool.
+            if let Item::Minion(m) = std::mem::replace(&mut slot.item, Item::spell(cid(id))) {
+                c.g.pool.return_minion(&m);
+            }
             slot.price = Some(2);
         }
     }
