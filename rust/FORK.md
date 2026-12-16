@@ -288,3 +288,12 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-17 时空扭曲百夫长：显示本回合剩余次数（`shown`）
+
+- 现象：`BG34_PreMadeChamp_200` Timewarped Centurion 的“每回合 3 次”记在 `counter` 里，但没有 `shown`，
+  从游戏状态重建局面时（按卡面数字找 `counter`）无法知道本回合还剩几次，总当作 3 次。
+- 证据：国服 `Power.log` 里它的 `TAG_SCRIPT_DATA_NUM_1` 新建时是 3，每次触发减 1（3→2→1→0），到 0 后再施放酒馆法术
+  不再得到复制；按 3 次重建的局面在两局里有 70 余个出牌决定与日志不符（多一张复制）。
+- 修复：`shown` 返回剩余次数（金色是 `[2, 剩余]`，与卡面数字对应）。
+- 回归：`tests/shown_timewarp.rs::progress_counters_show_what_is_left` 加一条。
