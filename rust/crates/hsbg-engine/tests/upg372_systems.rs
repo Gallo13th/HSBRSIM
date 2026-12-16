@@ -369,6 +369,20 @@ fn hero_damage_total_drives_pain_promoter_aura() {
         (m.atk, m.hp)
     });
     assert_eq!((a, h), (base.0 + 5, base.1 + 10), "aura follows the new total");
+    // Ashen Corruptor rewinds the damage; it was taken all the same.
+    let health = g.players[0].health;
+    g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG32_873"));
+        c.boards[0].push(m);
+        c.hero_damage(0, 1);
+    });
+    assert_eq!(g.players[0].health, health, "rewound");
+    assert_eq!(g.players[0].stats.damage_taken_total, 6);
+    let (a, h) = g.with_recruit(0, |c| {
+        let m = c.minion(eid).unwrap();
+        (m.atk, m.hp)
+    });
+    assert_eq!((a, h), (base.0 + 6, base.1 + 12), "rewound damage counts");
 }
 
 #[test]
