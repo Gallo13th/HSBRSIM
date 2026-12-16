@@ -1250,7 +1250,9 @@ fn duke_auras_four_per_discarded_card() {
 fn looter_replaces_low_tier_tavern_minions_with_bounties() {
     let mut g = game(293);
     set_board(&mut g, 0, &["BG37_Giant_233"]);
-    let m = minion(&mut g, 0, "BG20_100");
+    let mut m = minion(&mut g, 0, "BG20_100");
+    g.with_recruit(0, |c| c.take_pool_copy(&mut m));
+    let pooled = g.pool.get(cid("BG20_100"));
     g.players[0].shop = vec![ShopSlot::new(m.eid, Item::Minion(m))];
     g.with_recruit(0, |c| {
         let s = script(cid("BG37_Giant_233")).unwrap();
@@ -1269,6 +1271,7 @@ fn looter_replaces_low_tier_tavern_minions_with_bounties() {
         Item::Spell { card, .. } => assert!(db().get(*card).id.starts_with("BG33_81")),
         other => panic!("expected a Bounty spell, got {other:?}"),
     }
+    assert_eq!(g.pool.get(cid("BG20_100")), pooled + 1, "the minion's copy goes back");
 }
 
 #[test]

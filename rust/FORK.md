@@ -288,3 +288,11 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
   使用引擎已有的 Discover/Pending 交互层，没有新增 UI 协议。
 - 池覆盖守卫 `upg372_pool_guard` 已去掉白名单：**全部池内卡 implemented**；新增测试
   `tests/upg372_design_gaps.rs`（5 条）。
+
+## 2026-12-17 时空扭曲劫掠者：被换成悬赏的酒馆随从要放回卡池
+
+- 现象：`BG37_Giant_233` Timewarped Looter 把酒馆里 2 级及以下（金色 3 级）的随从换成悬赏时直接覆盖了格子，
+  那张随从占着的卡池份数没有还回去，卡池每次少一份。`tests/games.rs::random_play_keeps_invariants`
+  在卡牌数据稍有变化（对局走向不同）时就会在卡池守恒上失败（种子 3 第 10 回合，敌意砍价者少 1 份）。
+- 修复：替换时把原来的随从 `pool.return_minion` 放回卡池。
+- 回归：`tests/upg372_tw.rs::looter_replaces_low_tier_tavern_minions_with_bounties` 多断言一份放回卡池。
