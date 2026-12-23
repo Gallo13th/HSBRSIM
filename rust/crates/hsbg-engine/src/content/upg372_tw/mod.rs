@@ -373,21 +373,10 @@ fn mecherel(c: &mut Ctx, me: Me, e: &Event) {
 }
 
 fn nightmare(c: &mut Ctx, me: Me) {
-    let target = c
-        .friendly_where(me.side, |m| {
-            m.alive() && m.eid != me.eid && m.is(Races::UNDEAD)
-        })
-        .into_iter()
-        .next();
-    let Some(t) = target else { return };
-    let dr = if me.golden {
-        cid("BG37_Giant_822_G")
-    } else {
-        cid("BG37_Giant_822")
-    };
-    if let Some(m) = c.minion_mut(t) {
-        m.gained_dr.push(dr);
-    }
+    // At random, like Recurring Nightmare: in a real log it went past the left-most Undead.
+    let Some(t) = c.random_friendly_other(me, |m| m.is(Races::UNDEAD)) else { return };
+    // The Deathrattle given summons a Nightmare; it does not pass this card's own on.
+    c.give_summon_deathrattle(t, cid("BG37_Giant_822"), me.golden, 1);
 }
 
 fn phalanx(c: &mut Ctx, me: Me) {
@@ -621,7 +610,10 @@ fn looter(c: &mut Ctx, me: Me) {
     }
     for (sid, id) in picks {
         if let Some(slot) = c.g.players[p].shop.iter_mut().find(|s| s.sid == sid) {
-            slot.item = Item::spell(cid(id));
+            // The minion it replaces goes back to the pool.
+            if let Item::Minion(m) = std::mem::replace(&mut slot.item, Item::spell(cid(id))) {
+                c.g.pool.return_minion(&m);
+            }
             slot.price = Some(2);
         }
     }

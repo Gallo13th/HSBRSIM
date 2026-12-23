@@ -303,3 +303,72 @@ python -m pytest ../tests/test_rust_engine_ext.py ../tests/test_infer_search.py 
 - 回归：`tests/mechanics.rs` 的 `n1_higher_tier_attacks_first_on_equal_boards` 改为
   `n1_equal_boards_first_attacker_is_random_whatever_the_tiers`（双方各一个 3/3、等级 1 对 3，40 个 seed 里两边都有先攻）；
   `cargo test --release -p hsbg-engine` 全绿（2026-12-16）。Python 测试未跑。
+
+## 2026-12-17 时空扭曲百夫长：显示本回合剩余次数（`shown`）
+
+- 现象：`BG34_PreMadeChamp_200` Timewarped Centurion 的“每回合 3 次”记在 `counter` 里，但没有 `shown`，
+  从游戏状态重建局面时（按卡面数字找 `counter`）无法知道本回合还剩几次，总当作 3 次。
+- 证据：国服 `Power.log` 里它的 `TAG_SCRIPT_DATA_NUM_1` 新建时是 3，每次触发减 1（3→2→1→0），到 0 后再施放酒馆法术
+  不再得到复制；按 3 次重建的局面在两局里有 70 余个出牌决定与日志不符（多一张复制）。
+- 修复：`shown` 返回剩余次数（金色是 `[2, 剩余]`，与卡面数字对应）。
+- 回归：`tests/shown_timewarp.rs::progress_counters_show_what_is_left` 加一条。
+
+## 2026-12-17 被“倒转”的伤害仍算作英雄本局受到的伤害（痛苦汇集者）
+
+- 现象：`rewind_hero_damage`（灰烬腐蚀者、时空扭曲倒带者等“英雄受到伤害后，将其倒转”）把这次伤害从
+  `stats.damage_taken_total` 里减掉，`BG37_007` Pain Promoter（“你的英雄本局每受到 1 点伤害，便拥有 +1/+2”）因此不长。
+- 证据：国服 `Power.log`，场上有灰烬腐蚀者和痛苦汇集者时，愤怒编织者对英雄造成 1 点伤害：护甲 5→4，腐蚀者触发把护甲
+  倒回 5，之后痛苦汇集者 +1/+2（55/95→56/97）；一局里这样的决定有 6 个与引擎不符。
+- 修复：倒转只恢复生命和护甲，不再改 `damage_taken_total`。
+- 回归：`tests/upg372_systems.rs::hero_damage_total_drives_pain_promoter_aura` 加上被倒转的一次伤害。
+
+## 2026-12-17 成长软泥怪：被弃掉时自己生效，“强化之后的成长软泥怪”加的是效果
+
+- 现象：`BG36_305` Growing Ooze 的效果写成“在手牌中监听弃牌事件”，但弃牌事件发出时被弃的那张已经离开手牌，
+  所以单独弃一张软泥怪什么也不发生；手里另有一张软泥怪时反倒由那张触发。“Improve future Growing Oozes”
+  被实现成新软泥怪的身材变大（`give_growing_ooze`：2+2k/1+k）。
+- 证据：国服 `Power.log`（德雷阿佳丝一局）：弃掉软泥怪时由被弃的那张触发（`BLOCK_START BlockType=TRIGGER` 的实体就是它），
+  所有随从 +2/+1；之后新得到的软泥怪身材仍是 2/1，`TAG_SCRIPT_DATA_NUM_1/2` 是 4/2，弃掉时所有随从 +4/+2；
+  再往后 6/3、8/4……每弃一张软泥怪加一次基数。弃别的牌不影响它。
+- 修复：弃牌时在 `content::on_discard` 里结算：随从和神明 +2k/+k（k = 1 + 本局已弃的软泥怪数），再计数；
+  软泥怪的脚本只留 `shown`（显示 2k/k）；去掉 `give_growing_ooze`。
+- 回归：`tests/upg372_systems.rs::growing_ooze_discarded_buffs_and_improves_the_next` 取代原来按身材成长的测试。
+
+## 2026-12-17 时空扭曲劫掠者：被换成悬赏的酒馆随从要放回卡池
+
+- 现象：`BG37_Giant_233` Timewarped Looter 把酒馆里 2 级及以下（金色 3 级）的随从换成悬赏时直接覆盖了格子，
+  那张随从占着的卡池份数没有还回去，卡池每次少一份。`tests/games.rs::random_play_keeps_invariants`
+  在卡牌数据稍有变化（对局走向不同）时就会在卡池守恒上失败（种子 3 第 10 回合，敌意砍价者少 1 份）。
+- 修复：替换时把原来的随从 `pool.return_minion` 放回卡池。
+- 回归：`tests/upg372_tw.rs::looter_replaces_low_tier_tavern_minions_with_bounties` 多断言一份放回卡池。
+
+## 2026-12-17 星元自动机：手牌和酒馆里的那张把已召唤的都算作“其他”
+
+- 现象：`BG_TTN_401` Ancestral Automaton 的加成按“本局召唤过的其他自动机”算，引擎一律用召唤数减 1。
+  还没召唤的（手牌、酒馆里的）不该减：它打出后计数加 1、减去自己，属性不变；引擎却在打出时多给一份。
+- 证据：国服 `Power.log` 里本局召唤数（玩家附魔的计数）是 5 时，手牌里那张的 `BG_TTN_401e` 是 +20/+10
+  （5 份，热修后每份 +4/+2），打出后场上那张仍是 +20/+10，计数变 6。
+- 修复：`bonus_of` 按随从所在位置（`Place`：战场、手牌、酒馆）算，只有战场上的减去自己。
+- 回归：`tests/upg372_ret.rs::ancestral_automaton_in_hand_counts_every_one_summoned`。
+
+## 2026-12-16 37.2 服务器热修的两处数值：星元自动机、邪恶仪式
+
+- 现象：国服客户端仍是 37.2.0.258741（`cards.json` 的文本来自它），但服务器已按热修后的数值结算，与客户端卡牌文本不同：
+  - `BG_TTN_401` Ancestral Automaton：每召唤过一个其他星元自动机 +4/+2（金色 +8/+4），引擎是 +3/+2（金色 +6/+4）。
+  - `BG37_900` Unholy Ritual：亡语召唤一个 1/1 骷髅，引擎召唤两个。
+- 证据：
+  - HearthstoneJSON 当前（latest）的卡牌文本：BG_TTN_401 “Has +4/+2 for each other Ancestral Automaton…”，
+    BG_TTN_401_G “+8/+4”，BG37_900 “Deathrattle: Summon one 1/1 Skeleton.”
+  - 国服 37.2.0.258741 的 `Power.log`：同一局召唤过 3 只星元自动机时，场上每只是 11/8（3+2×4、4+2×2，按 +3/+2 应为 9/8），
+    其附魔的 `TAG_SCRIPT_DATA_NUM_1/2` 是 4/2。邪恶仪式按两个骷髅模拟时，一个带十个仪式的随从那场被算成 86% 胜、实际输了；
+    按一个骷髅是 45%。
+- 修复：`engine.rs::bonus_of` 的 3→4；`upg372_spells` 的 `summon_n(.., 2, ..)` → 1。`cards.json` 不动（仍是 258741 官方数据）。
+- 回归：`upg372_ret.rs::ancestral_automaton_scales_with_others_summoned`、`upg372_systems.rs::automaton_counter_scales_other_automatons`
+  改为 +4/+2；`upg372_spells.rs` 的仪式测试改为一个骷髅；`cargo test --release -p hsbg-engine` 全绿（2026-12-16）。Python 测试未跑。
+
+
+## 2026-12-23 酒馆战棋机制回归
+
+- #10：切断克苏恩的触须与时空扭曲雏龙走私商之间的无限增益触发，保留走私商提供的生命值。
+- #11：时空扭曲梦魇随机选择另一名友方亡灵，授予召唤梦魇的亡语。
+- #12：群龙风暴和回荡咆哮叠加每次施法的回合结束增益，计入酒馆法术额外属性。邪恶仪式每次施放各赋予一个亡语。

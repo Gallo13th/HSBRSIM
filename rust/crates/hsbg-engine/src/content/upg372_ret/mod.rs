@@ -735,24 +735,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // ---------------------------------------------------------------- Ancestral Automaton
-        // Has +3/+2 for each other Ancestral Automaton you've summoned this game (wherever this
-        // is)；金色 +6/+4。属性在 `engine::bonus_of` 用 `PlayerStats::automatons_summoned`
+        // Has +4/+2 for each other Ancestral Automaton you've summoned this game (wherever this
+        // is)；金色 +8/+4（37.2 服务器热修；37.2.0.258741 客户端文本仍是 +3/+2）。属性在 `engine::bonus_of` 用 `PlayerStats::automatons_summoned`
         // 计算（`Ctx::summon` 计数 + `bump_player_stat` 重算棋盘/手牌/酒馆），本卡只需注册
         // 脚本（与 Eternal Knight 的 `("BG25_008", E)` 同模式）。
         ("BG_TTN_401", E),
         // ---------------------------------------------------------------- Echoing Roar
         // Give a friendly minion "At the end of your turn, gain +3/+3."
-        // 以 attached enchantment 形式实现（同 Darkmoon 的 Gruul Rules），数值固定 +3/+3。
+        // 以 attached enchantment 形式实现（同 Darkmoon 的 Gruul Rules），数值存在附着数据里（`give_gain`）。
         (
             "BG28_814",
             Script {
-                spell: Some(|c, me, t| {
-                    if let Some(m) = c.minion_mut(t) {
-                        m.attached.push(me.card);
-                    }
-                }),
+                spell: Some(|c, me, t| super::give_gain(c, me, t, 3, 3)),
                 spell_target: TargetSpec::Friendly,
-                end_of_turn: Some(|c, me| c.buff(me.eid, 3, 3)),
+                end_of_turn: Some(|c, me| super::gain(c, me, 3, 3)),
                 // "Give a friendly minion \"At the end of your turn, gain +3/+3.\""
                 shown: Some(|_, sh| vec![3 * sh.g(), 3 * sh.g()]),
                 ..E

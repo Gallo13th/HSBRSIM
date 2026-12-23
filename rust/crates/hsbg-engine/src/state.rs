@@ -616,7 +616,7 @@ pub struct PlayerStats {
     /// Extra stats Tavern spells give.
     pub spell_atk: i32,
     pub spell_hp: i32,
-    /// Damage your hero has taken this game (armor included; rewinds undo it).
+    /// Damage your hero has taken this game (armor included, rewound damage too).
     #[serde(default)]
     pub damage_taken_total: i32,
     /// "Your <type> have +a/+h this game (wherever they are)": (Races.0, atk, hp); stacks.

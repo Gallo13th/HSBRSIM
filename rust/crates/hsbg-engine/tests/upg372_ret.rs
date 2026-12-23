@@ -365,12 +365,11 @@ fn reverber_drake_casts_echoing_roar_on_a_dragon() {
     set_board(&mut g, 0, &["BG31_300_G", "BG28_590"]);
     let (e, t) = (eids(&g, 0)[0], eids(&g, 0)[1]);
     battlecry(&mut g, 0, e, t);
-    let attached = g.players[0].board[1]
-        .attached
-        .iter()
-        .filter(|a| **a == cid("BG28_814"))
-        .count();
-    assert_eq!(attached, 2);
+    g.with_recruit(0, |c| {
+        c.run_minion_hook(0, t, |s| s.end_of_turn, 1, "eot")
+    });
+    // +1/+1 of its own, twice Echoing Roar's +3/+3.
+    assert_eq!(stats_of(&g, 0, t), (7, 10));
 }
 
 #[test]
@@ -860,8 +859,8 @@ fn ancestral_automaton_scales_with_others_summoned() {
     });
     assert_eq!(
         stats(&g, 0),
-        vec![(6, 6), (6, 6)],
-        "each has one other Automaton: +3/+2"
+        vec![(7, 6), (7, 6)],
+        "each has one other Automaton: +4/+2"
     );
 
     g.with_recruit(0, |c| {
@@ -870,9 +869,24 @@ fn ancestral_automaton_scales_with_others_summoned() {
     });
     assert_eq!(
         stats(&g, 0),
-        vec![(9, 8), (9, 8), (9, 8)],
-        "two others: +6/+4"
+        vec![(11, 8), (11, 8), (11, 8)],
+        "two others: +8/+4"
     );
+}
+
+#[test]
+fn ancestral_automaton_in_hand_counts_every_one_summoned() {
+    // Not summoned yet, so every Automaton summoned is another: playing it changes nothing.
+    let mut g = game(701);
+    g.with_recruit(0, |c| {
+        let m = c.new_minion(0, cid("BG_TTN_401"));
+        c.summon(0, 0, m).unwrap();
+    });
+    give(&mut g, 0, "BG_TTN_401");
+    let in_hand = g.players[0].hand[0].item.as_minion().map(|m| (m.atk, m.hp));
+    assert_eq!(in_hand, Some((7, 6)));
+    play_last(&mut g, 0);
+    assert_eq!(stats(&g, 0), vec![(7, 6), (7, 6)]);
 }
 
 #[test]
