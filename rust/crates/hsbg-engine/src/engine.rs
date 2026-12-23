@@ -561,6 +561,8 @@ pub struct Ctx<'g> {
     pub rewind: Option<(Side, i32, i32)>,
     /// A Polarizing Beatboxer echo Magnetization is resolving (no further echoes).
     pub echo_magnetize: bool,
+    /// The Tentacle of C'Thun being paid right now (see `stat_watchers`), restored on return.
+    tentacle_paid: Option<EntityId>,
     /// The side that attacks first this combat: it also resolves first at Start of Combat, for
     /// simultaneous deaths and for queued summons.
     pub first: Side,
@@ -676,6 +678,7 @@ impl<'g> Ctx<'g> {
             deliver_hid: None,
             rewind: None,
             echo_magnetize: false,
+            tentacle_paid: None,
             magnet_play: false,
             shop_fixup: None,
             shop_prefill: None,
@@ -1218,10 +1221,18 @@ impl<'g> Ctx<'g> {
             .filter(|m| m.eid != eid && m.alive() && db().normal_of(m.card) == tentacle)
             .map(|m| (m.eid, m.golden))
             .collect();
+        // The Attack a payout gives makes a Timewarped Whelp Smuggler give the same Tentacle
+        // Health, with the Smuggler as the source: unchecked, two Tentacles would pay each other
+        // for that forever. The Health stays; only its trigger is dropped.
+        if self.tentacle_paid == Some(eid) && self.src == Some(db().id("BG34_Giant_064")) {
+            return;
+        }
         for (w, golden) in watchers {
             let g = if golden { 2 } else { 1 };
             let prev = self.src.replace(tentacle);
+            let outer = self.tentacle_paid.replace(w);
             self.buff_temp(w, g, g);
+            self.tentacle_paid = outer;
             self.src = prev;
         }
     }
