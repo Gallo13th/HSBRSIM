@@ -985,7 +985,7 @@ fn mecherel_regains_divine_shield_when_another_loses_it() {
 }
 
 #[test]
-fn nightmare_grants_its_deathrattle_to_another_undead() {
+fn nightmare_gives_another_undead_a_deathrattle_that_summons_one() {
     let mut g = game(272);
     set_board(&mut g, 0, &["BG37_Giant_822"]);
     give(&mut g, 0, "BG20_100");
@@ -998,11 +998,11 @@ fn nightmare_grants_its_deathrattle_to_another_undead() {
         let s = script(cid("BG37_Giant_822")).unwrap();
         (s.deathrattle.unwrap())(c, me_for(c, 0, eid));
     });
-    assert!(
-        g.players[0].board[1]
-            .gained_dr
-            .contains(&cid("BG37_Giant_822"))
-    );
+    // The card's text: the target gains "Deathrattle: Summon a Timewarped Nightmare".
+    let target = &g.players[0].board[1];
+    assert!(target.gained_dr.is_empty());
+    assert_eq!(target.summon_dr.len(), 1);
+    assert_eq!((target.summon_dr[0].card, target.summon_dr[0].n), (cid("BG37_Giant_822"), 1));
 }
 
 #[test]
