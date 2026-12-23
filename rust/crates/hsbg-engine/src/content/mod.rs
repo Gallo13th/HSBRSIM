@@ -282,6 +282,34 @@ pub fn spell_buff(c: &mut Ctx, me: Me, t: EntityId, a: i32, h: i32) {
     c.spell_buff(me, t, a, h);
 }
 
+/// The attachment data of an "At the end of your turn, gain +a/+h" given by a spell.
+pub fn gain_data(a: i32, h: i32) -> i32 {
+    (a.clamp(0, 0x7FFF) << 16) | h.clamp(0, 0xFFFF)
+}
+
+/// Give a minion "At the end of your turn, gain +a/+h" by casting `me.card` on it (Dragonstorm,
+/// Echoing Roar). The spell's extra stats are part of the gain, and a later cast adds to the one
+/// the minion has: the game keeps one enchantment with the sum (cast at +1/+1 extra, Dragonstorm
+/// reads 3/3, 6/6, 9/9...).
+pub fn give_gain(c: &mut Ctx, me: Me, t: EntityId, a: i32, h: i32) {
+    let (ea, eh) = c.spell_stats_extra(me);
+    let (a, h) = (a.saturating_add(ea), h.saturating_add(eh));
+    let Some(m) = c.find_any_mut(t) else { return };
+    match m.attached.iter().position(|x| *x == me.card) {
+        Some(i) if m.attachment_data_at(i) != 0 && i < m.attachment_data.len() => {
+            let d = m.attachment_data[i];
+            m.attachment_data[i] = gain_data((d >> 16).saturating_add(a), (d & 0xFFFF).saturating_add(h));
+        }
+        _ => m.attach(me.card, gain_data(a, h)),
+    }
+}
+
+/// End of turn: the gain given by `give_gain` (without its numbers, the printed one).
+pub fn gain(c: &mut Ctx, me: Me, a: i32, h: i32) {
+    let (a, h) = if me.data == 0 { (a, h) } else { (me.data >> 16, me.data & 0xFFFF) };
+    c.buff(me.eid, a, h);
+}
+
 // ---------------------------------------------------------------------------- system hooks
 
 /// Called after a deity is summoned (C'Thun splits its stats among other minions).

@@ -3876,6 +3876,12 @@ impl<'g> Ctx<'g> {
     // ------------------------------------------------------------------ spells
 
     pub fn spell_buff(&mut self, me: Me, target: EntityId, atk: i32, hp: i32) {
+        let (a, h) = self.spell_stats_extra(me);
+        self.buff(target, atk.saturating_add(a), hp.saturating_add(h));
+    }
+
+    /// The extra stats this cast of a spell gives.
+    pub fn spell_stats_extra(&self, me: Me) -> (i32, i32) {
         let (ea, eh) = if crate::content::is_tavern_spell_instance(me.card, me.data) {
             self.spell_extra(me.side)
         } else {
@@ -3887,11 +3893,7 @@ impl<'g> Ctx<'g> {
         } else {
             (0, 0)
         };
-        self.buff(
-            target,
-            atk.saturating_add(ea).saturating_add(ba),
-            hp.saturating_add(eh).saturating_add(bh),
-        );
+        (ea.saturating_add(ba), eh.saturating_add(bh))
     }
 
     /// Extra stats a specific hand spell gives on its cast (Squirky).

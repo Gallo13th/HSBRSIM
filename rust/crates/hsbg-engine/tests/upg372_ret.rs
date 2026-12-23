@@ -365,12 +365,11 @@ fn reverber_drake_casts_echoing_roar_on_a_dragon() {
     set_board(&mut g, 0, &["BG31_300_G", "BG28_590"]);
     let (e, t) = (eids(&g, 0)[0], eids(&g, 0)[1]);
     battlecry(&mut g, 0, e, t);
-    let attached = g.players[0].board[1]
-        .attached
-        .iter()
-        .filter(|a| **a == cid("BG28_814"))
-        .count();
-    assert_eq!(attached, 2);
+    g.with_recruit(0, |c| {
+        c.run_minion_hook(0, t, |s| s.end_of_turn, 1, "eot")
+    });
+    // +1/+1 of its own, twice Echoing Roar's +3/+3.
+    assert_eq!(stats_of(&g, 0, t), (7, 10));
 }
 
 #[test]

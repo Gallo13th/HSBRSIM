@@ -742,17 +742,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         ("BG_TTN_401", E),
         // ---------------------------------------------------------------- Echoing Roar
         // Give a friendly minion "At the end of your turn, gain +3/+3."
-        // 以 attached enchantment 形式实现（同 Darkmoon 的 Gruul Rules），数值固定 +3/+3。
+        // 以 attached enchantment 形式实现（同 Darkmoon 的 Gruul Rules），数值存在附着数据里（`give_gain`）。
         (
             "BG28_814",
             Script {
-                spell: Some(|c, me, t| {
-                    if let Some(m) = c.minion_mut(t) {
-                        m.attached.push(me.card);
-                    }
-                }),
+                spell: Some(|c, me, t| super::give_gain(c, me, t, 3, 3)),
                 spell_target: TargetSpec::Friendly,
-                end_of_turn: Some(|c, me| c.buff(me.eid, 3, 3)),
+                end_of_turn: Some(|c, me| super::gain(c, me, 3, 3)),
                 // "Give a friendly minion \"At the end of your turn, gain +3/+3.\""
                 shown: Some(|_, sh| vec![3 * sh.g(), 3 * sh.g()]),
                 ..E

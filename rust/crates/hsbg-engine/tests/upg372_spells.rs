@@ -127,6 +127,50 @@ fn dragonstorm_attaches_end_of_turn_buff_to_dragons_only() {
     assert_eq!(stats(&g, other), other_before); // untouched
 }
 
+/// What an end of turn adds to a minion.
+fn end_of_turn_gain(g: &mut Game, e: EntityId) -> (i32, i32) {
+    let was = stats(g, e);
+    g.with_recruit(0, |c| c.run_board_hook(0, |s| s.end_of_turn, 1, "end of turn"));
+    let now = stats(g, e);
+    (now.0 - was.0, now.1 - was.1)
+}
+
+/// From a real game: Scaled Sovereign's casts at +1/+1 extra spell stats gave each Dragon 3/3, 6/6, 9/9...
+/// and one at +5/+1 took 24/21 to 31/24; every end of turn then gave the sum.
+#[test]
+fn dragonstorm_casts_add_up_with_the_spell_bonus_of_each() {
+    let mut g = game(37210);
+    let dragon = board(&mut g, &["BG22_HERO_305t"])[0];
+    cast(&mut g, "BG37_311", 0);
+    assert_eq!(end_of_turn_gain(&mut g, dragon), (2, 2));
+    g.players[0].stats.spell_atk = 5;
+    g.players[0].stats.spell_hp = 1;
+    cast(&mut g, "BG37_311", 0);
+    assert_eq!(end_of_turn_gain(&mut g, dragon), (9, 5));
+    assert_eq!(end_of_turn_gain(&mut g, dragon), (9, 5), "again each turn");
+}
+
+#[test]
+fn echoing_roar_casts_add_up_with_the_spell_bonus_of_each() {
+    let mut g = game(37211);
+    let e = board(&mut g, &["BG28_300"])[0];
+    cast(&mut g, "BG28_814", e);
+    g.players[0].stats.spell_hp = 2;
+    cast(&mut g, "BG28_814", e);
+    assert_eq!(end_of_turn_gain(&mut g, e), (6, 8));
+}
+
+#[test]
+fn unholy_ritual_casts_add_up() {
+    let mut g = game(37212);
+    let e = board(&mut g, &["BG28_300"])[0];
+    for n in 1..=2 {
+        cast(&mut g, "BG37_900", e);
+        let m = g.players[0].board.iter().find(|m| m.eid == e).unwrap();
+        assert_eq!(m.attached.iter().filter(|a| **a == cid("BG37_900")).count(), n);
+    }
+}
+
 #[test]
 fn invocation_of_air_buffs_and_gives_windfury_only_to_elementals() {
     let mut g = game(37203);
