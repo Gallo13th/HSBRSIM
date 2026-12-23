@@ -329,6 +329,10 @@ fn progress_counters_show_what_is_left() {
         )
     );
     assert_eq!(
+        counter_text(&mut g, "BG34_PreMadeChamp_200", 3).as_deref(),
+        Some("After you cast a Tavern spell, get an extra copy of it. (0 times per turn.)")
+    );
+    assert_eq!(
         counter_text(&mut g, TRUMPETER, 3).as_deref(),
         Some("After you sell 5 Elementals, get a random Elemental. (2 left!)")
     );
