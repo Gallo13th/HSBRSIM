@@ -4730,8 +4730,9 @@ fn m19_deathrattles_summon_where_their_minion_died() {
 }
 
 #[test]
-fn n1_higher_tier_attacks_first_on_equal_boards() {
-    for seed in 0..10 {
+fn n1_equal_boards_first_attacker_is_random_whatever_the_tiers() {
+    let mut first = [0; 2];
+    for seed in 0..40 {
         let mut g = game(800 + seed);
         g.cfg.record_log = true;
         set_board(&mut g, 0, &["BG36_345"]);
@@ -4739,9 +4740,10 @@ fn n1_higher_tier_attacks_first_on_equal_boards() {
         g.players[1].tier = 3;
         g.log.clear();
         g.simulate_combat(0, Some(1), None);
-        let first = g.log.iter().find(|l| l.contains(" attacks ")).unwrap();
-        assert!(first.contains("p1"), "{first}");
+        let l = g.log.iter().find(|l| l.contains(" attacks ")).unwrap();
+        first[usize::from(l.contains("p1's"))] += 1;
     }
+    assert!(first[0] > 0 && first[1] > 0, "{first:?}");
 }
 
 #[test]
